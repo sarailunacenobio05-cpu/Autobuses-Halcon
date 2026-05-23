@@ -902,14 +902,14 @@ async buscarViajesEnBaseDeDatos() {
                 hora_salida,
                 hora_llegada,
                 tipo_servicio,
-                precio_base:precio, -- <--- Lee directo la nueva columna 'precio' que acabas de crear
+                precio_base:precio,
                 capacidad,
                 estado,
                 rutas!inner (
                     origen,
                     destino
                 )
-            `)
+            `) // <-- Mira este bloque de arriba, ya quedó completamente limpio
             .eq('fecha_salida', fecha)
             .eq('rutas.origen', origen)
             .eq('rutas.destino', destino)
