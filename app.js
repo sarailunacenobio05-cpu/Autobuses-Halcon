@@ -738,20 +738,18 @@ class AppState {
         }
     }*/
    async handleRegister() {
-    // 1. Capturamos los valores usando los IDs que acabamos de asegurar en el HTML
     const nombre = document.getElementById('reg-name')?.value;
     const email = document.getElementById('reg-email')?.value.trim().toLowerCase();
     const telefono = document.getElementById('reg-phone')?.value;
     const fecha_nacimiento = document.getElementById('reg-birthdate')?.value;
     const password = document.getElementById('reg-password')?.value;
 
-    // Validación básica para evitar campos vacíos
     if (!nombre || !email || !password) {
         alert(this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.');
         return;
     }
 
-    // 2. Insertamos el nuevo registro directamente en Supabase
+    // Insertamos usando exactamente los nombres de tu tabla SQL
     const { data, error } = await supabaseClient
         .from('usuarios')
         .insert([
@@ -759,9 +757,9 @@ class AppState {
                 nombre: nombre, 
                 email: email, 
                 telefono: telefono, 
-                fecha_nacimiento: fecha_nacimiento, 
+                fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null, // Evita errores si va vacío
                 password: password,
-                rol: 'user' // Se asigna automáticamente el rol de usuario común
+                rol: 'user' // Coincide con tu DEFAULT 'user' de la tabla
             }
         ]);
 
@@ -770,17 +768,11 @@ class AppState {
         return;
     }
 
-    // 3. Flujo normal de la app si el registro fue exitoso
     this.isLoggedIn = true;
     this.toggleNavForLogin(true);
     alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
-    
-    if (this.pendingSearch) {
-        this.pendingSearch = false;
-        this.navigate('results');
-    } else {
-        this.navigate('home');
-    }
+    this.navigate(this.pendingSearch ? 'results' : 'home');
+    if (this.pendingSearch) this.pendingSearch = false;
 }
 
     /*handleLogin() {
@@ -834,7 +826,7 @@ class AppState {
         return;
     }
 
-    // Caso A: Es un Administrador fijo
+    // Caso A: Es un Administrador estático
     if (adminEmails.includes(email) && password !== '') {
         this.isAdmin = true;
         this.isLoggedIn = true;
@@ -845,38 +837,37 @@ class AppState {
         this.navigate(this.pendingSearch ? 'results' : 'admin');
         if (this.pendingSearch) this.pendingSearch = false;
     } 
-    // Caso B: Es un usuario normal -> Lo buscamos en Supabase
+    // Caso B: Es un usuario normal -> Buscamos con los nombres exactos de tus columnas
     else {
-        // Cambiamos temporalmente .single() por una consulta normal para analizar la respuesta
         const { data, error } = await supabaseClient
             .from('usuarios')
             .select('*')
             .eq('email', email)
-            .eq('password', password);
+            .eq('password', password); // Ambos campos en minúscula, tal como en tu CREATE TABLE
 
-        // Imprimimos en la consola del navegador para espiar qué responde Supabase
-        console.log("🔍 Datos recibidos de Supabase:", data);
-        console.log("❌ Error de Supabase si lo hay:", error);
+        console.log("🔍 Diagnóstico - Datos:", data, "Error:", error);
 
         if (error || !data || data.length === 0) {
             alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
         } else {
-            // Si encontró al usuario (el arreglo tiene un elemento)
             const usuarioLogueado = data[0];
             
-            this.isAdmin = false;
+            // Evaluamos si el rol guardado en Supabase es 'admin' para darle acceso
+            this.isAdmin = (usuarioLogueado.rol === 'admin');
             this.isLoggedIn = true;
-            const adminLink = document.getElementById('nav-admin-link');
-            if (adminLink) adminLink.style.display = 'none';
-            this.toggleNavForLogin(true);
             
+            const adminLink = document.getElementById('nav-admin-link');
+            if (adminLink) {
+                adminLink.style.display = this.isAdmin ? 'inline-block' : 'none';
+            }
+            
+            this.toggleNavForLogin(true);
             alert(this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!');
             this.navigate(this.pendingSearch ? 'results' : 'home');
             if (this.pendingSearch) this.pendingSearch = false;
         }
     }
 }
-
     handleLogout() {
         this.isAdmin = false;
         this.isLoggedIn = false;
