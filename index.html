@@ -865,7 +865,7 @@
     // --- PRUEBA DE CONEXIÓN EN VIVO ---
     async function probarConexion() {
         // Reemplaza 'reportes' por el nombre exacto de cualquier tabla que tengas en Supabase
-        const { data, error } = await supabaseClient.from('reportes').select('*').limit(1);
+        const { data, error } = await supabaseClient.from('usuarios').select('*').limit(1);
         
         if (error) {
             console.error('❌ Error de conexión con Supabase:', error.message);
