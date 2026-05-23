@@ -32,6 +32,7 @@ class AppState {
             time: null,
             basePrice: 0,
             passengerInfo: null
+            
         };
         probarConexion();
         this.selectedSeats = [];
