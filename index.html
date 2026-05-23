@@ -859,10 +859,23 @@
 
     <script>
         const SUPABASE_URL = 'https://agbwxxhhtoalkeinssax.supabase.co';
-        const SUPABASE_KEY = 'sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd';
-        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const SUPABASE_KEY = 'sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    
+    // --- PRUEBA DE CONEXIÓN EN VIVO ---
+    async function probarConexion() {
+        // Reemplaza 'reportes' por el nombre exacto de cualquier tabla que tengas en Supabase
+        const { data, error } = await supabaseClient.from('reportes').select('*').limit(1);
         
-        // Aquí puedes meter la función cargarReportes() si no usas app.js
+        if (error) {
+            console.error('❌ Error de conexión con Supabase:', error.message);
+        } else {
+            console.log('✅ ¡Conexión exitosa! Datos recibidos de Supabase:', data);
+        }
+    }
+
+    // Ejecutar la prueba en cuanto cargue la página
+    probarConexion();
     </script>
 </body>
 </body>

@@ -1,5 +1,5 @@
 
-const SUPABASE_URL = "https://agbwxxhhtoalkeinssax.supabase.co";
+/*const SUPABASE_URL = "https://agbwxxhhtoalkeinssax.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd";
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -14,7 +14,7 @@ async function probarConexion() {
     } else {
         console.log("¡Conexión exitosa! Datos recibidos de Supabase:", data);
     }
-}
+}*/
 
 
 
@@ -34,7 +34,7 @@ class AppState {
             passengerInfo: null
             
         };
-        probarConexion();
+        //probarConexion();
         this.selectedSeats = [];
         this.currentLang = 'es';
         this.currentCurrency = 'MXN';
