@@ -880,27 +880,27 @@ async guardarCompraEnBaseDeDatos() {
 async buscarViajesEnBaseDeDatos() {
     console.log("🔍 Iniciando búsqueda de viajes en la Base de Datos...");
 
-    // 1. CONTROL DE SEGURIDAD: Si por alguna razón 'this.tripDetails' se desconfiguró, lo reconstruimos
-    if (!this.tripDetails) {
+    // 1. CONDICIONAL DE RESCATE: Si 'this.tripDetails' se volvió undefined por culpa de otra función, lo revivimos como un objeto vacío
+    if (!this.tripDetails || typeof this.tripDetails !== 'object') {
         this.tripDetails = {};
     }
 
-    // 2. Respaldo directo: Si las propiedades están vacías en memoria, las leemos directo de los select/input de tu HTML
+    // 2. Si las propiedades internas no existen, las rescatamos directamente de los elementos de tu pantalla (HTML)
     const origen = this.tripDetails.origen || document.getElementById('origen')?.value;
     const destino = this.tripDetails.destino || document.getElementById('destino')?.value;
     const fecha = this.tripDetails.fecha || document.getElementById('fecha-salida')?.value;
 
-    console.log(`🚌 Parámetros de búsqueda extraídos -> Origen: ${origen}, Destino: ${destino}, Fecha: ${fecha}`);
+    console.log(`🚌 Datos recuperados para la consulta -> Origen: ${origen}, Destino: ${destino}, Fecha: ${fecha}`);
 
-    // Si a pesar de todo falta algún dato, detenemos la función amigablemente sin romper la consola
+    // Si falta algún dato esencial, frenamos pacíficamente sin colapsar la consola
     if (!origen || !destino || !fecha) {
-        console.warn("⚠️ No se puede buscar: Faltan campos por rellenar en el formulario.");
+        console.warn("⚠️ No se puede buscar: Faltan campos por seleccionar en el formulario.");
         this.viajesEncontrados = [];
         return;
     }
 
     try {
-        // 3. Hacemos la consulta a Supabase incluyendo el id del viaje que nos hacía falta antes
+        // 3. Consultamos a Supabase usando las variables seguras que acabamos de extraer
         const { data, error } = await supabaseClient
             .from('viajes')
             .select(`
@@ -923,17 +923,17 @@ async buscarViajesEnBaseDeDatos() {
             .eq('estado', 'Disponible');
 
         if (error) {
-            console.error("❌ Error de Supabase al consultar viajes:", error.message);
+            console.error("❌ Error de Supabase al traer viajes:", error.message);
             this.viajesEncontrados = [];
             return;
         }
 
-        // Guardamos los viajes reales encontrados en la variable global
+        // Guardamos los resultados en la variable global para el render
         this.viajesEncontrados = data || [];
-        console.log("✈️ Viajes reales exitosamente cargados desde Supabase:", this.viajesEncontrados);
+        console.log("✈️ Viajes encontrados y cargados:", this.viajesEncontrados);
 
     } catch (err) {
-        console.error("❌ Ocurrió un error inesperado durante la consulta:", err);
+        console.error("❌ Error inesperado en la consulta:", err);
         this.viajesEncontrados = [];
     }
 }
