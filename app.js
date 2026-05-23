@@ -3,7 +3,20 @@ const SUPABASE_URL = "https://agbwxxhhtoalkeinssax.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd";
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// 2. Tu código actual (Moverlo un poco hacia abajo)
+// 2. Función de prueba (la dejamos afuera para que la use la clase)
+async function probarConexion() {
+    console.log("Intentando conectar con Supabase...");
+    // Intentará buscar datos en una tabla llamada 'rutas'
+    const { data, error } = await supabase.from('rutas').select('*');
+    
+    if (error) {
+        console.error("Error de conexión:", error.message);
+    } else {
+        console.log("¡Conexión exitosa! Datos recibidos de Supabase:", data);
+    }
+}
+
+// 3. Tu Clase AppState modificada
 class AppState {
     constructor() {
         this.currentView = 'home';
@@ -17,10 +30,15 @@ class AppState {
             basePrice: 0,
             passengerInfo: null
         };
+
+        // ¡ESTA LÍNEA ES LA CLAVE! 
+        // Mandamos a llamar la prueba en cuanto se inicia la aplicación
+        probarConexion();
     }
-    
-    // Aquí puedes crear los métodos para leer o guardar datos más adelante...
 }
+
+// Asegúrate de que al final de tu archivo se esté instanciando la clase, algo como:
+// const app = new AppState();
 class AppState {
     constructor() {
         this.currentView = 'home';
