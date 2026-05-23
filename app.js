@@ -725,8 +725,8 @@ class AppState {
             this.navigate('login');
         }
     }
-
-    handleRegister() {
+///cambios yo
+    /*handleRegister() {
         this.isLoggedIn = true;
         this.toggleNavForLogin(true);
         alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
@@ -736,9 +736,52 @@ class AppState {
         } else {
             this.navigate('home');
         }
+    }*/
+   async handleRegister() {
+    // 1. Obtener los valores de los inputs de tu formulario de registro
+    const nombre = document.getElementById('reg-name')?.value;
+    const email = document.getElementById('reg-email')?.value.trim().toLowerCase();
+    const telefono = document.getElementById('reg-phone')?.value;
+    const fecha_nacimiento = document.getElementById('reg-birthdate')?.value;
+    const password = document.getElementById('reg-password')?.value;
+
+    if (!nombre || !email || !password) {
+        alert(this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.');
+        return;
     }
 
-    handleLogin() {
+    // 2. Insertar en la tabla 'usuarios' de Supabase
+    const { data, error } = await supabaseClient
+        .from('usuarios')
+        .insert([
+            { 
+                nombre: nombre, 
+                email: email, 
+                telefono: telefono, 
+                fecha_nacimiento: fecha_nacimiento, 
+                password: password // Nota: En producción se encripta, para tu práctica escolar está perfecto así
+            }
+        ]);
+
+    if (error) {
+        alert('Error al registrar: ' + error.message);
+        return;
+    }
+
+    // 3. Si no hubo error, continuar con la lógica que ya tenías
+    this.isLoggedIn = true;
+    this.toggleNavForLogin(true);
+    alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
+    
+    if (this.pendingSearch) {
+        this.pendingSearch = false;
+        this.navigate('results');
+    } else {
+        this.navigate('home');
+    }
+}
+
+    /*handleLogin() {
         const emailInput = document.getElementById('login-email');
         const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
         const passwordInput = document.getElementById('login-password');
@@ -775,7 +818,64 @@ class AppState {
         } else {
             alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
         }
+    }*/
+   async handleLogin() {
+    const emailInput = document.getElementById('login-email');
+    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+    const passwordInput = document.getElementById('login-password');
+    const password = passwordInput ? passwordInput.value : '';
+
+    const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
+
+    if (email === '' || password === '') {
+        alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
+        return;
     }
+
+    // Caso A: Es un Administrador fijo
+    if (adminEmails.includes(email) && password !== '') {
+        this.isAdmin = true;
+        this.isLoggedIn = true;
+        const adminLink = document.getElementById('nav-admin-link');
+        if (adminLink) adminLink.style.display = 'inline-block';
+        this.toggleNavForLogin(true);
+        alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
+        
+        if (this.pendingSearch) {
+            this.pendingSearch = false;
+            this.navigate('results');
+        } else {
+            this.navigate('admin');
+        }
+    } 
+    // Caso B: Es un usuario normal -> Lo buscamos en Supabase
+    else {
+        const { data, error } = await supabaseClient
+            .from('usuarios')
+            .select('*')
+            .eq('email', email)
+            .eq('password', password)
+            .single(); // Trae un solo registro si coincide
+
+        if (error || !data) {
+            alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
+        } else {
+            this.isAdmin = false;
+            this.isLoggedIn = true;
+            const adminLink = document.getElementById('nav-admin-link');
+            if (adminLink) adminLink.style.display = 'none';
+            this.toggleNavForLogin(true);
+            alert(this.currentLang === 'en' ? 'Welcome ' + data.nombre + '!' : '¡Bienvenido ' + data.nombre + '!');
+            
+            if (this.pendingSearch) {
+                this.pendingSearch = false;
+                this.navigate('results');
+            } else {
+                this.navigate('home');
+            }
+        }
+    }
+}
 
     handleLogout() {
         this.isAdmin = false;
