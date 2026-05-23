@@ -470,13 +470,13 @@ async guardarCompraEnBaseDeDatos() {
         this.selectedSeats.push(number);
     }
 
-    // 🛠️ CAMBIO CLAVE: En lugar de 'this.updateSeatCount()', usamos la instancia global segura 'app'
-    if (typeof app !== 'undefined' && typeof app.updateSeatCount === 'function') {
-        app.updateSeatCount();
-    } else if (typeof this.updateSeatCount === 'function') {
-        this.updateSeatCount();
+    // 🛠️ CORRECCIÓN DEFINITIVA: Llamamos a la función real con "s" (updateSeatsCount)
+    if (typeof this.updateSeatsCount === 'function') {
+        this.updateSeatsCount();
+    } else if (typeof app !== 'undefined' && typeof app.updateSeatsCount === 'function') {
+        app.updateSeatsCount();
     } else {
-        console.warn("⚠️ No se encontró la función updateSeatCount, pero el asiento ya se guardó en el arreglo.");
+        console.warn("⚠️ No se encontró la función updateSeatsCount con S tampoco.");
     }
 }
 
