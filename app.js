@@ -321,19 +321,23 @@ class AppState {
         console.log(`🔍 Consultando asientos ocupados para el viaje ID: ${viajeId}`);
         const { data, error } = await supabaseClient
             .from('boletos')
-            .select('asiento') // <--- Cambiado a 'asiento' para coincidir con tu SQL
+            .select('asiento')
             .eq('viaje_id', viajeId);
 
         if (error) {
             console.error("Error al traer asientos ocupados:", error.message);
-        } else if (data) {
-            // Extraemos los números del campo 'asiento'
-            asientosOcupados = data.map(b => parseInt(b.asiento));
+        } 
+        // VALIDACIÓN DE SEGURIDAD CLAVE: Validamos que 'data' exista y sea un arreglo real
+        else if (data && Array.isArray(data)) {
+            asientosOcupados = data.map(b => {
+                return b && b.asiento ? parseInt(b.asiento, 10) : null;
+            }).filter(num => num !== null);
+            
             console.log("🛋️ Asientos ocupados reales guardados en BD:", asientosOcupados);
         }
     }
 
-    // Dibujamos el mapa del autobús (Igual que tu diseño original)
+    // Dibujamos el mapa del autobús original
     const totalRows = 10;
     let seatNum = 1;
 
@@ -341,9 +345,11 @@ class AppState {
         for (let i = 0; i < 2; i++) {
             grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
         }
+        
         const aisle = document.createElement('div');
         aisle.className = 'aisle';
         grid.appendChild(aisle);
+        
         for (let i = 0; i < 2; i++) {
             grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
         }
