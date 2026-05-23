@@ -1,3 +1,26 @@
+// 1. Inicialización de Supabase (Línea 1, afuera de todo)
+const SUPABASE_URL = "https://agbwxxhhtoalkeinssax.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd";
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// 2. Tu código actual (Moverlo un poco hacia abajo)
+class AppState {
+    constructor() {
+        this.currentView = 'home';
+        this.isAdmin = false;
+        this.tripDetails = {
+            origen: 'Ciudad de México',
+            destino: 'Oaxaca, Oax.',
+            fecha: '2026-04-14',
+            pasajeros: 1,
+            time: null,
+            basePrice: 0,
+            passengerInfo: null
+        };
+    }
+    
+    // Aquí puedes crear los métodos para leer o guardar datos más adelante...
+}
 class AppState {
     constructor() {
         this.currentView = 'home';
