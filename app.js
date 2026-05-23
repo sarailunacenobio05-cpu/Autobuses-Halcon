@@ -880,19 +880,16 @@ async guardarCompraEnBaseDeDatos() {
 async buscarViajesEnBaseDeDatos() {
     console.log("🔍 Iniciando búsqueda de viajes en la Base de Datos...");
 
-    // 1. CONDICIONAL DE RESCATE: Si 'this.tripDetails' se volvió undefined por culpa de otra función, lo revivimos como un objeto vacío
-    if (!this.tripDetails || typeof this.tripDetails !== 'object') {
+    if (!this.tripDetails) {
         this.tripDetails = {};
     }
 
-    // 2. Si las propiedades internas no existen, las rescatamos directamente de los elementos de tu pantalla (HTML)
     const origen = this.tripDetails.origen || document.getElementById('origen')?.value;
     const destino = this.tripDetails.destino || document.getElementById('destino')?.value;
     const fecha = this.tripDetails.fecha || document.getElementById('fecha-salida')?.value;
 
     console.log(`🚌 Datos recuperados para la consulta -> Origen: ${origen}, Destino: ${destino}, Fecha: ${fecha}`);
 
-    // Si falta algún dato esencial, frenamos pacíficamente sin colapsar la consola
     if (!origen || !destino || !fecha) {
         console.warn("⚠️ No se puede buscar: Faltan campos por seleccionar en el formulario.");
         this.viajesEncontrados = [];
@@ -900,7 +897,8 @@ async buscarViajesEnBaseDeDatos() {
     }
 
     try {
-        // 3. Consultamos a Supabase usando las variables seguras que acabamos de extraer
+        // SOLUCIÓN: Cambiamos 'precio_base' por 'precio_base:precio' 
+        // Esto le dice a Supabase: "Busca la columna 'precio' de la BD pero entrégamela llamándose 'precio_base'"
         const { data, error } = await supabaseClient
             .from('viajes')
             .select(`
@@ -909,7 +907,7 @@ async buscarViajesEnBaseDeDatos() {
                 hora_salida,
                 hora_llegada,
                 tipo_servicio,
-                precio_base,
+                precio_base:precio,
                 capacidad,
                 estado,
                 rutas!inner (
@@ -928,9 +926,8 @@ async buscarViajesEnBaseDeDatos() {
             return;
         }
 
-        // Guardamos los resultados en la variable global para el render
         this.viajesEncontrados = data || [];
-        console.log("✈️ Viajes encontrados y cargados:", this.viajesEncontrados);
+        console.log("✈️ Viajes encontrados y cargados con éxito:", this.viajesEncontrados);
 
     } catch (err) {
         console.error("❌ Error inesperado en la consulta:", err);
