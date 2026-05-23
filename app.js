@@ -449,7 +449,7 @@ async guardarCompraEnBaseDeDatos() {
     console.log("🎉 ¡Boletos insertados con éxito en la base de datos!");
     return true;
 }
-    selectSeat(seatEl, number) {
+   selectSeat(seatEl, number) {
     if (!this.selectedSeats || !Array.isArray(this.selectedSeats)) {
         this.selectedSeats = [];
     }
@@ -470,16 +470,37 @@ async guardarCompraEnBaseDeDatos() {
         this.selectedSeats.push(number);
     }
 
-    // 🛠️ CORRECCIÓN DEFINITIVA: Llamamos a la función real con "s" (updateSeatsCount)
-    if (typeof this.updateSeatsCount === 'function') {
-        this.updateSeatsCount();
-    } else if (typeof app !== 'undefined' && typeof app.updateSeatsCount === 'function') {
-        app.updateSeatsCount();
-    } else {
-        console.warn("⚠️ No se encontró la función updateSeatsCount con S tampoco.");
+    // Llamamos a la función que acabamos de crear arriba
+    this.updateSeatsCount();
+}
+updateSeatsCount() {
+    // 1. Nos aseguramos de que el arreglo exista
+    if (!this.selectedSeats) {
+        this.selectedSeats = [];
+    }
+
+    // 2. Jalamos los elementos del HTML correspondientes a tu pantalla de asientos
+    const countEl = document.getElementById('selected-seats-count');
+    const listEl = document.getElementById('selected-seats-list');
+    const nextBtn = document.getElementById('btn-next-seats');
+
+    // 3. Pintamos el número de asientos seleccionados (ej: 1, 2)
+    if (countEl) {
+        countEl.textContent = this.selectedSeats.length;
+    }
+    
+    // 4. Mostramos cuáles asientos son (ej: "4, 5") o "Ninguno"
+    if (listEl) {
+        listEl.textContent = this.selectedSeats.length > 0 
+            ? this.selectedSeats.join(', ') 
+            : (this.currentLang === 'en' ? 'None' : 'Ninguno');
+    }
+
+    // 5. ¡SÚPER IMPORTANTE! Desbloqueamos el botón de continuar si ya eligió al menos un asiento
+    if (nextBtn) {
+        nextBtn.disabled = this.selectedSeats.length === 0;
     }
 }
-
     updateSeatSummary() {
         const seatNumEl = document.getElementById('seat-number');
         const btnContinue = document.getElementById('btn-continue-checkout');
