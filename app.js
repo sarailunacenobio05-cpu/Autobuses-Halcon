@@ -881,7 +881,7 @@ async guardarCompraEnBaseDeDatos() {
 async buscarViajesEnBaseDeDatos() {
     const { origen, destino, fecha } = this.tripDetails;
 
-    // Pedimos a Supabase los viajes filtrando por la ruta relacionada
+    // Ponemos el id al principio del select para que Supabase nos lo devuelva
     const { data, error } = await supabaseClient
         .from('viajes')
         .select(`
@@ -911,9 +911,9 @@ async buscarViajesEnBaseDeDatos() {
         return;
     }
 
-    // ¡SUPER IMPORTANTE! Guardamos el resultado en la variable global de tu clase
     this.viajesEncontrados = data || [];
 }
+
 renderResultadosViajes() {
     const tbody = document.getElementById('results-table-body');
     if (!tbody) return;
