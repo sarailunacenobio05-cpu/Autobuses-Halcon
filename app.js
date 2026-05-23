@@ -888,17 +888,12 @@ async buscarViajesEnBaseDeDatos() {
     const destino = this.tripDetails.destino || document.getElementById('destino')?.value;
     const fecha = this.tripDetails.fecha || document.getElementById('fecha-salida')?.value;
 
-    console.log(`🚌 Datos recuperados para la consulta -> Origen: ${origen}, Destino: ${destino}, Fecha: ${fecha}`);
-
     if (!origen || !destino || !fecha) {
-        console.warn("⚠️ No se puede buscar: Faltan campos por seleccionar en el formulario.");
         this.viajesEncontrados = [];
         return;
     }
 
     try {
-        // SOLUCIÓN: Cambiamos 'precio_base' por 'precio_base:precio' 
-        // Esto le dice a Supabase: "Busca la columna 'precio' de la BD pero entrégamela llamándose 'precio_base'"
         const { data, error } = await supabaseClient
             .from('viajes')
             .select(`
@@ -907,7 +902,7 @@ async buscarViajesEnBaseDeDatos() {
                 hora_salida,
                 hora_llegada,
                 tipo_servicio,
-                precio_base:precio,
+                precio_base:precio, -- <--- Lee directo la nueva columna 'precio' que acabas de crear
                 capacidad,
                 estado,
                 rutas!inner (
@@ -927,10 +922,10 @@ async buscarViajesEnBaseDeDatos() {
         }
 
         this.viajesEncontrados = data || [];
-        console.log("✈️ Viajes encontrados y cargados con éxito:", this.viajesEncontrados);
+        console.log("✈️ Viajes cargados desde la nueva estructura:", this.viajesEncontrados);
 
     } catch (err) {
-        console.error("❌ Error inesperado en la consulta:", err);
+        console.error("❌ Error inesperado:", err);
         this.viajesEncontrados = [];
     }
 }
