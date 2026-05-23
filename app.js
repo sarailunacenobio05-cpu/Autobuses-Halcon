@@ -823,9 +823,10 @@ class AppState {
     }*/
    async handleLogin() {
     const emailInput = document.getElementById('login-email');
-    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
-    const passwordInput = document.getElementById('login-password');
-    const password = passwordInput ? passwordInput.value : '';
+// Asegúrate de tener el .trim().toLowerCase() aquí:
+const email = emailInput ? emailInput.value.trim().toLowerCase() : ''; 
+const passwordInput = document.getElementById('login-password');
+const password = passwordInput ? passwordInput.value : '';
 
     const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
 
