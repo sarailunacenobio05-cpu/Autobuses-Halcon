@@ -1053,6 +1053,35 @@ async seleccionarViajeReal(viajeId, hora, precio) {
     // CORRECCIÓN: Cambiamos 'price: price' por 'price: precio' para usar la variable correcta
     this.navigate('seats', { time: hora, price: precio });
 }
+async guardarBoleto() {
+    try {
+        const { data, error } = await supabase
+            .from('boletos')
+            .insert([
+                { 
+                    usuario_id: this.currentUser.id, // Asegúrate de que no sea null
+                    viaje_id: this.tripDetails.viajeId, 
+                    asiento: this.selectedSeats[0], // O el manejo de tus asientos
+                    precio_pagado: parseFloat(this.tripDetails.basePrice),
+                    estado: 'Pagado'
+                }
+            ])
+            .select();
+
+        if (error) {
+            console.error("Error detallado de Supabase:", error.message);
+            console.error("Código de error:", error.code);
+            alert("No se pudo registrar el boleto: " + error.message);
+            return;
+        }
+
+        console.log("¡Boleto registrado con éxito!", data);
+        alert("¡Compra realizada con éxito!");
+        
+    } catch (err) {
+        console.error("Error en la petición:", err);
+    }
+}
 ///cambios yo
     /*handleRegister() {
         this.isLoggedIn = true;
