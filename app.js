@@ -458,7 +458,6 @@ async guardarCompraEnBaseDeDatos() {
         seatEl.classList.remove('selected');
         this.selectedSeats = this.selectedSeats.filter(s => s !== number);
     } else {
-        // Aseguramos que maxPasajeros sea un número entero puro
         const maxPasajeros = parseInt(this.tripDetails.pasajeros, 10) || 1;
         
         if (this.selectedSeats.length >= maxPasajeros) {
@@ -471,7 +470,14 @@ async guardarCompraEnBaseDeDatos() {
         this.selectedSeats.push(number);
     }
 
-    this.updateSeatCount();
+    // 🛠️ CAMBIO CLAVE: En lugar de 'this.updateSeatCount()', usamos la instancia global segura 'app'
+    if (typeof app !== 'undefined' && typeof app.updateSeatCount === 'function') {
+        app.updateSeatCount();
+    } else if (typeof this.updateSeatCount === 'function') {
+        this.updateSeatCount();
+    } else {
+        console.warn("⚠️ No se encontró la función updateSeatCount, pero el asiento ya se guardó en el arreglo.");
+    }
 }
 
     updateSeatSummary() {
