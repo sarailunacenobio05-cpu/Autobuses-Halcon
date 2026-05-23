@@ -351,16 +351,19 @@ async generateSeats() {
 
 createSeatElement(number, asientosOcupados) {
     const seat = document.createElement('div');
-    seat.className = 'seat';
-    seat.textContent = number;
-
-    // 4. Bloqueamos si el asiento se encuentra en la lista que devolvió Supabase
+    // Si el asiento está en la lista de ocupados de Supabase, lo bloqueamos
     if (asientosOcupados.includes(number)) {
-        seat.classList.add('occupied');
-        // Queda deshabilitado, no tiene evento onclick
+        seat.className = 'seat occupied';
+        seat.innerText = number;
     } else {
-        seat.classList.add('available');
-        seat.onclick = () => this.selectSeat(seat, number);
+        // Asiento libre normal
+        seat.className = 'seat';
+        seat.innerText = number;
+        
+        // CORRECCIÓN CLAVE: Pasamos la instancia correcta ('this') y el número limpio
+        seat.onclick = () => {
+            this.selectSeat(seat, number);
+        };
     }
     return seat;
 }
@@ -450,14 +453,17 @@ async guardarCompraEnBaseDeDatos() {
     return true;
 }
    selectSeat(seatEl, number) {
+    // Inicializamos el arreglo de forma segura por si acaso
     if (!this.selectedSeats || !Array.isArray(this.selectedSeats)) {
         this.selectedSeats = [];
     }
 
     if (seatEl.classList.contains('selected')) {
+        // Si ya estaba seleccionado, lo quitamos
         seatEl.classList.remove('selected');
         this.selectedSeats = this.selectedSeats.filter(s => s !== number);
     } else {
+        // Validamos el límite máximo de pasajeros seleccionados en el inicio
         const maxPasajeros = parseInt(this.tripDetails.pasajeros, 10) || 1;
         
         if (this.selectedSeats.length >= maxPasajeros) {
@@ -466,11 +472,14 @@ async guardarCompraEnBaseDeDatos() {
                 : `Solo puedes seleccionar hasta ${maxPasajeros} asientos.`);
             return;
         }
+        // Si tiene permiso, lo pintamos de azul y lo metemos al arreglo
         seatEl.classList.add('selected');
         this.selectedSeats.push(number);
     }
 
-    // Llamamos a la función que acabamos de crear arriba
+    console.log("🛋️ Arreglo de asientos seleccionados actual:", this.selectedSeats);
+
+    // Llamamos a la función que creamos en el paso anterior para actualizar la pantalla
     this.updateSeatsCount();
 }
 updateSeatsCount() {
