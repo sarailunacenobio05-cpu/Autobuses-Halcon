@@ -823,10 +823,9 @@ class AppState {
     }*/
    async handleLogin() {
     const emailInput = document.getElementById('login-email');
-// Asegúrate de tener el .trim().toLowerCase() aquí:
-const email = emailInput ? emailInput.value.trim().toLowerCase() : ''; 
-const passwordInput = document.getElementById('login-password');
-const password = passwordInput ? passwordInput.value : '';
+    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+    const passwordInput = document.getElementById('login-password');
+    const password = passwordInput ? passwordInput.value : '';
 
     const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
 
@@ -843,39 +842,37 @@ const password = passwordInput ? passwordInput.value : '';
         if (adminLink) adminLink.style.display = 'inline-block';
         this.toggleNavForLogin(true);
         alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
-        
-        if (this.pendingSearch) {
-            this.pendingSearch = false;
-            this.navigate('results');
-        } else {
-            this.navigate('admin');
-        }
+        this.navigate(this.pendingSearch ? 'results' : 'admin');
+        if (this.pendingSearch) this.pendingSearch = false;
     } 
     // Caso B: Es un usuario normal -> Lo buscamos en Supabase
     else {
+        // Cambiamos temporalmente .single() por una consulta normal para analizar la respuesta
         const { data, error } = await supabaseClient
             .from('usuarios')
             .select('*')
             .eq('email', email)
-            .eq('password', password)
-            .single(); // Trae un solo registro si coincide
+            .eq('password', password);
 
-        if (error || !data) {
+        // Imprimimos en la consola del navegador para espiar qué responde Supabase
+        console.log("🔍 Datos recibidos de Supabase:", data);
+        console.log("❌ Error de Supabase si lo hay:", error);
+
+        if (error || !data || data.length === 0) {
             alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
         } else {
+            // Si encontró al usuario (el arreglo tiene un elemento)
+            const usuarioLogueado = data[0];
+            
             this.isAdmin = false;
             this.isLoggedIn = true;
             const adminLink = document.getElementById('nav-admin-link');
             if (adminLink) adminLink.style.display = 'none';
             this.toggleNavForLogin(true);
-            alert(this.currentLang === 'en' ? 'Welcome ' + data.nombre + '!' : '¡Bienvenido ' + data.nombre + '!');
             
-            if (this.pendingSearch) {
-                this.pendingSearch = false;
-                this.navigate('results');
-            } else {
-                this.navigate('home');
-            }
+            alert(this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!');
+            this.navigate(this.pendingSearch ? 'results' : 'home');
+            if (this.pendingSearch) this.pendingSearch = false;
         }
     }
 }
