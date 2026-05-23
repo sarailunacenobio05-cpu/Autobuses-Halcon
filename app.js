@@ -738,19 +738,20 @@ class AppState {
         }
     }*/
    async handleRegister() {
-    // 1. Obtener los valores de los inputs de tu formulario de registro
+    // 1. Capturamos los valores usando los IDs que acabamos de asegurar en el HTML
     const nombre = document.getElementById('reg-name')?.value;
     const email = document.getElementById('reg-email')?.value.trim().toLowerCase();
     const telefono = document.getElementById('reg-phone')?.value;
     const fecha_nacimiento = document.getElementById('reg-birthdate')?.value;
     const password = document.getElementById('reg-password')?.value;
 
+    // Validación básica para evitar campos vacíos
     if (!nombre || !email || !password) {
         alert(this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.');
         return;
     }
 
-    // 2. Insertar en la tabla 'usuarios' de Supabase
+    // 2. Insertamos el nuevo registro directamente en Supabase
     const { data, error } = await supabaseClient
         .from('usuarios')
         .insert([
@@ -759,16 +760,17 @@ class AppState {
                 email: email, 
                 telefono: telefono, 
                 fecha_nacimiento: fecha_nacimiento, 
-                password: password // Nota: En producción se encripta, para tu práctica escolar está perfecto así
+                password: password,
+                rol: 'user' // Se asigna automáticamente el rol de usuario común
             }
         ]);
 
     if (error) {
-        alert('Error al registrar: ' + error.message);
+        alert('Error al registrar en Supabase: ' + error.message);
         return;
     }
 
-    // 3. Si no hubo error, continuar con la lógica que ya tenías
+    // 3. Flujo normal de la app si el registro fue exitoso
     this.isLoggedIn = true;
     this.toggleNavForLogin(true);
     alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
