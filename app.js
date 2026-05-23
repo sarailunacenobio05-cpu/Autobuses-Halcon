@@ -875,7 +875,7 @@ async guardarCompraEnBaseDeDatos() {
 async buscarViajesEnBaseDeDatos() {
     const { origen, destino, fecha } = this.tripDetails;
 
-    // Consultamos la tabla viajes y mandamos a traer la información interna de su ruta
+    // Pedimos a Supabase los viajes filtrando por la ruta relacionada
     const { data, error } = await supabaseClient
         .from('viajes')
         .select(`
@@ -897,77 +897,104 @@ async buscarViajesEnBaseDeDatos() {
         .eq('rutas.destino', destino)
         .eq('estado', 'Disponible');
 
-    console.log("✈️ Viajes encontrados reales:", data, error);
+    console.log("✈️ Viajes reales encontrados en Base de Datos:", data);
 
     if (error) {
         console.error("Error al buscar viajes:", error.message);
-        this.viajesEncontrados = []; // Arreglo vacío si falla
+        this.viajesEncontrados = [];
         return;
     }
 
-    // Guardamos los viajes de la BD en una variable global para usarlos en la vista de resultados
+    // ¡SUPER IMPORTANTE! Guardamos el resultado en la variable global de tu clase
     this.viajesEncontrados = data || [];
 }
 renderResultadosViajes() {
-    // 1. Buscamos el contenedor donde se listan los horarios en tu HTML de resultados
-    // Comúnmente es un tbody o un div con id relacionado a resultados
-    const resultadosContainer = document.getElementById('results-table-body') || document.getElementById('results-container');
-    if (!resultadosContainer) return;
+    const tbody = document.getElementById('results-table-body');
+    if (!tbody) return;
 
-    resultadosContainer.innerHTML = '';
+    // 1. Limpiamos las filas estáticas de prueba que tiene el HTML
+    tbody.innerHTML = '';
 
-    // Si no se encontraron viajes reales en la BD
-    if (this.viajesEncontrados.length === 0) {
-        resultadosContainer.innerHTML = `
+    // 2. Si la consulta a Supabase no devolvió ningún viaje real
+    if (!this.viajesEncontrados || this.viajesEncontrados.length === 0) {
+        tbody.innerHTML = `
             <tr>
                 <td colspan="6" style="text-align: center; color: var(--gray-dark); padding: 2rem;">
-                    ${this.currentLang === 'en' ? 'No flights/trips found for this date.' : 'No se encontraron viajes disponibles para esta fecha.'}
+                    ${this.currentLang === 'en' ? 'No trips available for this route and date.' : 'No se encontraron viajes disponibles para esta ruta y fecha.'}
                 </td>
             </tr>`;
         return;
     }
 
-    // 2. Iteramos sobre los viajes reales que trajimos de Supabase
+    // 3. Recorremos los viajes reales encontrados en la Base de Datos
     this.viajesEncontrados.forEach(viaje => {
         const tr = document.createElement('tr');
         
-        // Formateamos el precio base según la moneda actual
+        // Manejo del sistema de divisas (MXN / USD) que ya tiene tu app
         const rate = this.currentCurrency === 'USD' ? 0.0588 : 1;
-        const symbol = this.currentCurrency === 'USD' ? '$' : '$';
+        const symbol = '$';
         const precioConvertido = (viaje.precio_base * rate).toFixed(2);
 
-        // Traducimos el tipo de servicio (Ejecutivo / Económico)
-        let servicioTraducido = viaje.tipo_servicio;
-        if (this.currentLang === 'en') {
-            servicioTraducido = viaje.tipo_servicio === 'Ejecutivo' ? 'Executive' : 'Economy';
+        // Validamos si el camión está lleno o el viaje está marcado como Agotado
+        const esAgotado = viaje.estado === 'Agotado' || viaje.capacidad <= 0;
+
+        // Si está agotado, le añadimos la clase de tu CSS para atenuar la fila
+        if (esAgotado) {
+            tr.className = 'disabled-row';
         }
 
-        // Definimos el estado del botón y del viaje
-        const esAgotado = viaje.estado === 'Agotado' || viaje.capacidad <= 0;
-        const textoEstado = esAgotado 
-            ? (this.currentLang === 'en' ? 'Sold Out' : 'Agotado') 
-            : (this.currentLang === 'en' ? 'Available' : 'Disponible');
-        
-        const claseBadge = esAgotado ? 'sold-out' : 'available';
+        // Traducimos el tipo de servicio si cambia el idioma de la app
+        let servicio = viaje.tipo_servicio;
+        if (this.currentLang === 'en') {
+            servicio = viaje.tipo_servicio === 'Ejecutivo' ? 'Executive' : 'Economy';
+        }
 
-        // Creamos la fila idéntica a tu diseño original
+        // Cortamos los segundos (:00) de las horas de PostgreSQL (ej: "08:00:00" -> "08:00")
+        const horaSalidaFormateada = viaje.hora_salida ? viaje.hora_salida.slice(0, 5) : '--:--';
+        const horaLlegadaFormateada = viaje.hora_llegada ? viaje.hora_llegada.slice(0, 5) : '--:--';
+
+        // Construimos la estructura de la fila respetando tus emojis y diseño original
         tr.innerHTML = `
-            <td><strong>${viaje.hora_salida.slice(0, 5)}</strong></td>
-            <td>${viaje.hora_llegada ? viaje.hora_llegada.slice(0, 5) : '--:--'}</td>
-            <td>${servicioTraducido}</td>
-            <td><span class="badge ${claseBadge}">${textoEstado}</span></td>
-            <td><span class="price-display" data-base-price="${viaje.precio_base}">${symbol}${precioConvertido}</span></td>
+            <td class="${esAgotado ? 'text-gray' : ''}"><strong>${horaSalidaFormateada}</strong></td>
+            <td class="text-gray">${horaLlegadaFormateada}</td>
+            <td class="${esAgotado ? 'text-gray' : ''}"><strong>${servicio}</strong></td>
             <td>
-                <button class="${esAgotado ? 'btn-disabled' : 'btn-primary'}" 
-                        ${esAgotado ? 'disabled' : ''} 
-                        style="padding: 5px 12px; font-size: 13px;"
-                        onclick="app.seleccionarHorarioViajeReal('${viaje.hora_salida}', ${viaje.precio_base}, '${viaje.id}')">
-                    ${this.currentLang === 'en' ? 'Select' : 'Seleccionar'}
-                </button>
+                ${esAgotado 
+                    ? `<span class="badge sold-out">🚫 ${this.currentLang === 'en' ? 'Sold Out' : 'Agotado'}</span>`
+                    : `<span class="badge available">🛋️ ${this.currentLang === 'en' ? 'Available' : 'Disponible'}</span>`
+                }
+            </td>
+            <td class="${esAgotado ? 'text-gray' : ''}">
+                <strong class="price-display" data-base-price="${viaje.precio_base}">${symbol}${precioConvertido}</strong>
+            </td>
+            <td>
+                ${esAgotado
+                    ? `<button class="btn-disabled" disabled>${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</button>`
+                    : `<button class="btn-secondary" onclick="app.seleccionarViajeReal('${viaje.id}', '${horaSalidaFormateada}', ${viaje.precio_base})">${this.currentLang === 'en' ? 'Select' : 'Seleccionar'}</button>`
+                }
             </td>
         `;
-        resultadosContainer.appendChild(tr);
+
+        tbody.appendChild(tr);
     });
+}
+
+// Método que se activa al dar clic en el botón "Seleccionar"
+async seleccionarViajeReal(viajeId, hora, precio) {
+    this.tripDetails.time = hora;
+    this.tripDetails.basePrice = precio;
+    
+    // GUARDADO CLAVE: Guardamos el id real de la fila de Supabase (ej: 2, 5, etc.) 
+    // para que la tabla 'boletos' pueda enlazarse sin romper la llave foránea
+    this.tripDetails.viaje_id = viajeId; 
+    
+    console.log(`📌 Viaje real seleccionado. ID asignado a la sesión: ${this.tripDetails.viaje_id}`);
+    
+    // Forzamos a que busque y dibuje los asientos ocupados reales de ese viaje antes de avanzar
+    await this.generateSeats();
+    
+    // Navegamos al mapa de autobús
+    this.navigate('seats', { time: hora, price: precio });
 }
 
 // Método auxiliar que guarda los datos del viaje seleccionado para la pantalla de asientos y checkout
