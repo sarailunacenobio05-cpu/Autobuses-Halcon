@@ -1004,13 +1004,30 @@ async seleccionarViajeReal(viajeId, hora, precio) {
 }
 
 // Método auxiliar que guarda los datos del viaje seleccionado para la pantalla de asientos y checkout
-seleccionarHorarioViajeReal(hora, precio, viajeId) {
+/*seleccionarHorarioViajeReal(hora, precio, viajeId) {
     this.tripDetails.time = hora.slice(0, 5);
     this.tripDetails.basePrice = precio;
     this.tripDetails.viaje_id = viajeId; // Super importante para registrar el boleto final
     
     // Avanzamos a la pantalla de selección de asientos
     this.navigate('seats', { time: hora.slice(0, 5), price: precio });
+}*/
+async seleccionarViajeReal(viajeId, hora, precio) {
+    this.tripDetails.time = hora;
+    this.tripDetails.basePrice = precio; // Guardamos el precio en la sesión
+    this.tripDetails.viaje_id = viajeId; // Guardamos el ID real de Supabase
+    
+    console.log(`📌 Viaje seleccionado ID: ${this.tripDetails.viaje_id} con precio: ${precio}`);
+    
+    try {
+        // Buscamos y dibujamos los asientos ocupados reales de este viaje
+        await this.generateSeats();
+    } catch (e) {
+        console.error("Error al generar los asientos en tiempo real:", e);
+    }
+    
+    // CORRECCIÓN: Cambiamos 'price: price' por 'price: precio' para usar la variable correcta
+    this.navigate('seats', { time: hora, price: precio });
 }
 ///cambios yo
     /*handleRegister() {
