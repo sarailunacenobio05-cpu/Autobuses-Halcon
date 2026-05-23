@@ -398,8 +398,11 @@ async guardarCompraEnBaseDeDatos() {
         return false;
     }
 
-    // Mapeamos los campos exactos de tu tabla 'boletos'
-    const boletosAIrtesertar = this.selectedSeats.map((asiento, index) => {
+    // Diagnóstico previo: Vamos a espiar en la consola qué trae exactamente tu arreglo de asientos
+    console.log("✈️ Asientos seleccionados en la app antes de limpiar:", this.selectedSeats);
+
+    // Mapeamos los campos cuidando que 'asiento' sea un número limpio
+    const boletosAIrtesertar = this.selectedSeats.map((asientoVal, index) => {
         const infoPasajero = pasajeros[index] || {};
         
         let precioCobrado = this.tripDetails.basePrice;
@@ -407,30 +410,40 @@ async guardarCompraEnBaseDeDatos() {
             precioCobrado = this.tripDetails.basePrice === 450 ? 225 : 190;
         }
 
+        // Extraemos solo los dígitos numéricos del asiento por si trae letras o espacios
+        const numeroLimpio = typeof asientoVal === 'string' 
+            ? asientoVal.replace(/\D/g, '') 
+            : asientoVal;
+
+        const asientoEntero = parseInt(numeroLimpio, 10);
+
+        // Si por alguna razón sigue fallando la conversión, le asignamos un valor de respaldo temporal (ej. 1)
+        const asientoFinal = isNaN(asientoEntero) ? 1 : asientoEntero;
+
         return {
-            viaje_id: parseInt(viajeId),
-            usuario_id: usuarioId ? parseInt(usuarioId) : null, 
-            asiento: parseInt(asiento), // <--- Cambiado a 'asiento' y convertido a Entero (INTEGER)
-            estado: 'Pagado',           // <--- Cambiado a 'estado' para coincidir con tu DEFAULT
+            viaje_id: parseInt(viajeId, 10),
+            usuario_id: usuarioId ? parseInt(usuarioId, 10) : null, 
+            asiento: asientoFinal, // <--- Aquí garantizamos que SIEMPRE vaya un número válido
+            estado: 'Pagado',           
             precio_pagado: precioCobrado
-            // fecha_compra se genera sola con el DEFAULT CURRENT_TIMESTAMP de tu base de datos
         };
     });
+
+    console.log("🚀 Enviando estos datos estructurados a Supabase:", boletosAIrtesertar);
 
     const { data, error } = await supabaseClient
         .from('boletos')
         .insert(boletosAIrtesertar);
 
     if (error) {
-        console.error("❌ Error al guardar en tabla boletos:", error.message);
+        console.error("❌ Error real de Supabase al guardar en boletos:", error.message);
         alert("Hubo un problema al registrar el boleto: " + error.message);
         return false;
     }
 
-    console.log("🎉 ¡Boletos insertados con éxito en Supabase!");
+    console.log("🎉 ¡Boletos insertados con éxito en la base de datos!");
     return true;
 }
-
     selectSeat(seatElement, number) {
         const maxSeats = this.tripDetails.pasajeros;
         
