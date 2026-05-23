@@ -291,6 +291,7 @@ class AppState {
             else if (viewId === 'confirmation') this.setupConfirmation();
             else if (viewId === 'passenger-info') this.setupPassengerForms();
             else if (viewId === 'trips') this.renderTrips();
+            else if (viewId === 'results') this.renderResultadosViajes();
         }
     }
 
@@ -707,7 +708,7 @@ class AppState {
         this.navigate('confirmation');
     }
 
-    handleSearch() {
+    /*handleSearch() {
         const origenEl = document.getElementById('origen');
         const destinoEl = document.getElementById('destino');
         const fechaEl = document.getElementById('fecha');
@@ -724,7 +725,136 @@ class AppState {
             this.pendingSearch = true;
             this.navigate('login');
         }
+    }*/
+   async handleSearch() {
+    const origenEl = document.getElementById('origen');
+    const destinoEl = document.getElementById('destino');
+    const fechaEl = document.getElementById('fecha');
+    const pasajerosEl = document.getElementById('pasajeros');
+
+    if (origenEl) this.tripDetails.origen = origenEl.value;
+    if (destinoEl) this.tripDetails.destino = destinoEl.value;
+    if (fechaEl) this.tripDetails.fecha = fechaEl.value;
+    if (pasajerosEl) this.tripDetails.pasajeros = parseInt(pasajerosEl.value);
+
+    // Si no está logueado, lo mandamos a loguearse primero guardando la intención
+    if (!this.isLoggedIn) {
+        this.pendingSearch = true;
+        this.navigate('login');
+        return;
     }
+
+    // Si ya está logueado, ejecutamos la consulta a Supabase antes de cambiar de vista
+    await this.buscarViajesEnBaseDeDatos();
+    this.navigate('results');
+}
+async buscarViajesEnBaseDeDatos() {
+    const { origen, destino, fecha } = this.tripDetails;
+
+    // Consultamos la tabla viajes y mandamos a traer la información interna de su ruta
+    const { data, error } = await supabaseClient
+        .from('viajes')
+        .select(`
+            id,
+            fecha_salida,
+            hora_salida,
+            hora_llegada,
+            tipo_servicio,
+            precio_base,
+            capacidad,
+            estado,
+            rutas!inner (
+                origen,
+                destino
+            )
+        `)
+        .eq('fecha_salida', fecha)
+        .eq('rutas.origen', origen)
+        .eq('rutas.destino', destino)
+        .eq('estado', 'Disponible');
+
+    console.log("✈️ Viajes encontrados reales:", data, error);
+
+    if (error) {
+        console.error("Error al buscar viajes:", error.message);
+        this.viajesEncontrados = []; // Arreglo vacío si falla
+        return;
+    }
+
+    // Guardamos los viajes de la BD en una variable global para usarlos en la vista de resultados
+    this.viajesEncontrados = data || [];
+}
+renderResultadosViajes() {
+    // 1. Buscamos el contenedor donde se listan los horarios en tu HTML de resultados
+    // Comúnmente es un tbody o un div con id relacionado a resultados
+    const resultadosContainer = document.getElementById('results-table-body') || document.getElementById('results-container');
+    if (!resultadosContainer) return;
+
+    resultadosContainer.innerHTML = '';
+
+    // Si no se encontraron viajes reales en la BD
+    if (this.viajesEncontrados.length === 0) {
+        resultadosContainer.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align: center; color: var(--gray-dark); padding: 2rem;">
+                    ${this.currentLang === 'en' ? 'No flights/trips found for this date.' : 'No se encontraron viajes disponibles para esta fecha.'}
+                </td>
+            </tr>`;
+        return;
+    }
+
+    // 2. Iteramos sobre los viajes reales que trajimos de Supabase
+    this.viajesEncontrados.forEach(viaje => {
+        const tr = document.createElement('tr');
+        
+        // Formateamos el precio base según la moneda actual
+        const rate = this.currentCurrency === 'USD' ? 0.0588 : 1;
+        const symbol = this.currentCurrency === 'USD' ? '$' : '$';
+        const precioConvertido = (viaje.precio_base * rate).toFixed(2);
+
+        // Traducimos el tipo de servicio (Ejecutivo / Económico)
+        let servicioTraducido = viaje.tipo_servicio;
+        if (this.currentLang === 'en') {
+            servicioTraducido = viaje.tipo_servicio === 'Ejecutivo' ? 'Executive' : 'Economy';
+        }
+
+        // Definimos el estado del botón y del viaje
+        const esAgotado = viaje.estado === 'Agotado' || viaje.capacidad <= 0;
+        const textoEstado = esAgotado 
+            ? (this.currentLang === 'en' ? 'Sold Out' : 'Agotado') 
+            : (this.currentLang === 'en' ? 'Available' : 'Disponible');
+        
+        const claseBadge = esAgotado ? 'sold-out' : 'available';
+
+        // Creamos la fila idéntica a tu diseño original
+        tr.innerHTML = `
+            <td><strong>${viaje.hora_salida.slice(0, 5)}</strong></td>
+            <td>${viaje.hora_llegada ? viaje.hora_llegada.slice(0, 5) : '--:--'}</td>
+            <td>${servicioTraducido}</td>
+            <td><span class="badge ${claseBadge}">${textoEstado}</span></td>
+            <td><span class="price-display" data-base-price="${viaje.precio_base}">${symbol}${precioConvertido}</span></td>
+            <td>
+                <button class="${esAgotado ? 'btn-disabled' : 'btn-primary'}" 
+                        ${esAgotado ? 'disabled' : ''} 
+                        style="padding: 5px 12px; font-size: 13px;"
+                        onclick="app.seleccionarHorarioViajeReal('${viaje.hora_salida}', ${viaje.precio_base}, '${viaje.id}')">
+                    ${this.currentLang === 'en' ? 'Select' : 'Seleccionar'}
+                </button>
+            </td>
+        `;
+        resultadosContainer.appendChild(tr);
+    });
+}
+
+// Método auxiliar que guarda los datos del viaje seleccionado para la pantalla de asientos y checkout
+seleccionarHorarioViajeReal(hora, precio, viajeId) {
+    this.tripDetails.time = hora.slice(0, 5);
+    this.tripDetails.basePrice = precio;
+    this.tripDetails.viaje_id = viajeId; // Super importante para registrar el boleto final
+    
+    // Avanzamos a la pantalla de selección de asientos
+    this.navigate('seats', { time: hora.slice(0, 5), price: precio });
+}
 ///cambios yo
     /*handleRegister() {
         this.isLoggedIn = true;
