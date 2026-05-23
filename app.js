@@ -309,7 +309,7 @@ class AppState {
             for (let i = 0; i < 2; i++) grid.appendChild(this.createSeatElement(seatNum++));
         }
     }*/
- async generateSeats() {
+async generateSeats() {
     const grid = document.getElementById('seats-grid');
     if (!grid) return;
     grid.innerHTML = '';
@@ -321,23 +321,18 @@ class AppState {
         console.log(`🔍 Consultando asientos ocupados para el viaje ID: ${viajeId}`);
         const { data, error } = await supabaseClient
             .from('boletos')
-            .select('asiento')
+            .select('asiento') // Columna exacta de tu BD
             .eq('viaje_id', viajeId);
 
         if (error) {
             console.error("Error al traer asientos ocupados:", error.message);
-        } 
-        // VALIDACIÓN DE SEGURIDAD CLAVE: Validamos que 'data' exista y sea un arreglo real
-        else if (data && Array.isArray(data)) {
-            asientosOcupados = data.map(b => {
-                return b && b.asiento ? parseInt(b.asiento, 10) : null;
-            }).filter(num => num !== null);
-            
-            console.log("🛋️ Asientos ocupados reales guardados en BD:", asientosOcupados);
+        } else if (data && Array.isArray(data)) {
+            // Convertimos de forma segura a números enteros
+            asientosOcupados = data.map(b => b.asiento ? parseInt(b.asiento, 10) : null).filter(n => n !== null);
+            console.log("🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
         }
     }
 
-    // Dibujamos el mapa del autobús original
     const totalRows = 10;
     let seatNum = 1;
 
@@ -345,11 +340,9 @@ class AppState {
         for (let i = 0; i < 2; i++) {
             grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
         }
-        
         const aisle = document.createElement('div');
         aisle.className = 'aisle';
         grid.appendChild(aisle);
-        
         for (let i = 0; i < 2; i++) {
             grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
         }
@@ -386,13 +379,19 @@ createSeatElement(number, asientosOcupados) {
    async seleccionarViajeReal(viajeId, hora, precio) {
     this.tripDetails.time = hora;
     this.tripDetails.basePrice = precio;
-    this.tripDetails.viaje_id = viajeId; // Guardamos la llave primaria
+    this.tripDetails.viaje_id = viajeId; // Guardamos el ID real de Supabase
     
-    // Forzamos a que descargue los asientos reales antes de cambiar de pantalla
-    await this.generateSeats();
+    console.log(`📌 Viaje seleccionado: ID ${viajeId}, Hora: ${hora}, Precio: ${precio}`);
     
-    // Navegamos al mapa de asientos
-    this.navigate('seats', { time: hora, price: price });
+    try {
+        // Forzamos la carga de asientos antes de cambiar de pantalla
+        await this.generateSeats();
+    } catch (error) {
+        console.error("Error al generar asientos:", error);
+    }
+    
+    // Pasamos de forma correcta la variable 'precio'
+    this.navigate('seats', { time: hora, price: precio });
 }
 async guardarCompraEnBaseDeDatos() {
     const viajeId = this.tripDetails.viaje_id;
@@ -450,30 +449,30 @@ async guardarCompraEnBaseDeDatos() {
     console.log("🎉 ¡Boletos insertados con éxito en la base de datos!");
     return true;
 }
-    selectSeat(seatElement, number) {
-        const maxSeats = this.tripDetails.pasajeros;
-        
-        if (this.selectedSeats.includes(number)) {
-            this.selectedSeats = this.selectedSeats.filter(s => s !== number);
-            seatElement.classList.remove('selected');
-        } else {
-            if (this.selectedSeats.length < maxSeats) {
-                this.selectedSeats.push(number);
-                seatElement.classList.add('selected');
-            } else {
-                if (maxSeats === 1) {
-                    // Para 1 pasajero, simplemente cambiamos el asiento seleccionado sin mostrar error
-                    this.selectedSeats = [number];
-                    document.querySelectorAll('.seat.selected').forEach(el => el.classList.remove('selected'));
-                    seatElement.classList.add('selected');
-                } else {
-                    alert(this.currentLang === 'en' ? `You can only select ${maxSeats} seat(s). Please unselect one first.` : `Solo puedes seleccionar ${maxSeats} asiento(s). Debes deseleccionar uno primero para cambiarlo.`);
-                }
-            }
-        }
-        
-        this.updateSeatSummary();
+    selectSeat(seatEl, number) {
+    if (!this.selectedSeats || !Array.isArray(this.selectedSeats)) {
+        this.selectedSeats = [];
     }
+
+    if (seatEl.classList.contains('selected')) {
+        seatEl.classList.remove('selected');
+        this.selectedSeats = this.selectedSeats.filter(s => s !== number);
+    } else {
+        // Aseguramos que maxPasajeros sea un número entero puro
+        const maxPasajeros = parseInt(this.tripDetails.pasajeros, 10) || 1;
+        
+        if (this.selectedSeats.length >= maxPasajeros) {
+            alert(this.currentLang === 'en' 
+                ? `You can only select up to ${maxPasajeros} seats.` 
+                : `Solo puedes seleccionar hasta ${maxPasajeros} asientos.`);
+            return;
+        }
+        seatEl.classList.add('selected');
+        this.selectedSeats.push(number);
+    }
+
+    this.updateSeatCount();
+}
 
     updateSeatSummary() {
         const seatNumEl = document.getElementById('seat-number');
