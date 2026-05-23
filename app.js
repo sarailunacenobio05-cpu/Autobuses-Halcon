@@ -295,7 +295,7 @@ class AppState {
         }
     }
 
-    generateSeats() {
+    /*generateSeats() {
         const grid = document.getElementById('seats-grid');
         grid.innerHTML = '';
         const totalRows = 10;
@@ -308,9 +308,72 @@ class AppState {
             grid.appendChild(aisle);
             for (let i = 0; i < 2; i++) grid.appendChild(this.createSeatElement(seatNum++));
         }
+    }*/
+   async generateSeats() {
+    const grid = document.getElementById('seats-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    // 1. Obtenemos el ID del viaje seleccionado actualmente
+    const viajeId = this.tripDetails.viaje_id;
+    let asientosOcupados = [];
+
+    // 2. Si hay un viaje real seleccionado, consultamos a Supabase qué asientos ya se vendieron
+    if (viajeId) {
+        console.log(`🔍 Consultando asientos ocupados para el viaje: ${viajeId}`);
+        const { data, error } = await supabaseClient
+            .from('boletos')
+            .select('num_asiento')
+            .eq('viaje_id', viajeId);
+
+        if (error) {
+            console.error("Error al traer asientos ocupados:", error.message);
+        } else if (data) {
+            // Mapeamos los resultados para tener un arreglo simple de números, ej: [5, 12, 14]
+            asientosOcupados = data.map(b => parseInt(b.num_asiento));
+            console.log("🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
+        }
     }
 
-    createSeatElement(number) {
+    // 3. Dibujamos el mapa del autobús (Mantiene exactamente tu estructura original)
+    const totalRows = 10;
+    let seatNum = 1;
+
+    for (let row = 0; row < totalRows; row++) {
+        // Lado izquierdo del pasillo (2 asientos)
+        for (let i = 0; i < 2; i++) {
+            grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
+        }
+
+        // Pasillo central
+        const aisle = document.createElement('div');
+        aisle.className = 'aisle';
+        grid.appendChild(aisle);
+
+        // Lado derecho del pasillo (2 asientos)
+        for (let i = 0; i < 2; i++) {
+            grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
+        }
+    }
+}
+
+createSeatElement(number, asientosOcupados) {
+    const seat = document.createElement('div');
+    seat.className = 'seat';
+    seat.textContent = number;
+
+    // 4. Bloqueamos si el asiento se encuentra en la lista que devolvió Supabase
+    if (asientosOcupados.includes(number)) {
+        seat.classList.add('occupied');
+        // Queda deshabilitado, no tiene evento onclick
+    } else {
+        seat.classList.add('available');
+        seat.onclick = () => this.selectSeat(seat, number);
+    }
+    return seat;
+}
+
+   /* createSeatElement(number) {
         const seat = document.createElement('div');
         seat.className = 'seat';
         seat.textContent = number;
@@ -320,7 +383,66 @@ class AppState {
             seat.onclick = () => this.selectSeat(seat, number);
         }
         return seat;
+    }*/
+   async seleccionarViajeReal(viajeId, hora, precio) {
+    this.tripDetails.time = hora;
+    this.tripDetails.basePrice = precio;
+    this.tripDetails.viaje_id = viajeId; // Guardamos la llave primaria
+    
+    // Forzamos a que descargue los asientos reales antes de cambiar de pantalla
+    await this.generateSeats();
+    
+    // Navegamos al mapa de asientos
+    this.navigate('seats', { time: hora, price: price });
+}
+async guardarCompraEnBaseDeDatos() {
+    const viajeId = this.tripDetails.viaje_id;
+    const usuarioId = this.usuarioLogueado?.id; // Asegúrate de guardar el objeto del usuario cuando inicia sesión
+    const pasajeros = this.tripDetails.passengerInfo || [];
+    
+    if (!viajeId) {
+        console.error("No se puede registrar la compra: Falta viaje_id");
+        return false;
     }
+
+    console.log("🚀 Registrando boletos en la base de datos...");
+
+    // Creamos un arreglo con los registros de boletos individuales por cada asiento seleccionado
+    const boletosAIrtesertar = this.selectedSeats.map((asiento, index) => {
+        // Buscamos los datos específicos del pasajero asignado a este asiento
+        const infoPasajero = pasajeros[index] || {};
+        
+        // Calculamos el precio cobrado final usando tu regla de negocio (descuentos si aplica)
+        let precioCobrado = this.tripDetails.basePrice;
+        if (['Niño', 'INAPAM', 'Estudiante'].includes(infoPasajero.type)) {
+            precioCobrado = this.tripDetails.basePrice === 450 ? 225 : 190;
+        }
+
+        return {
+            viaje_id: viajeId,
+            usuario_id: usuarioId || null, // null si fue compra como invitado o no guardó sesión
+            num_asiento: asiento.toString(),
+            nombre_pasajero: infoPasajero.name || 'Pasajero Principal',
+            tipo_pasajero: infoPasajero.type || 'Adulto',
+            precio_pagado: precioCobrado,
+            estado_boleto: 'Pagado' // Coincide con tu diseño original
+        };
+    });
+
+    // Insertamos todas las filas juntas en Supabase
+    const { data, error } = await supabaseClient
+        .from('boletos')
+        .insert(boletosAIrtesertar);
+
+    if (error) {
+        console.error("❌ Error al guardar los boletos en Supabase:", error.message);
+        alert("Hubo un problema al procesar la reserva de tus asientos en el servidor: " + error.message);
+        return false;
+    }
+
+    console.log("🎉 Boletos guardados exitosamente en la base de datos de Supabase.");
+    return true;
+}
 
     selectSeat(seatElement, number) {
         const maxSeats = this.tripDetails.pasajeros;
@@ -461,7 +583,9 @@ class AppState {
         }
     }
 
-    setupConfirmation() {
+    async setupConfirmation() {
+    // Registramos la compra real en Supabase antes de pintar el boleto en pantalla
+    await this.guardarCompraEnBaseDeDatos();
         document.getElementById('ticket-seat').textContent = this.selectedSeats.join(', ');
         document.getElementById('ticket-time').textContent = this.tripDetails.time || '08:00 AM';
         
