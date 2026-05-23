@@ -1,4 +1,4 @@
-// 1. Inicialización de Supabase (Línea 1, afuera de todo)
+
 const SUPABASE_URL = "https://agbwxxhhtoalkeinssax.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd";
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
