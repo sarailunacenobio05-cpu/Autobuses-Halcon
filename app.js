@@ -1223,3 +1223,4 @@ function inhabilitarFechasAnteriores() {
 }
 
 document.addEventListener('DOMContentLoaded', inhabilitarFechasAnteriores);
+const app = new AppState();
