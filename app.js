@@ -16,26 +16,7 @@ async function probarConexion() {
     }
 }
 
-// 3. Tu Clase AppState modificada
-class AppState {
-    constructor() {
-        this.currentView = 'home';
-        this.isAdmin = false;
-        this.tripDetails = {
-            origen: 'Ciudad de México',
-            destino: 'Oaxaca, Oax.',
-            fecha: '2026-04-14',
-            pasajeros: 1,
-            time: null,
-            basePrice: 0,
-            passengerInfo: null
-        };
 
-        // ¡ESTA LÍNEA ES LA CLAVE! 
-        // Mandamos a llamar la prueba en cuanto se inicia la aplicación
-        probarConexion();
-    }
-}
 
 // Asegúrate de que al final de tu archivo se esté instanciando la clase, algo como:
 // const app = new AppState();
@@ -52,6 +33,7 @@ class AppState {
             basePrice: 0,
             passengerInfo: null
         };
+        probarConexion();
         this.selectedSeats = [];
         this.currentLang = 'es';
         this.currentCurrency = 'MXN';
@@ -1223,4 +1205,5 @@ function inhabilitarFechasAnteriores() {
 }
 
 document.addEventListener('DOMContentLoaded', inhabilitarFechasAnteriores);
+
 const app = new AppState();
