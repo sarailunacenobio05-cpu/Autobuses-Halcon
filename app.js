@@ -366,6 +366,55 @@ class AppState {
         });
     }
  }
+ async saveUnidad() {
+        console.log("💾 Guardando unidad en Supabase...");
+    
+    // 1. Obtenemos valores de tus inputs
+    const mode = document.getElementById('unidad-mode').value;
+    const numero_eco = document.getElementById('unidad-eco').value;
+    const placa = document.getElementById('unidad-placa').value;
+    const capacidad = parseInt(document.getElementById('unidad-capacidad').value);
+    const servicio = document.getElementById('unidad-servicio').value;
+    const estado = document.getElementById('unidad-estado').value;
+    const socio_id = parseInt(document.getElementById('unidad-socio-id').value);
+
+    // 2. Preparamos el objeto para Supabase
+    const datosUnidad = { numero_eco, placa, capacidad, servicio, estado, socio_id };
+
+    try {
+        let error;
+        if (mode === 'add') {
+            // INSERT
+            const res = await supabaseClient.from('unidades').insert([datosUnidad]);
+            error = res.error;
+        } else {
+            // UPDATE (si el modo es edit)
+            const originalEco = document.getElementById('original-eco').value;
+            const res = await supabaseClient
+                .from('unidades')
+                .update(datosUnidad)
+                .eq('numero_eco', originalEco);
+            error = res.error;
+        }
+
+        if (error) throw error;
+
+        alert(mode === 'add' ? "🎉 Unidad agregada con éxito." : "✅ Unidad actualizada.");
+        
+        // Limpiamos y cerramos
+        document.getElementById('form-unidad').reset();
+        this.closeAdminModal('modal-unidad');
+        
+        // Aquí podrías llamar a tu función que refresca la tabla de unidades si la tienes
+        // this.loadUnidades(); 
+        this.cargarDatosAdmin();
+
+    } catch (err) {
+        console.error("❌ Error al guardar unidad:", err.message);
+        alert("Error: " + err.message);
+    }
+    }
+
  
 
     init() {
@@ -1670,55 +1719,7 @@ async handleConductorSubmit(e) {
     this.closeAdminModal('modal-conductor');
     }
 
-    async saveUnidad() {
-        console.log("💾 Guardando unidad en Supabase...");
     
-    // 1. Obtenemos valores de tus inputs
-    const mode = document.getElementById('unidad-mode').value;
-    const numero_eco = document.getElementById('unidad-eco').value;
-    const placa = document.getElementById('unidad-placa').value;
-    const capacidad = parseInt(document.getElementById('unidad-capacidad').value);
-    const servicio = document.getElementById('unidad-servicio').value;
-    const estado = document.getElementById('unidad-estado').value;
-    const socio_id = parseInt(document.getElementById('unidad-socio-id').value);
-
-    // 2. Preparamos el objeto para Supabase
-    const datosUnidad = { numero_eco, placa, capacidad, servicio, estado, socio_id };
-
-    try {
-        let error;
-        if (mode === 'add') {
-            // INSERT
-            const res = await supabaseClient.from('unidades').insert([datosUnidad]);
-            error = res.error;
-        } else {
-            // UPDATE (si el modo es edit)
-            const originalEco = document.getElementById('original-eco').value;
-            const res = await supabaseClient
-                .from('unidades')
-                .update(datosUnidad)
-                .eq('numero_eco', originalEco);
-            error = res.error;
-        }
-
-        if (error) throw error;
-
-        alert(mode === 'add' ? "🎉 Unidad agregada con éxito." : "✅ Unidad actualizada.");
-        
-        // Limpiamos y cerramos
-        document.getElementById('form-unidad').reset();
-        this.closeAdminModal('modal-unidad');
-        
-        // Aquí podrías llamar a tu función que refresca la tabla de unidades si la tienes
-        // this.loadUnidades(); 
-        this.cargarDatosAdmin();
-
-    } catch (err) {
-        console.error("❌ Error al guardar unidad:", err.message);
-        alert("Error: " + err.message);
-    }
-    }
-
 
     toggleNavForLogin(isLoggedIn) {
         const loginLink = document.getElementById('nav-login-link');
