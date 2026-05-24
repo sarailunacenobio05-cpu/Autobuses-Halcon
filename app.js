@@ -1374,23 +1374,24 @@ renderResultadosViajes() {
     const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
 
     try {
-        // 1. Traemos todo de las 3 tablas en paralelo (más rápido)
+        // 1. Traemos todo de las 3 tablas
         const [resSocios, resUnidades, resConductores] = await Promise.all([
             clienteActivo.from('socios').select('*'),
             clienteActivo.from('unidades').select('*'),
             clienteActivo.from('conductores').select('*')
         ]);
 
-        if (resSocios.error) console.error("Error socios:", resSocios.error);
-        if (resUnidades.error) console.error("Error unidades:", resUnidades.error);
-        if (resConductores.error) console.error("Error conductores:", resConductores.error);
+        if (resSocios.error) console.error("Error al cargar socios:", resSocios.error.message);
+        if (resUnidades.error) console.error("Error al cargar unidades:", resUnidades.error.message);
+        if (resConductores.error) console.error("Error al cargar conductores:", resConductores.error.message);
 
-        // 2. Pintamos cada tabla (asegúrate de que tus IDs en el HTML sean los correctos)
-        this.renderTablaAdmin('tabla-socios', resSocios.data, ['nombre', 'concesiones', 'participacion']);
-        this.renderTablaAdmin('tabla-unidades', resUnidades.data, ['numero_eco', 'placa', 'servicio', 'estado']);
-        this.renderTablaAdmin('tabla-conductores', resConductores.data, ['nombre', 'licencia', 'vencimiento_licencia', 'estado']);
+        // 2. Pintamos cada tabla en el HTML
+        // Nota: Asegúrate de que los IDs coincidan con tu index.html
+        this.renderTablaAdmin('tabla-socios', resSocios.data || [], ['nombre', 'concesiones', 'participacion']);
+        this.renderTablaAdmin('tabla-unidades', resUnidades.data || [], ['numero_eco', 'placa', 'servicio', 'estado']);
+        this.renderTablaAdmin('tabla-conductores', resConductores.data || [], ['nombre', 'licencia', 'vencimiento_licencia', 'estado']);
 
-        console.log("✅ Tablas de administración actualizadas.");
+        console.log("✅ Tablas de administración actualizadas correctamente.");
 
     } catch (err) {
         console.error("❌ Fallo al cargar datos de administración:", err);
