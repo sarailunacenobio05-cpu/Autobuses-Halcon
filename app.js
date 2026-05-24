@@ -1391,9 +1391,9 @@ renderResultadosViajes() {
 
         // 4. Dibujamos
 
-        this.renderTablaAdmin('socios-table-body', socios, ['nombre', 'concesiones', 'participacion']);
-        this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'servicio', 'estado']);
-        this.renderTablaAdmin('conductores-table-body', conductores, ['nombre', 'licencia', 'vencimiento_licencia', 'estado']);
+        this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion']);
+this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id']);
+this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado']);
 
     } catch (e) {
         console.error("Error crítico en cargarDatosAdmin:", e);
