@@ -1020,71 +1020,112 @@ updateSeatsCount() {
             this.navigate('login');
         }
     }*/
-   async handleSearch() {
-    const origenEl = document.getElementById('origen');
-    const destinoEl = document.getElementById('destino');
-    const fechaEl = document.getElementById('fecha');
-    const pasajerosEl = document.getElementById('pasajeros');
+   async handleSearch(e) {
+    if (e) e.preventDefault();
+    console.log("🚀 Iniciando búsqueda de viajes reales...");
 
-    if (origenEl) this.tripDetails.origen = origenEl.value;
-    if (destinoEl) this.tripDetails.destino = destinoEl.value;
-    if (fechaEl) this.tripDetails.fecha = fechaEl.value;
-    if (pasajerosEl) this.tripDetails.pasajeros = parseInt(pasajerosEl.value);
+    const origen = document.getElementById('origen').value;
+    const destino = document.getElementById('destino').value;
+    const fecha = document.getElementById('fecha').value;
 
-    // Si no está logueado, lo mandamos a loguearse primero guardando la intención
-    if (!this.isLoggedIn) {
-        this.pendingSearch = true;
-        this.navigate('login');
+    if (!origen || !destino || !fecha) {
+        alert(this.currentLang === 'en' ? 'Please fill in all search fields.' : 'Por favor complete todos los campos de búsqueda.');
         return;
     }
 
-    // Si ya está logueado, ejecutamos la consulta a Supabase antes de cambiar de vista
+    // 1. Guardamos los datos de lo que buscó el usuario en el estado global
+    this.tripDetails.origen = origen;
+    this.tripDetails.destino = destino;
+    this.tripDetails.fecha = fecha;
+
+    // Actualizamos los textos de la cabecera en la vista de resultados
+    const routeTitle = document.getElementById('results-route-title');
+    const dateTitle = document.getElementById('results-date-title');
+    if (routeTitle) routeTitle.textContent = `${origen} ➔ ${destino}`;
+    if (dateTitle) {
+        const parts = fecha.split('-');
+        if (parts.length === 3) {
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            dateTitle.textContent = d.toLocaleDateString(this.currentLang === 'en' ? 'en-US' : 'es-MX', options);
+        } else {
+            dateTitle.textContent = fecha;
+        }
+    }
+
+    // 2. ⚡ LLAMADA CRUCIAL: Traemos los viajes desde Supabase
     await this.buscarViajesEnBaseDeDatos();
+
+    // 3. Nos movemos a la pantalla de resultados (que ahora usará la información real)
     this.navigate('results');
-    
 }
 async buscarViajesEnBaseDeDatos() {
-    console.log("🔍 Conectando a Supabase para cargar los viajes reales...");
-    
-    // Identificamos el cliente de Supabase que usas
+    console.log("🔍 Conectando a Supabase para sincronizar horarios reales...");
     const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
 
     try {
-        // Traemos los viajes activos cruzándolos con su ruta para verificar el destino
+        // Traemos todos los viajes de la BD
         const { data, error } = await clienteActivo
             .from('viajes')
-            .select(`
-                id,
-                ruta_id,
-                fecha_salida,
-                hora_salida,
-                hora_llegada,
-                tipo_servicio,
-                precio,
-                estado
-            `)
-            .eq('estado', 'Disponible'); // O quita el filtro si quieres ver los agotados también
+            .select('*');
 
         if (error) {
-            console.error("❌ Error al traer viajes de Supabase:", error.message);
+            console.error("❌ Error de Supabase al traer viajes:", error.message);
             return;
         }
 
-        // Mapeamos los datos limpios para que tu renderizador actual los entienda sin romperse
-        this.viajesDisponibles = data.map(v => ({
-            id: v.id,
-            viaje_id: v.id, // Soportamos ambas variantes por seguridad
-            hora_salida: v.hora_salida,
-            hora_llegada: v.hora_llegada,
-            tipo_servicio: v.tipo_servicio,
-            precio: v.precio,
-            estado: v.estado
-        }));
+        console.log("📦 Datos puros recuperados de Supabase:", data);
 
-        console.log("🎯 Viajes reales listos para mostrar en la tabla:", this.viajesDisponibles);
-        
-        // Ejecutas la función encargada de dibujar la tabla en el HTML
-        //this.renderTablaViajes(); 
+        // Buscamos el cuerpo de la tabla en tu HTML real
+        const tablaBody = document.querySelector('#results-view table tbody');
+        if (!tablaBody) {
+            console.error("❌ No se encontró el tbody de la tabla de resultados.");
+            return;
+        }
+
+        // ¡Limpiamos las filas viejas hardcodeadas con precios falsos!
+        tablaBody.innerHTML = '';
+
+        if (!data || data.length === 0) {
+            tablaBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">No hay viajes disponibles para esta ruta.</td></tr>`;
+            return;
+        }
+
+        // Almacenamos los viajes en el estado por si las moscas
+        this.viajesDisponibles = data;
+
+        // 🏗️ Construimos las filas 100% reales con los IDs correctos de la BD
+        data.forEach(viaje => {
+            const tr = document.createElement('tr');
+            
+            // Evaluamos el color y texto del estado del viaje
+            const esDisponible = viaje.estado === 'Disponible';
+            const badgeClass = esDisponible ? 'badge available' : 'badge sold-out';
+            const badgeTexto = esDisponible 
+                ? (this.currentLang === 'en' ? '🛋️ Available' : '🛋️ Disponible')
+                : (this.currentLang === 'en' ? '🚫 Sold Out' : '🚫 Agotado');
+
+            // Formateamos las horas para quitar los segundos (:00) si vienen incluidos
+            const horaS = viaje.hora_salida ? viaje.hora_salida.substring(0, 5) : '00:00';
+            const horaL = viaje.hora_llegada ? viaje.hora_llegada.substring(0, 5) : '00:00';
+
+            tr.innerHTML = `
+                <td><strong>${horaS}</strong></td>
+                <td><span class="text-gray">${horaL}</span></td>
+                <td>${viaje.tipo_servicio || 'Ejecutivo'}</td>
+                <td><span class="${badgeClass}">${badgeTexto}</span></td>
+                <td><strong class="price-display" data-base-price="${viaje.precio}">$${viaje.precio} MXN</strong></td>
+                <td>
+                    ${esDisponible 
+                        ? `<button class="btn-primary" onclick="window.app.seleccionarViajeReal(${viaje.id}, '${horaS}', ${viaje.precio})">${this.currentLang === 'en' ? 'Select' : 'Seleccionar'}</button>`
+                        : `<button class="btn-disabled" disabled>${this.currentLang === 'en' ? 'Unavailable' : 'No Disponible'}</button>`
+                    }
+                </td>
+            `;
+            tablaBody.appendChild(tr);
+        });
+
+        console.log("🎯 ¡Tabla de horarios actualizada con éxito con datos reales de la BD!");
 
     } catch (err) {
         console.error("❌ Fallo crítico en el motor de búsqueda de viajes:", err);
