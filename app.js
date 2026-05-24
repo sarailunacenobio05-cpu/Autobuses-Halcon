@@ -351,20 +351,21 @@ async generateSeats() {
 
 createSeatElement(number, asientosOcupados) {
     const seat = document.createElement('div');
-    // Si el asiento está en la lista de ocupados de Supabase, lo bloqueamos
-    if (asientosOcupados.includes(number)) {
-        seat.className = 'seat occupied';
-        seat.innerText = number;
-    } else {
-        // Asiento libre normal
-        seat.className = 'seat';
-        seat.innerText = number;
+    seat.className = 'seat';
+    seat.textContent = number;
+
+    // 1. Control Real de Supabase: Si el número de asiento ya está registrado en la BD, lo bloqueamos
+    if (asientosOcupados && asientosOcupados.includes(number)) {
+        seat.classList.add('occupied');
+    } 
+    // 2. Si está libre, le damos el comportamiento de tu método original
+    else {
+        seat.classList.add('available');
         
-        // CORRECCIÓN CLAVE: Pasamos la instancia correcta ('this') y el número limpio
-        seat.onclick = () => {
-            this.selectSeat(seat, number);
-        };
+        // Usamos tu función flecha que amarra de forma indestructible el 'number' al hacer click
+        seat.onclick = () => this.selectSeat(seat, number);
     }
+
     return seat;
 }
 
