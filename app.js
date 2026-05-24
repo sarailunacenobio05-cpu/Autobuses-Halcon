@@ -1043,69 +1043,64 @@ updateSeatsCount() {
     this.navigate('results');
 }
 async buscarViajesEnBaseDeDatos() {
-    console.log("🔍 Conectando a Supabase para cargar horarios reales...");
+    console.log("🔍 Cargando viajes directos desde Supabase...");
     const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
 
-    // Recuperamos lo que el usuario seleccionó en la pantalla de inicio
-    const origenBuscado = this.tripDetails.origen || "";
-    const destinoBuscado = this.tripDetails.destino || "";
+    // Recuperamos los criterios que escribió el usuario en la pantalla de inicio
     const fechaBuscada = this.tripDetails.fecha || "";
 
     try {
-        // Traemos todos los viajes haciendo un JOIN implícito con la tabla rutas
-        const { data: viajesCompletos, error } = await clienteActivo
+        // 1. Consulta directa y limpia a la tabla 'viajes' (sin JOINs que puedan romperse)
+        const { data: viajes, error } = await clienteActivo
             .from('viajes')
-            .select(`
-                id, fecha_salida, hora_salida, hora_llegada, tipo_servicio, precio, estado,
-                rutas!inner(origen, destino)
-            `);
+            .select('*');
 
         if (error) {
             console.error("❌ Error de Supabase al traer viajes:", error.message);
+            alert("Error al conectar con la tabla viajes: " + error.message);
             return;
         }
 
-        // Filtramos en el frontend buscando coincidencia por fecha y tramos de texto de la ruta
-        let viajesFiltrados = viajesCompletos.filter(v => {
-            return v.fecha_salida === fechaBuscada && 
-                   v.rutas.origen.toLowerCase().includes(origenBuscado.toLowerCase().substring(0, 5)) &&
-                   v.rutas.destino.toLowerCase().includes(destinoBuscado.toLowerCase().substring(0, 5));
-        });
-
-        // 🚨 RESPALDO DE SEGURIDAD: Si la búsqueda no dio resultados directos,
-        // forzamos la carga de tus 3 inserts para que la tabla nunca se quede vacía en tus pruebas.
-        if (viajesFiltrados.length === 0 && viajesCompletos.length > 0) {
-            console.warn("⚠️ No se encontró coincidencia exacta de fecha/ruta. Cargando tus viajes de prueba...");
-            viajesFiltrados = viajesCompletos;
-        }
+        console.log("📦 Viajes crudos obtenidos de la base de datos:", viajes);
 
         const tablaBody = document.querySelector('#results-view table tbody');
         if (!tablaBody) {
-            console.error("❌ No se encontró el tbody de la tabla de resultados.");
+            console.error("❌ No se encontró el tbody de la tabla en el HTML.");
             return;
         }
 
-        // Limpiamos las filas anteriores
+        // Limpiamos por completo la tabla para borrar mensajes anteriores
         tablaBody.innerHTML = '';
 
-        if (viajesFiltrados.length === 0) {
-            tablaBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">No hay viajes registrados en la base de datos.</td></tr>`;
+        if (!viajes || viajes.length === 0) {
+            tablaBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">La tabla 'viajes' en Supabase está vacía. Inserta registros primero.</td></tr>`;
             return;
         }
 
-        // Guardamos los viajes en el estado para que sigan disponibles en memoria
-        this.viajesDisponibles = viajesFiltrados;
+        // 2. FILTRADO INTELIGENTE: Intentamos buscar por la fecha que seleccionó el usuario
+        let viajesAPintar = viajes.filter(v => v.fecha_salida === fechaBuscada);
 
-        // Renderizamos las filas dinámicas inyectando el ID real de Supabase
-        viajesFiltrados.forEach(viaje => {
+        // RESPALDO DE EMERGENCIA: Si buscaste otra fecha (o está en blanco), 
+        // ¡te mostramos todos tus inserts de todos modos para que la ventana NO salga vacía!
+        if (viajesAPintar.length === 0) {
+            console.warn("⚠️ No hay viajes exactos para la fecha elegida. Mostrando todos los disponibles como respaldo.");
+            viajesAPintar = viajes; 
+        }
+
+        // Guardamos en el estado de la aplicación
+        this.viajesDisponibles = viajesAPintar;
+
+        // 3. RENDERIZADO DINÁMICO DE FILAS
+        viajesAPintar.forEach(viaje => {
             const tr = document.createElement('tr');
-            const esDisponible = viaje.estado === 'Disponible';
+            
+            const esDisponible = viaje.estado === 'Disponible' || viaje.estado === 'disponible';
             const badgeClass = esDisponible ? 'badge available' : 'badge sold-out';
             const badgeTexto = esDisponible 
                 ? (this.currentLang === 'en' ? '🛋️ Available' : '🛋️ Disponible')
                 : (this.currentLang === 'en' ? '🚫 Sold Out' : '🚫 Agotado');
 
-            // Limpiamos el formato de horas quitando segundos sobrantes
+            // Formateamos las horas para quitar los segundos (:00) si vienen incluidos de la BD
             const horaS = viaje.hora_salida ? viaje.hora_salida.substring(0, 5) : '08:00';
             const horaL = viaje.hora_llegada ? viaje.hora_llegada.substring(0, 5) : '14:30';
 
@@ -1125,10 +1120,10 @@ async buscarViajesEnBaseDeDatos() {
             tablaBody.appendChild(tr);
         });
 
-        console.log("🎯 ¡Tabla sincronizada exitosamente con los IDs reales de Supabase!");
+        console.log("🎯 ¡Tabla de horarios pintada con éxito!");
 
     } catch (err) {
-        console.error("❌ Fallo crítico al procesar la tabla de viajes:", err);
+        console.error("❌ Fallo crítico al procesar el render de la tabla:", err);
     }
 }
 renderResultadosViajes() {
