@@ -1678,15 +1678,18 @@ async saveSocio() {
     const concesiones = parseInt(document.getElementById('socio-concesiones').value);
     const participacion = parseFloat(document.getElementById('socio-participacion').value);
 
-    const { data, error } = await supabaseClient.from('socios').insert([{ nombre, concesiones, participacion }]);
-    
-    if (error) { 
-        console.error("Error Socio:", error); 
-        alert("Error en Socio: " + error.message); 
-        return; 
+    // Aquí enviamos a Supabase
+    const { data, error } = await supabaseClient.from('socios').insert([
+        { nombre, concesiones, participacion }
+    ]);
+
+    if (error) {
+        alert("Error: " + error.message);
+        return;
     }
+    
     alert("¡Socio guardado!");
-    this.cargarDatosAdmin();
+    this.cargarDatosAdmin(); // Esto es lo que refresca la tabla
     this.closeAdminModal('modal-socio');
 }
 
