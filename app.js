@@ -1978,6 +1978,7 @@ async handleConductorSubmit(e) {
     }
 }
 const app = new AppState(); 
+window.app = app;
 // Función puente global para que los botones no fallen
 window.ejecutarAccion = (nombreFuncion, id) => {
     if (app && typeof app[nombreFuncion] === 'function') {
