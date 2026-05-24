@@ -328,8 +328,18 @@ class AppState {
             alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
         } else {
             const usuarioLogueado = data[0];
+            // --- LIMPIEZA Y SOBREESCRITURA ---
+    // Esto borra cualquier rastro de un usuario previo antes de guardar el nuevo
+    localStorage.removeItem('usuario_id_activo');
+    localStorage.removeItem('usuario_nombre_activo');
+    
+    // Ahora guardamos la identidad del usuario nuevo
+    localStorage.setItem('usuario_id_activo', usuarioLogueado.id);
+    localStorage.setItem('usuario_nombre_activo', usuarioLogueado.nombre);
+    // ---------------------------------
+    
             //nueva 
-            localStorage.setItem('usuario_id_activo', usuarioLogueado.id);
+            //localStorage.setItem('usuario_id_activo', usuarioLogueado.id);
             
             // Evaluamos si el rol guardado en Supabase es 'admin' para darle acceso
             this.isAdmin = (usuarioLogueado.rol === 'admin');
@@ -1216,7 +1226,14 @@ async guardarCompraEnBaseDeDatos() {
 }*/
 async cargarMisViajes() {
     const userId = localStorage.getItem('usuario_id_activo');
-    if (!userId) return;
+    
+    // Si no hay ID, no intentes buscar nada
+    if (!userId) {
+        console.warn("No hay usuario logueado. Limpiando tabla.");
+        this.renderTablaMisViajes([]); // Pinta la tabla vacía
+        return;
+    }
+    //if (!userId) return;
 
     const { data, error } = await supabaseClient
         .from('boletos')
@@ -1723,8 +1740,28 @@ async cargarMisViajes() {
             alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
         }
     }*/
-   
-    handleLogout() {
+   handleLogout() {
+    // 1. Resetear estados de la clase
+    this.isAdmin = false;
+    this.isLoggedIn = false;
+    
+    // 2. Limpiar TODA la información del usuario en el navegador
+    localStorage.removeItem('usuario_id_activo');
+    localStorage.removeItem('usuario_nombre_activo'); // ¡Muy importante!
+    localStorage.removeItem('viaje_id_respaldo');    // Opcional: limpiar rastros de compras
+    localStorage.removeItem('asiento_respaldo');
+    
+    // 3. Resetear elementos de la interfaz
+    const adminLink = document.getElementById('nav-admin-link');
+    if (adminLink) adminLink.style.display = 'none';
+    
+    this.toggleNavForLogin(false);
+    
+    // 4. Feedback y navegación
+    alert(this.currentLang === 'en' ? 'You have successfully logged out.' : 'Ha cerrado sesión exitosamente.');
+    this.navigate('home');
+}
+    /*handleLogout() {
         this.isAdmin = false;
         //nueva
         localStorage.removeItem('usuario_id_activo');
@@ -1734,7 +1771,7 @@ async cargarMisViajes() {
         this.toggleNavForLogin(false);
         alert(this.currentLang === 'en' ? 'You have successfully logged out.' : 'Ha cerrado sesión exitosamente.');
         this.navigate('home');
-    }
+    }*/
     async cargarDatosAdmin() {
     console.log("🔄 Ejecutando cargarDatosAdmin...");
     
