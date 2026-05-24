@@ -290,7 +290,7 @@ class AppState {
     this.navigate(this.pendingSearch ? 'results' : 'home');
     if (this.pendingSearch) this.pendingSearch = false;
  }*/
- /*async handleLogin() {
+ async handleLogin() {
     const emailInput = document.getElementById('login-email');
     const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
     const passwordInput = document.getElementById('login-password');
@@ -328,6 +328,8 @@ class AppState {
             alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
         } else {
             const usuarioLogueado = data[0];
+            //nueva 
+            localStorage.setItem('usuario_id_activo', usuarioLogueado.id);
             
             // Evaluamos si el rol guardado en Supabase es 'admin' para darle acceso
             this.isAdmin = (usuarioLogueado.rol === 'admin');
@@ -344,8 +346,8 @@ class AppState {
             if (this.pendingSearch) this.pendingSearch = false;
         }
     }
- }*/
-async handleLogin() {
+ }
+/*async handleLogin() {
     const email = document.getElementById('login-email').value.trim().toLowerCase();
     const password = document.getElementById('login-password').value;
 
@@ -365,7 +367,7 @@ async handleLogin() {
     this.isLoggedIn = true;
     alert("¡Bienvenido!");
     this.navigate('home');
-}
+}*/
 
     openAdminModal(modalId) {
         const modal = document.getElementById(modalId);
@@ -1110,7 +1112,7 @@ async handleLogin() {
         return false;
     }
  }*/
- async guardarCompraEnBaseDeDatos() {
+ /*medio sirve async guardarCompraEnBaseDeDatos() {
     // 1. Intentamos obtener el usuario de forma segura
     let { data: { user } } = await supabaseClient.auth.getUser();
 
@@ -1156,8 +1158,41 @@ async handleLogin() {
         console.error("❌ Error al guardar:", err);
         return false;
     }
+}*/
+async guardarCompraEnBaseDeDatos() {
+    // 1. Obtenemos el ID desde el localStorage que guardamos al loguear
+    const userId = localStorage.getItem('usuario_id_activo');
+
+    if (!userId) {
+        alert("Tu sesión no está activa. Por favor, inicia sesión de nuevo.");
+        return false;
+    }
+
+    const viajeId = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo') || 1;
+    const asientoFinal = (this.selectedSeats && this.selectedSeats.length > 0) ? 
+                          this.selectedSeats[0] : (JSON.parse(localStorage.getItem('asiento_respaldo'))?.[0] || 1);
+    
+    try {
+        const { data, error } = await supabaseClient
+            .from('boletos')
+            .insert([{ 
+                viaje_id: parseInt(viajeId, 10), 
+                usuario_id: userId, // <--- AQUÍ USAMOS EL ID GUARDADO
+                asiento: parseInt(asientoFinal, 10), 
+                estado: 'Pagado', 
+                precio_pagado: parseFloat(this.tripDetails.basePrice) || 450.00 
+            }]);
+
+        if (error) throw error;
+        
+        console.log("🎉 ¡Boleto registrado exitosamente!");
+        return true;
+    } catch (err) {
+        console.error("❌ Error al guardar:", err);
+        return false;
+    }
 }
-async cargarMisViajes() {
+/*tambien medio sirveasync cargarMisViajes() {
     // 1. Obtenemos al usuario logueado
     const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
 
@@ -1176,6 +1211,21 @@ async cargarMisViajes() {
         console.error("Error al cargar boletos:", error);
     } else {
         // 3. Si hay boletos, los mandas a una función que los pinte en el HTML
+        this.renderTablaMisViajes(data);
+    }
+}*/
+async cargarMisViajes() {
+    const userId = localStorage.getItem('usuario_id_activo');
+    if (!userId) return;
+
+    const { data, error } = await supabaseClient
+        .from('boletos')
+        .select('*')
+        .eq('usuario_id', userId); // <--- FILTRAMOS CON EL ID GUARDADO
+
+    if (error) {
+        console.error("Error al cargar:", error);
+    } else {
         this.renderTablaMisViajes(data);
     }
 }
@@ -1676,6 +1726,8 @@ async cargarMisViajes() {
    
     handleLogout() {
         this.isAdmin = false;
+        //nueva
+        localStorage.removeItem('usuario_id_activo');
         this.isLoggedIn = false;
         const adminLink = document.getElementById('nav-admin-link');
         if (adminLink) adminLink.style.display = 'none';
