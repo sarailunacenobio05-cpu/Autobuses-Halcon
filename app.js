@@ -248,6 +248,11 @@ class AppState {
         this.updatePrices();
     }
     navigate(viewId, data = null) {
+        this.currentView = vista;
+    // Si entramos al panel de administración, cargamos los datos reales:
+    if (vista === 'admin') {
+        this.cargarDatosAdmin();
+    }
     if (viewId === 'admin' && !this.isAdmin) {
         alert(this.currentLang === 'en' ? 'Restricted access: Only authorized administrative personnel can access this section.' : 'Acceso restringido: Solo el personal administrativo autorizado puede acceder a esta sección.');
         this.navigate('login');
@@ -1364,6 +1369,167 @@ renderResultadosViajes() {
         alert(this.currentLang === 'en' ? 'You have successfully logged out.' : 'Ha cerrado sesión exitosamente.');
         this.navigate('home');
     }
+    async cargarDatosAdmin() {
+    console.log("🔄 Sincronizando panel de administración con Supabase...");
+    const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
+
+    try {
+        // 1. Traemos todo de las 3 tablas en paralelo (más rápido)
+        const [resSocios, resUnidades, resConductores] = await Promise.all([
+            clienteActivo.from('socios').select('*'),
+            clienteActivo.from('unidades').select('*'),
+            clienteActivo.from('conductores').select('*')
+        ]);
+
+        if (resSocios.error) console.error("Error socios:", resSocios.error);
+        if (resUnidades.error) console.error("Error unidades:", resUnidades.error);
+        if (resConductores.error) console.error("Error conductores:", resConductores.error);
+
+        // 2. Pintamos cada tabla (asegúrate de que tus IDs en el HTML sean los correctos)
+        this.renderTablaAdmin('tabla-socios', resSocios.data, ['nombre', 'concesiones', 'participacion']);
+        this.renderTablaAdmin('tabla-unidades', resUnidades.data, ['numero_eco', 'placa', 'servicio', 'estado']);
+        this.renderTablaAdmin('tabla-conductores', resConductores.data, ['nombre', 'licencia', 'vencimiento_licencia', 'estado']);
+
+        console.log("✅ Tablas de administración actualizadas.");
+
+    } catch (err) {
+        console.error("❌ Fallo al cargar datos de administración:", err);
+    }
+}
+
+// Función genérica para pintar cualquier tabla
+renderTablaAdmin(idTabla, datos, columnas) {
+    const tabla = document.getElementById(idTabla);
+    if (!tabla) return;
+    
+    let tbody = tabla.querySelector('tbody');
+    if (!tbody) {
+        tbody = document.createElement('tbody');
+        tabla.appendChild(tbody);
+    }
+    tbody.innerHTML = '';
+
+    if (!datos || datos.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}">Sin registros.</td></tr>`;
+        return;
+    }
+
+    datos.forEach(item => {
+        const tr = document.createElement('tr');
+        columnas.forEach(col => {
+            tr.innerHTML += `<td>${item[col] || '-'}</td>`;
+        });
+        // Agregar botón de editar o borrar si quieres
+        tr.innerHTML += `<td><button onclick="app.editarRegistro('${idTabla}', ${item.id})">✏️</button></td>`;
+        tbody.appendChild(tr);
+    });
+}
+    // =========================================================================
+// 1. GUARDAR SOCIO
+// =========================================================================
+async handleSocioSubmit(e) {
+    if (e) e.preventDefault();
+    const nombre = document.getElementById('socio-nombre')?.value;
+    const concesiones = parseInt(document.getElementById('socio-concesiones')?.value || 0);
+    const participacion = parseFloat(document.getElementById('socio-participacion')?.value || 0);
+
+    const { data, error } = await supabaseClient.from('socios').insert([{ 
+        nombre, concesiones, participacion 
+    }]);
+
+    if (error) { alert("Error al guardar socio: " + error.message); return; }
+    alert("🎉 Socio registrado.");
+    this.closeAdminModal('modal-socio');
+}
+
+// =========================================================================
+// 2. GUARDAR UNIDAD (Autobús) - ¡OJO AQUÍ! Incluye la relación con socio
+// =========================================================================
+async handleBusSubmit(e) {
+    if (e) e.preventDefault();
+    
+    // Asumimos que tienes un select en tu modal para elegir el socio
+    const socio_id = document.getElementById('bus-socio-id')?.value; 
+    const numero_eco = document.getElementById('bus-numero')?.value;
+    const placa = document.getElementById('bus-placas')?.value;
+    const capacidad = parseInt(document.getElementById('bus-capacidad')?.value);
+    const servicio = document.getElementById('bus-servicio')?.value; // "Ejecutivo", "Primera", etc.
+
+    const { data, error } = await supabaseClient.from('unidades').insert([{ 
+        numero_eco, placa, capacidad, servicio, socio_id 
+    }]);
+
+    if (error) { alert("Error al guardar unidad: " + error.message); return; }
+    alert("🎉 Unidad registrada.");
+    this.closeAdminModal('modal-bus');
+}
+
+// =========================================================================
+// 3. GUARDAR CONDUCTOR
+// =========================================================================
+async handleConductorSubmit(e) {
+    if (e) e.preventDefault();
+    
+    const nombre = document.getElementById('conductor-nombre')?.value;
+    const licencia = document.getElementById('conductor-licencia')?.value;
+    const vencimiento_licencia = document.getElementById('conductor-vencimiento')?.value;
+
+    const { data, error } = await supabaseClient.from('conductores').insert([{ 
+        nombre, licencia, vencimiento_licencia 
+    }]);
+
+    if (error) { alert("Error al guardar conductor: " + error.message); return; }
+    alert("🎉 Conductor registrado.");
+    this.closeAdminModal('modal-conductor');
+}
+async saveUnidad() {
+    console.log("💾 Guardando unidad en Supabase...");
+    
+    // 1. Obtenemos valores de tus inputs
+    const mode = document.getElementById('unidad-mode').value;
+    const numero_eco = document.getElementById('unidad-eco').value;
+    const placa = document.getElementById('unidad-placa').value;
+    const capacidad = parseInt(document.getElementById('unidad-capacidad').value);
+    const servicio = document.getElementById('unidad-servicio').value;
+    const estado = document.getElementById('unidad-estado').value;
+    const socio_id = parseInt(document.getElementById('unidad-socio-id').value);
+
+    // 2. Preparamos el objeto para Supabase
+    const datosUnidad = { numero_eco, placa, capacidad, servicio, estado, socio_id };
+
+    try {
+        let error;
+        if (mode === 'add') {
+            // INSERT
+            const res = await supabaseClient.from('unidades').insert([datosUnidad]);
+            error = res.error;
+        } else {
+            // UPDATE (si el modo es edit)
+            const originalEco = document.getElementById('original-eco').value;
+            const res = await supabaseClient
+                .from('unidades')
+                .update(datosUnidad)
+                .eq('numero_eco', originalEco);
+            error = res.error;
+        }
+
+        if (error) throw error;
+
+        alert(mode === 'add' ? "🎉 Unidad agregada con éxito." : "✅ Unidad actualizada.");
+        
+        // Limpiamos y cerramos
+        document.getElementById('form-unidad').reset();
+        this.closeAdminModal('modal-unidad');
+        
+        // Aquí podrías llamar a tu función que refresca la tabla de unidades si la tienes
+        // this.loadUnidades(); 
+
+    } catch (err) {
+        console.error("❌ Error al guardar unidad:", err.message);
+        alert("Error: " + err.message);
+    }
+}
+
 
     toggleNavForLogin(isLoggedIn) {
         const loginLink = document.getElementById('nav-login-link');
