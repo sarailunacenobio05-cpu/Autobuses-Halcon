@@ -623,6 +623,10 @@ class AppState {
         else if (viewId === 'passenger-info') this.setupPassengerForms();
         else if (viewId === 'trips') this.renderTrips();
         else if (viewId === 'results') this.renderResultadosViajes();
+        else if (viewId === 'trips') {
+        this.renderTrips();      // Esto pinta la interfaz de la tabla
+        this.cargarMisViajes();  // ¡Esto trae los datos de la base de datos!
+    }
     }
  }
     /*navigate(viewId, data = null) {
@@ -1226,25 +1230,44 @@ async guardarCompraEnBaseDeDatos() {
 }*/
 async cargarMisViajes() {
     const userId = localStorage.getItem('usuario_id_activo');
-    
-    // Si no hay ID, no intentes buscar nada
-    if (!userId) {
-        console.warn("No hay usuario logueado. Limpiando tabla.");
-        this.renderTablaMisViajes([]); // Pinta la tabla vacía
-        return;
-    }
-    //if (!userId) return;
+    if (!userId) return;
 
+    // Esta consulta trae el boleto Y LOS DATOS RELACIONADOS de viajes y rutas
     const { data, error } = await supabaseClient
         .from('boletos')
-        .select('*')
-        .eq('usuario_id', userId); // <--- FILTRAMOS CON EL ID GUARDADO
+        .select(`
+            *,
+            viajes (
+                fecha_salida,
+                rutas (origen, destino)
+            )
+        `)
+        .eq('usuario_id', parseInt(userId, 10));
 
     if (error) {
         console.error("Error al cargar:", error);
-    } else {
-        this.renderTablaMisViajes(data);
+        return;
     }
+
+    // Ahora mapeamos esos datos complejos al formato que renderTrips espera
+    this.procesarYRenderizarViajes(data);
+}
+procesarYRenderizarViajes(data) {
+    this.trips = data.map(boleto => {
+        // Accedemos a los datos anidados del JOIN
+        const viaje = boleto.viajes || {};
+        const ruta = viaje.rutas || {};
+        
+        return {
+            // Concatenamos origen y destino para formar la ruta
+            route: `${ruta.origen || 'N/A'} → ${ruta.destino || 'N/A'}`,
+            date: viaje.fecha_salida || "2026-05-24",
+            seats: boleto.asiento,
+            status: boleto.estado // 'Pagado' en tu tabla boletos, renderTrips espera 'Activo'
+        };
+    });
+
+    this.renderTrips();
 }
    selectSeat(seatEl, number) {
     // Inicializamos el arreglo de forma segura por si acaso
