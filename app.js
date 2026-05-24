@@ -286,40 +286,10 @@ class AppState {
         this.currentView = viewId;
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        // ==========================================
-        // 🛠️ SOLUCIÓN: INYECTAMOS LOS DATOS REALES AL CHECKOUT
-        // ==========================================
-        // ==========================================
-        // 🛠️ SOLUCIÓN CON TIEMPO PARA TU CHECKOUT
-        // ==========================================
+        // 👇 ¡AQUÍ ES DONDE VA EL BLOQUE CORREGIDO Y LIMPIO! 👇
         if (viewId === 'checkout') {
-            // Le damos 50 milisegundos al JSP para que pinte los elementos en pantalla
-            setTimeout(() => {
-                // 1. Escribimos el asiento seleccionado en tu ID 'checkout-seat' del JSP
-                const checkoutSeatEl = document.getElementById('checkout-seat');
-                if (checkoutSeatEl) {
-                    checkoutSeatEl.textContent = (this.selectedSeats && this.selectedSeats.length > 0) 
-                        ? this.selectedSeats.join(', ') 
-                        : '-';
-                    console.log("✅ ¡Asiento inyectado con éxito en el HTML!");
-                } else {
-                    console.error("❌ El elemento 'checkout-seat' no se encontró en el DOM tras el retraso.");
-                }
-
-                // 2. Aseguramos el precio total en base a los asientos elegidos
-                const checkoutPriceEl = document.getElementById('checkout price');
-                if (checkoutPriceEl) {
-                    const precioUnidad = parseFloat(this.tripDetails.basePrice) || parseFloat(this.tripDetails.precio) || 450;
-                    const total = (this.selectedSeats ? this.selectedSeats.length : 1) * precioUnidad;
-                    checkoutPriceEl.textContent = `$${total.toFixed(2)} MXN`;
-                }
-
-                // Ahora sí, ejecutamos tu lógica original de inicialización del pago
-                this.setupCheckout();
-            }, 50); 
+            this.setupCheckout(); 
         } 
-        // ==========================================
-        // ==========================================
         else if (viewId === 'confirmation') this.setupConfirmation();
         else if (viewId === 'passenger-info') this.setupPassengerForms();
         else if (viewId === 'trips') this.renderTrips();
@@ -702,10 +672,33 @@ updateSeatsCount() {
         }
     }
 
-    setupCheckout() {
+    /*setupCheckout() {
         document.getElementById('checkout-seat').textContent = this.selectedSeats.join(', ');
         this.updateCheckoutPrice();
-    }
+    }*/
+   setupCheckout() {
+    console.log("💳 Ejecutando setupCheckout... Asientos en memoria:", this.selectedSeats);
+
+    // Le damos 60 milisegundos al navegador para asegurarse de que el HTML ya sea visible
+    setTimeout(() => {
+        const seatEl = document.getElementById('checkout-seat');
+        
+        if (seatEl) {
+            // Inyectamos los asientos separados por comas, o un guion si está vacío
+            seatEl.textContent = (this.selectedSeats && this.selectedSeats.length > 0) 
+                ? this.selectedSeats.join(', ') 
+                : '-';
+            console.log("🎯 ¡Asiento pintado con éxito en la caja gris!");
+        } else {
+            console.error("❌ El ID 'checkout-seat' sigue sin aparecer en la pantalla.");
+        }
+
+        // Ejecutamos tu función original que calcula el costo
+        if (typeof this.updateCheckoutPrice === 'function') {
+            this.updateCheckoutPrice();
+        }
+    }, 60);
+}
 
     updateCheckoutPrice() {
         const count = this.tripDetails.pasajeros || 1;
