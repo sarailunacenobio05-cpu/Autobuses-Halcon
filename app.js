@@ -236,6 +236,7 @@ class AppState {
     }
 
     init() {
+        console.log("🚀 App iniciada, cargando datos...");
         this.views = document.querySelectorAll('.view');
         this.generateSeats();
         this.setupPaymentMethods();
@@ -246,6 +247,9 @@ class AppState {
 
         this.navigate('home');
         this.updatePrices();
+        if (typeof supabaseClient !== 'undefined') {
+        this.cargarDatosAdmin();
+    }
     }
     navigate(viewId, data = null) {
     console.log("Navegando a:", viewId);
@@ -1398,9 +1402,17 @@ renderResultadosViajes() {
 // Función genérica para pintar cualquier tabla
 renderTablaAdmin(idTabla, datos, columnas) {
     const tabla = document.getElementById(idTabla);
-    if (!tabla) return;
+    
+    // Si no encuentra la tabla, te avisa en la consola
+    if (!tabla) {
+        console.error("❌ ERROR: No se encontró la tabla con ID:", idTabla);
+        return;
+    }
+    
+    console.log(`✅ Dibujando tabla ${idTabla} con ${datos.length} registros.`);
     
     let tbody = tabla.querySelector('tbody');
+    // Si no hay tbody, lo crea dentro de la tabla
     if (!tbody) {
         tbody = document.createElement('tbody');
         tabla.appendChild(tbody);
@@ -1408,16 +1420,16 @@ renderTablaAdmin(idTabla, datos, columnas) {
     tbody.innerHTML = '';
 
     if (!datos || datos.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}">Sin registros.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}">Sin registros en BD.</td></tr>`;
         return;
     }
 
     datos.forEach(item => {
         const tr = document.createElement('tr');
         columnas.forEach(col => {
-            tr.innerHTML += `<td>${item[col] || '-'}</td>`;
+            // Ponemos esto para ver si el dato viene nulo o vacío
+            tr.innerHTML += `<td>${item[col] ?? '-'}</td>`; 
         });
-        // Agregar botón de editar o borrar si quieres
         tr.innerHTML += `<td><button onclick="app.editarRegistro('${idTabla}', ${item.id})">✏️</button></td>`;
         tbody.appendChild(tr);
     });
