@@ -431,19 +431,21 @@ createSeatElement(number, asientosOcupados) {
     }*/
    async seleccionarViajeReal(viajeId, hora, precio) {
     this.tripDetails.time = hora;
-    this.tripDetails.basePrice = precio;
+    this.tripDetails.basePrice = precio; // Guardamos el precio en la sesión
     this.tripDetails.viaje_id = viajeId; // Guardamos el ID real de Supabase
     
-    console.log(`📌 Viaje seleccionado: ID ${viajeId}, Hora: ${hora}, Precio: ${precio}`);
+    // 💾 RESPALDO DE SEGURIDAD EXTRA: Por si las dudas
+    localStorage.setItem('viaje_id_respaldo', viajeId);
+    
+    console.log(`📌 ¡FUNCIONA! Viaje seleccionado ID: ${this.tripDetails.viaje_id} con precio: ${precio}`);
     
     try {
-        // Forzamos la carga de asientos antes de cambiar de pantalla
+        // Buscamos y dibujamos los asientos ocupados reales de este viaje
         await this.generateSeats();
-    } catch (error) {
-        console.error("Error al generar asientos:", error);
+    } catch (e) {
+        console.error("Error al generar los asientos en tiempo real:", e);
     }
     
-    // Pasamos de forma correcta la variable 'precio'
     this.navigate('seats', { time: hora, price: precio });
 }
 async guardarCompraEnBaseDeDatos() {
@@ -1153,23 +1155,7 @@ renderResultadosViajes() {
     });
 }
 
-// Método que se activa al dar clic en el botón "Seleccionar"
-async seleccionarViajeReal(viajeId, hora, precio) {
-    this.tripDetails.time = hora;
-    this.tripDetails.basePrice = precio;
-    
-    // GUARDADO CLAVE: Guardamos el id real de la fila de Supabase (ej: 2, 5, etc.) 
-    // para que la tabla 'boletos' pueda enlazarse sin romper la llave foránea
-    this.tripDetails.viaje_id = viajeId; 
-    
-    console.log(`📌 Viaje real seleccionado. ID asignado a la sesión: ${this.tripDetails.viaje_id}`);
-    
-    // Forzamos a que busque y dibuje los asientos ocupados reales de ese viaje antes de avanzar
-    await this.generateSeats();
-    
-    // Navegamos al mapa de autobús
-    this.navigate('seats', { time: hora, price: precio });
-}
+
 
 // Método auxiliar que guarda los datos del viaje seleccionado para la pantalla de asientos y checkout
 /*seleccionarHorarioViajeReal(hora, precio, viajeId) {
@@ -1180,24 +1166,7 @@ async seleccionarViajeReal(viajeId, hora, precio) {
     // Avanzamos a la pantalla de selección de asientos
     this.navigate('seats', { time: hora.slice(0, 5), price: precio });
 }*/
-async seleccionarViajeReal(viajeId, hora, precio) {
-    this.tripDetails.time = hora;
-    this.tripDetails.basePrice = precio; 
-    this.tripDetails.viaje_id = viajeId; 
-    
-    // 💾 RESPALDO DE SEGURIDAD: Guardamos el ID en el disco para que nada lo borre
-    localStorage.setItem('viaje_id_respaldo', viajeId);
-    
-    console.log(`📌 Viaje seleccionado ID: ${this.tripDetails.viaje_id} con precio: ${precio}`);
-    
-    try {
-        await this.generateSeats();
-    } catch (e) {
-        console.error("Error al generar los asientos en tiempo real:", e);
-    }
-    
-    this.navigate('seats', { time: hora, price: precio });
-}
+
 async guardarBoleto() {
     try {
         const { data, error } = await supabase
