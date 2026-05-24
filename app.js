@@ -1609,42 +1609,41 @@ class AppState {
 
 
     // Función genérica para pintar cualquier tabla
-   renderTablaAdmin(idTbody, datos, columnas, tipoEntidad) {
+ renderTablaAdmin(idTbody, datos, columnas, tipoEntidad) {
     const tbody = document.getElementById(idTbody);
     if (!tbody) return;
     
-    tbody.innerHTML = ''; // Limpiamos la tabla
+    tbody.innerHTML = '';
 
     if (!datos || datos.length === 0) {
         tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}" style="text-align:center;">Sin registros.</td></tr>`;
         return;
     }
 
-    // Definimos qué función llamar según el tipo de entidad
+    // Mapeo seguro para evitar errores de escritura
     const funcionesEdicion = {
-        'socio': 'window.openSocioModal',
-        'unidad': 'window.openUnidadModal',
-        'conductor': 'window.openConductorModal'
+        'socio': 'openSocioModal',
+        'unidad': 'openUnidadModal',
+        'conductor': 'openConductorModal'
     };
 
     datos.forEach(item => {
         const tr = document.createElement('tr');
         let htmlContenido = '';
 
-        // Creamos las celdas dinámicamente
         columnas.forEach(col => {
-            // Manejo especial para estados o badges si lo necesitas
             const valor = item[col] !== undefined ? item[col] : '-';
             htmlContenido += `<td>${valor}</td>`;
         });
 
-        // Agregamos la columna de Acciones con la función correcta
+        // Usamos una función global que definiremos abajo para que no falle
         const funcion = funcionesEdicion[tipoEntidad];
+        
         htmlContenido += `
             <td>
                 <button class="btn-secondary" 
                         style="padding: 5px 10px; font-size: 12px;" 
-                        onclick="${funcion}('edit', ${item.id})">
+                        onclick="ejecutarAccion('${funcion}', ${item.id})">
                     Editar
                 </button>
             </td>`;
@@ -1925,6 +1924,14 @@ async handleConductorSubmit(e) {
     }
 }
 const app = new AppState(); 
+// Función puente global para que los botones no fallen
+window.ejecutarAccion = (nombreFuncion, id) => {
+    if (app && typeof app[nombreFuncion] === 'function') {
+        app[nombreFuncion]('edit', id);
+    } else {
+        console.error(`La función ${nombreFuncion} no existe en app.`);
+    }
+};
 document.addEventListener('DOMContentLoaded', () => {
     // Definimos las funciones globales SOLO cuando el DOM esté listo
     window.openSocioModal = (mode, id) => {
