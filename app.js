@@ -1400,37 +1400,29 @@ renderResultadosViajes() {
 }
 
 // Función genérica para pintar cualquier tabla
-renderTablaAdmin(idTabla, datos, columnas) {
-    const tabla = document.getElementById(idTabla);
-    
-    // Si no encuentra la tabla, te avisa en la consola
-    if (!tabla) {
-        console.error("❌ ERROR: No se encontró la tabla con ID:", idTabla);
+renderTablaAdmin(idTbody, datos, columnas) {
+    const tbody = document.getElementById(idTbody);
+    if (!tbody) {
+        console.error("❌ No encontré el elemento con ID:", idTbody);
         return;
     }
     
-    console.log(`✅ Dibujando tabla ${idTabla} con ${datos.length} registros.`);
-    
-    let tbody = tabla.querySelector('tbody');
-    // Si no hay tbody, lo crea dentro de la tabla
-    if (!tbody) {
-        tbody = document.createElement('tbody');
-        tabla.appendChild(tbody);
-    }
+    // Limpiamos lo que estaba ahí (como el ejemplo de Carlos Martínez)
     tbody.innerHTML = '';
 
     if (!datos || datos.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}">Sin registros en BD.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}">Sin registros.</td></tr>`;
         return;
     }
 
     datos.forEach(item => {
         const tr = document.createElement('tr');
         columnas.forEach(col => {
-            // Ponemos esto para ver si el dato viene nulo o vacío
-            tr.innerHTML += `<td>${item[col] ?? '-'}</td>`; 
+            tr.innerHTML += `<td>${item[col] ?? '-'}</td>`;
         });
-        tr.innerHTML += `<td><button onclick="app.editarRegistro('${idTabla}', ${item.id})">✏️</button></td>`;
+        
+        // El botón de editar
+        tr.innerHTML += `<td><button class="btn-secondary" onclick="app.editarRegistro('${idTbody}', ${item.id})">Editar</button></td>`;
         tbody.appendChild(tr);
     });
 }
