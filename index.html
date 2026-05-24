@@ -879,9 +879,15 @@
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
+    <label>Socio</label>
+    <select id="unidad-socio-id" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
+        <option value="" disabled selected>Selecciona un socio</option>
+    </select>
+</div>
+                    <!--<div class="input-group-auth mt-3">
                         <label>Socio ID</label>
                         <input type="number" id="unidad-socio-id" required placeholder="ID del Socio asignado">
-                    </div>
+                    </div>-->
                     <div style="display: flex; gap: 10px; margin-top: 24px;">
                         <button type="submit" class="btn-primary" style="flex: 1;">Guardar</button>
                         <button type="button" class="btn-back" style="flex: 1;" onclick="app.closeAdminModal('modal-unidad')">Cancelar</button>

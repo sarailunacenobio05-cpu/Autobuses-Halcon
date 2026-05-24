@@ -279,6 +279,34 @@ openSocioModal(mode, id = null) {
 });
     }
 }
+async openUnidadModal(mode, id = null) {
+    this.openAdminModal('modal-unidad');
+    
+    // 1. CARGAMOS LOS SOCIOS SIEMPRE QUE ABRIMOS EL MODAL
+    await this.cargarSociosEnSelect();
+    
+    const modeInput = document.getElementById('unidad-mode');
+    const titleEl = document.getElementById('modal-unidad-title');
+    
+    modeInput.value = mode;
+
+    if (mode === 'add') {
+        titleEl.textContent = 'Agregar Unidad';
+        document.getElementById('form-unidad').reset();
+    } else if (mode === 'edit' && id) {
+        titleEl.textContent = 'Editar Unidad';
+        
+        // 2. Cargamos los datos de la unidad y el select se ajustará al valor que venga
+        this.cargarDatosParaEdicion('unidades', id, {
+            'numero_eco': 'unidad-eco',
+            'placa': 'unidad-placa',
+            'capacidad': 'unidad-capacidad',
+            'servicio': 'unidad-servicio',
+            'estado': 'unidad-estado',
+            'socio_id': 'unidad-socio-id' // Esto seleccionará automáticamente el socio correcto
+        });
+    }
+}
 
     init() {
         console.log("🚀 App iniciada, cargando datos...");
@@ -1470,6 +1498,15 @@ this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'l
     }
 }
 
+async cargarSociosEnSelect() {
+    const { data, error } = await supabaseClient.from('socios').select('id, nombre');
+    const select = document.getElementById('unidad-socio-id');
+    
+    if (data) {
+        select.innerHTML = '<option value="" disabled>Selecciona un socio</option>' + 
+                           data.map(s => `<option value="${s.id}">${s.nombre}</option>`).join('');
+    }
+}
 // Función genérica para pintar cualquier tabla
 renderTablaAdmin(idTbody, datos, columnas) {
     const tbody = document.getElementById(idTbody);
@@ -1763,25 +1800,35 @@ async saveSocio() {
 
 // --- GUARDAR UNIDAD ---
 async saveUnidad() {
-    const numero_eco = document.getElementById('unidad-eco').value;
-    const placa = document.getElementById('unidad-placa').value;
-    const capacidad = parseInt(document.getElementById('unidad-capacidad').value);
-    const servicio = document.getElementById('unidad-servicio').value;
-    const estado = document.getElementById('unidad-estado').value;
-    const socio_id = parseInt(document.getElementById('unidad-socio-id').value);
+    const mode = document.getElementById('unidad-mode').value;
+    const unidadData = {
+        numero_eco: document.getElementById('unidad-eco').value,
+        placa: document.getElementById('unidad-placa').value,
+        capacidad: parseInt(document.getElementById('unidad-capacidad').value),
+        servicio: document.getElementById('unidad-servicio').value,
+        estado: document.getElementById('unidad-estado').value,
+        socio_id: parseInt(document.getElementById('unidad-socio-id').value)
+    };
 
-    const { data, error } = await supabaseClient.from('unidades').insert([{ 
-        numero_eco, placa, capacidad, servicio, estado, socio_id 
-    }]);
+    if (mode === 'edit') {
+        // En modo edición, buscamos por numero_eco o por ID
+        // (Si tu tabla usa 'id' como primary key, usa .eq('id', id))
+        const { error } = await supabaseClient
+            .from('unidades')
+            .update(unidadData)
+            .eq('numero_eco', unidadData.numero_eco); // Ajusta si prefieres usar el ID oculto
 
-    if (error) { 
-        console.error("Error Unidad:", error); 
-        alert("Error en Unidad: " + error.message); 
-        return; 
+        if (error) console.error("Error al actualizar unidad:", error);
+    } else {
+        const { error } = await supabaseClient
+            .from('unidades')
+            .insert([unidadData]);
+
+        if (error) console.error("Error al insertar unidad:", error);
     }
-    alert("¡Unidad guardada!");
-    this.cargarDatosAdmin();
+
     this.closeAdminModal('modal-unidad');
+    this.cargarDatosAdmin(); // Refresca la tabla
 }
     openConductorModal(mode, btn = null) {
         this.openAdminModal('modal-conductor');
