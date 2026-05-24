@@ -1925,10 +1925,23 @@ async handleConductorSubmit(e) {
     }
 }
 const app = new AppState(); 
-// FORZAR ACCESO GLOBAL PARA BOTONES
-window.editarRegistro = (tabla, id) => app.editarRegistro(tabla, id);
-window.openUnidadModal = (mode, id) => app.openUnidadModal(mode, id);
-window.openSocioModal = (mode, id) => app.openSocioModal(mode, id);
+document.addEventListener('DOMContentLoaded', () => {
+    // Definimos las funciones globales SOLO cuando el DOM esté listo
+    window.openSocioModal = (mode, id) => {
+        if (app && app.openSocioModal) app.openSocioModal(mode, id);
+        else console.error("Error: app.openSocioModal no encontrado");
+    };
+
+    window.openUnidadModal = (mode, id) => {
+        if (app && app.openUnidadModal) app.openUnidadModal(mode, id);
+        else console.error("Error: app.openUnidadModal no encontrado");
+    };
+
+    window.openConductorModal = (mode, id) => {
+        if (app && app.openConductorModal) app.openConductorModal(mode, id);
+        else console.error("Error: app.openConductorModal no encontrado");
+    };
+});
 
 // 3. EVENTOS Y LÓGICA GLOBAL (Fuera de la clase)
 document.addEventListener('DOMContentLoaded', () => {
