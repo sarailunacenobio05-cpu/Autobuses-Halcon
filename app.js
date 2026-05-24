@@ -289,27 +289,36 @@ class AppState {
         // ==========================================
         // 🛠️ SOLUCIÓN: INYECTAMOS LOS DATOS REALES AL CHECKOUT
         // ==========================================
+        // ==========================================
+        // 🛠️ SOLUCIÓN CON TIEMPO PARA TU CHECKOUT
+        // ==========================================
         if (viewId === 'checkout') {
-            // 1. Escribimos el asiento seleccionado en tu ID 'checkout-seat' del JSP
-            const checkoutSeatEl = document.getElementById('checkout-seat');
-            if (checkoutSeatEl) {
-                checkoutSeatEl.textContent = (this.selectedSeats && this.selectedSeats.length > 0) 
-                    ? this.selectedSeats.join(', ') 
-                    : '-';
-            }
+            // Le damos 50 milisegundos al JSP para que pinte los elementos en pantalla
+            setTimeout(() => {
+                // 1. Escribimos el asiento seleccionado en tu ID 'checkout-seat' del JSP
+                const checkoutSeatEl = document.getElementById('checkout-seat');
+                if (checkoutSeatEl) {
+                    checkoutSeatEl.textContent = (this.selectedSeats && this.selectedSeats.length > 0) 
+                        ? this.selectedSeats.join(', ') 
+                        : '-';
+                    console.log("✅ ¡Asiento inyectado con éxito en el HTML!");
+                } else {
+                    console.error("❌ El elemento 'checkout-seat' no se encontró en el DOM tras el retraso.");
+                }
 
-            // 2. Extra: Aseguramos el precio total en base a los asientos elegidos
-            const checkoutPriceEl = document.getElementById('checkout price');
-            if (checkoutPriceEl) {
-                // Buscamos el precio base real del viaje o tomamos 450 de respaldo
-                const precioUnidad = parseFloat(this.tripDetails.basePrice) || parseFloat(this.tripDetails.precio) || 450;
-                const total = (this.selectedSeats ? this.selectedSeats.length : 1) * precioUnidad;
-                checkoutPriceEl.textContent = `$${total.toFixed(2)} MXN`;
-            }
+                // 2. Aseguramos el precio total en base a los asientos elegidos
+                const checkoutPriceEl = document.getElementById('checkout price');
+                if (checkoutPriceEl) {
+                    const precioUnidad = parseFloat(this.tripDetails.basePrice) || parseFloat(this.tripDetails.precio) || 450;
+                    const total = (this.selectedSeats ? this.selectedSeats.length : 1) * precioUnidad;
+                    checkoutPriceEl.textContent = `$${total.toFixed(2)} MXN`;
+                }
 
-            // Ejecutamos tu lógica original de pago
-            this.setupCheckout();
+                // Ahora sí, ejecutamos tu lógica original de inicialización del pago
+                this.setupCheckout();
+            }, 50); 
         } 
+        // ==========================================
         // ==========================================
         else if (viewId === 'confirmation') this.setupConfirmation();
         else if (viewId === 'passenger-info') this.setupPassengerForms();
