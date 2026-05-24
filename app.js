@@ -353,6 +353,7 @@ class AppState {
         document.getElementById('form-unidad').reset();
     } else if (mode === 'edit' && id) {
         titleEl.textContent = 'Editar Unidad';
+        document.getElementById('original-eco').value =
         
         // 2. Cargamos los datos de la unidad y el select se ajustará al valor que venga
         this.cargarDatosParaEdicion('unidades', id, {
@@ -365,38 +366,7 @@ class AppState {
         });
     }
  }
- // --- GUARDAR UNIDAD ---
- async saveUnidad() {
-    const mode = document.getElementById('unidad-mode').value;
-    const unidadData = {
-        numero_eco: document.getElementById('unidad-eco').value,
-        placa: document.getElementById('unidad-placa').value,
-        capacidad: parseInt(document.getElementById('unidad-capacidad').value),
-        servicio: document.getElementById('unidad-servicio').value,
-        estado: document.getElementById('unidad-estado').value,
-        socio_id: parseInt(document.getElementById('unidad-socio-id').value)
-    };
-
-    if (mode === 'edit') {
-        // En modo edición, buscamos por numero_eco o por ID
-        // (Si tu tabla usa 'id' como primary key, usa .eq('id', id))
-        const { error } = await supabaseClient
-            .from('unidades')
-            .update(unidadData)
-            .eq('numero_eco', unidadData.numero_eco); // Ajusta si prefieres usar el ID oculto
-
-        if (error) console.error("Error al actualizar unidad:", error);
-    } else {
-        const { error } = await supabaseClient
-            .from('unidades')
-            .insert([unidadData]);
-
-        if (error) console.error("Error al insertar unidad:", error);
-    }
-
-    this.closeAdminModal('modal-unidad');
-    this.cargarDatosAdmin(); // Refresca la tabla
- }
+ 
 
     init() {
         console.log("🚀 App iniciada, cargando datos...");
@@ -1699,6 +1669,7 @@ async handleConductorSubmit(e) {
     alert("🎉 Conductor registrado.");
     this.closeAdminModal('modal-conductor');
     }
+
     async saveUnidad() {
         console.log("💾 Guardando unidad en Supabase...");
     
@@ -1740,6 +1711,7 @@ async handleConductorSubmit(e) {
         
         // Aquí podrías llamar a tu función que refresca la tabla de unidades si la tienes
         // this.loadUnidades(); 
+        this.cargarDatosAdmin();
 
     } catch (err) {
         console.error("❌ Error al guardar unidad:", err.message);
