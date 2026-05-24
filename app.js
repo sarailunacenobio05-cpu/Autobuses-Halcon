@@ -490,55 +490,65 @@ updateSeatsCount() {
 
     console.log("🔄 Sincronizando asientos con la pantalla... Asientos seleccionados:", this.selectedSeats);
 
-    // 1. Buscamos los textos de asientos y precios por los IDs del JSP
-    const listEl = document.getElementById('selected-seats'); 
-    const priceEl = document.getElementById('total-price');    
+    // 1. FORZAMOS A LA INTERFAZ: Nos aseguramos de que la sección de asientos esté visible primero
+    if (typeof this.showSection === 'function') {
+        // Si tu función de cambiar de pantalla se llama diferente (ej: switchSection), cámbialo aquí
+        this.showSection('seats'); 
+    }
 
-    // 2. Buscamos el botón de continuar usando varias estrategias para asegurar el tiro:
-    let nextBtn = document.getElementById('next-to-checkout') || 
-                  document.getElementById('btn-next-seats') || 
-                  document.querySelector('.btn-primary.w-100'); // Estrategia por clases CSS
+    // 2. EL TRUCO DEL RELOJ: Le damos 50 milisegundos al navegador para que dibuje el HTML en la pantalla
+    setTimeout(() => {
+        // Ahora sí, buscamos los elementos cuando ya están bien despiertos y visibles
+        const listEl = document.getElementById('selected-seats'); 
+        const priceEl = document.getElementById('total-price');    
 
-    // PLAN DE RESPALDO EXTREMO: Si sigue dando null, buscamos CUALQUIER botón en pantalla que diga "Continuar"
-    if (!nextBtn) {
-        const todosLosBotones = document.querySelectorAll('button');
-        for (let boton of todosLosBotones) {
-            if (boton.textContent.includes('Continuar') || boton.textContent.includes('Checkout') || boton.textContent.includes('Pago')) {
-                nextBtn = boton;
-                break;
+        // Buscamos el botón por su ID del JSP o por sus clases
+        let nextBtn = document.getElementById('next-to-checkout') || 
+                      document.getElementById('btn-next-seats') || 
+                      document.querySelector('.btn-primary.w-100');
+
+        // Plan de respaldo extremo por texto si sigue escondido
+        if (!nextBtn) {
+            const todosLosBotones = document.querySelectorAll('button');
+            for (let boton of todosLosBotones) {
+                if (boton.textContent.includes('Continuar') || boton.textContent.includes('Checkout') || boton.textContent.includes('Pago')) {
+                    nextBtn = boton;
+                    break;
+                }
             }
         }
-    }
 
-    // --- ACTUALIZAMOS LOS VALORES EN LA INTERFAZ ---
+        // --- ACTUALIZAMOS LOS VALORES EN LA INTERFAZ ---
 
-    // Actualizamos el texto del asiento (ej: "2")
-    if (listEl) {
-        listEl.textContent = this.selectedSeats.length > 0 
-            ? this.selectedSeats.join(', ') 
-            : (this.currentLang === 'en' ? 'None' : 'Ninguno');
-    }
-
-    // Calculamos y actualizamos el precio total
-    if (priceEl) {
-        const basePrice = parseFloat(this.tripDetails.basePrice) || 0;
-        const total = this.selectedSeats.length * basePrice;
-        
-        if (typeof this.formatCurrency === 'function') {
-            priceEl.textContent = this.formatCurrency(total);
-        } else {
-            priceEl.textContent = `$${total.toFixed(2)} MXN`;
+        // Actualizamos la lista de asientos (ej: "2")
+        if (listEl) {
+            listEl.textContent = this.selectedSeats.length > 0 
+                ? this.selectedSeats.join(', ') 
+                : (this.currentLang === 'en' ? 'None' : 'Ninguno');
         }
-    }
 
-    // --- CONTROL DEL ACCESO (DESBLOQUEO) ---
-    if (nextBtn) {
-        // Si seleccionó al menos 1 asiento, el botón se enciende (disabled = false)
-        nextBtn.disabled = this.selectedSeats.length === 0;
-        console.log(`🎯 ¡BOTÓN ENCONTRADO Y CONTROLADO! Estado disabled: ${nextBtn.disabled}`);
-    } else {
-        console.error("❌ Definitivamente no se encontró ningún botón de avanzar en esta vista.");
-    }
+        // Calculamos y actualizamos el precio total
+        if (priceEl) {
+            // Buscamos el precio base. Si se llama diferente en tu tripDetails, cámbialo aquí (ej: precio)
+            const basePrice = parseFloat(this.tripDetails.precio) || parseFloat(this.tripDetails.basePrice) || 0;
+            const total = this.selectedSeats.length * basePrice;
+            
+            if (typeof this.formatCurrency === 'function') {
+                priceEl.textContent = this.formatCurrency(total);
+            } else {
+                priceEl.textContent = `$${total.toFixed(2)} MXN`;
+            }
+        }
+
+        // --- CONTROL DEL ACCESO (DESBLOQUEO) ---
+        if (nextBtn) {
+            // Si seleccionó al menos 1 asiento, se enciende el botón (disabled = false)
+            nextBtn.disabled = this.selectedSeats.length === 0;
+            console.log(`🎯 ¡BOTÓN DETECTADO CON ÉXITO! Estado disabled: ${nextBtn.disabled}`);
+        } else {
+            console.error("❌ Definitivamente el botón no está cargado en el DOM todavía.");
+        }
+    }, 50); // Fin del retraso de 50 milisegundos
 }
     updateSeatSummary() {
         const seatNumEl = document.getElementById('seat-number');
