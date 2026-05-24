@@ -1609,57 +1609,50 @@ class AppState {
 
 
     // Función genérica para pintar cualquier tabla
-    renderTablaAdmin(idTbody, datos, columnas) {
-        const tbody = document.getElementById(idTbody);
-        if (!tbody) return;
-        
-        tbody.innerHTML = '';
+   renderTablaAdmin(idTbody, datos, columnas, tipoEntidad) {
+    const tbody = document.getElementById(idTbody);
+    if (!tbody) return;
+    
+    tbody.innerHTML = ''; // Limpiamos la tabla
 
-        if (!datos || datos.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}">Sin registros.</td></tr>`;
-            return;
-        }
-
-        datos.forEach(item => {
-            // --- AQUÍ ESTÁ EL TRUCO PARA DEPURAR ---
-            console.log("Datos de la fila actual:", item); 
-            // ----------------------------------------
-            
-            const tr = document.createElement('tr');
-            
-            columnas.forEach(col => {
-                // Usamos item[col] y si es undefined, ponemos '-'
-                const valor = item[col] !== undefined ? item[col] : '-';
-                tr.innerHTML += `<td>${valor}</td>`;
-            });
-            
-            // Cambia tu tr.innerHTML +=... por esto:
-            tr.innerHTML += `<td>
-        <button class="btn-secondary" 
-                style="padding: 5px 10px; font-size: 12px;" 
-                data-id="${item.id}" 
-                data-tbody="${idTbody}">
-            ${this.currentLang === 'en' ? 'Edit' : 'Editar'}
-        </button>
-    </td>`;
-            tbody.appendChild(tr);
-        });
-        // Después del forEach de renderTablaAdmin, agrega esto:
-    // Agrega esto justo al final de la función renderTablaAdmin
-    tbody.querySelectorAll('.btn-editar').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const id = e.target.getAttribute('data-id');
-            const tabla = e.target.getAttribute('data-tbody');
-            
-            // Llamamos directamente a la función si está definida
-            if (typeof app !== 'undefined' && typeof app.editarRegistro === 'function') {
-                app.editarRegistro(tabla, id);
-            } else {
-                console.error("¡Cuidado! 'app.editarRegistro' no existe en la clase AppState.");
-            }
-        });
-    });
+    if (!datos || datos.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}" style="text-align:center;">Sin registros.</td></tr>`;
+        return;
     }
+
+    // Definimos qué función llamar según el tipo de entidad
+    const funcionesEdicion = {
+        'socio': 'window.openSocioModal',
+        'unidad': 'window.openUnidadModal',
+        'conductor': 'window.openConductorModal'
+    };
+
+    datos.forEach(item => {
+        const tr = document.createElement('tr');
+        let htmlContenido = '';
+
+        // Creamos las celdas dinámicamente
+        columnas.forEach(col => {
+            // Manejo especial para estados o badges si lo necesitas
+            const valor = item[col] !== undefined ? item[col] : '-';
+            htmlContenido += `<td>${valor}</td>`;
+        });
+
+        // Agregamos la columna de Acciones con la función correcta
+        const funcion = funcionesEdicion[tipoEntidad];
+        htmlContenido += `
+            <td>
+                <button class="btn-secondary" 
+                        style="padding: 5px 10px; font-size: 12px;" 
+                        onclick="${funcion}('edit', ${item.id})">
+                    Editar
+                </button>
+            </td>`;
+        
+        tr.innerHTML = htmlContenido;
+        tbody.appendChild(tr);
+    });
+}
     // =========================================================================
 // 1. GUARDAR SOCIO
 // =========================================================================
@@ -1932,6 +1925,10 @@ async handleConductorSubmit(e) {
     }
 }
 const app = new AppState(); 
+// FORZAR ACCESO GLOBAL PARA BOTONES
+window.editarRegistro = (tabla, id) => app.editarRegistro(tabla, id);
+window.openUnidadModal = (mode, id) => app.openUnidadModal(mode, id);
+window.openSocioModal = (mode, id) => app.openSocioModal(mode, id);
 
 // 3. EVENTOS Y LÓGICA GLOBAL (Fuera de la clase)
 document.addEventListener('DOMContentLoaded', () => {
