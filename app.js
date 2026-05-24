@@ -1458,7 +1458,7 @@ async cargarMisViajes() {
             <td>
                 ${esAgotado
                     ? `<button class="btn-disabled" disabled>${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</button>`
-                    : `<button onclick="app.seleccionarViajeReal(${viaje.id}, '${viaje.hora_salida}', ${viaje.precio || 450})" class="btn-secondary">
+                    : `<button onclick="window.app.seleccionarViajeReal(${viaje.id}, '${viaje.hora_salida}', ${viaje.precio || 450})" class="btn-secondary">
         ${app.currentLang === 'en' ? 'Select Seats' : 'Seleccionar Asientos'}
     </button>`
                 }
