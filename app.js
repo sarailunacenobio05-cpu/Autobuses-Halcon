@@ -978,53 +978,49 @@ class AppState {
     }
  }*/
  async guardarCompraEnBaseDeDatos() {
-    // 1. Intentamos obtener el usuario actual
-    //const { data: { user } } = await supabaseClient.auth.getUser();
-    console.log("Estado de la sesión:", await supabaseClient.auth.getSession());
-const { data: { user } } = await supabaseClient.auth.getUser();
-console.log("Usuario detectado:", user);
-    // 2. Si no hay usuario, intentamos recuperar la sesión explícitamente
-    let usuarioFinal = user;
-    if (!usuarioFinal) {
-        console.warn("Usuario no detectado inmediatamente, reintentando...");
+    // 1. Intentamos obtener el usuario de forma segura
+    let { data: { user } } = await supabaseClient.auth.getUser();
+
+    // 2. Si el usuario es null, pero la sesión existe (como vimos en tu consola),
+    // tomamos el usuario directamente de la sesión.
+    if (!user) {
         const { data: sessionData } = await supabaseClient.auth.getSession();
         if (sessionData && sessionData.session) {
-            usuarioFinal = sessionData.session.user;
-        } else {
-            alert("Tu sesión ha expirado o no se detectó. Por favor, inicia sesión de nuevo.");
-            return false;
+            user = sessionData.session.user;
+            console.log("✅ Usuario recuperado exitosamente desde la sesión activa.");
         }
     }
 
-    // 3. Obtenemos los datos del viaje
+    // 3. Si después de esto sigue sin haber usuario, entonces sí salimos
+    if (!user) {
+        alert("Tu sesión no está activa. Por favor, inicia sesión de nuevo.");
+        return false;
+    }
+
+    console.log("✅ Usuario confirmado para compra:", user.id);
+
+    // ... el resto de tu código de inserción (usa 'user.id' para el usuario_id)
     const viajeId = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo') || 1;
     const asientoFinal = (this.selectedSeats && this.selectedSeats.length > 0) ? 
                           this.selectedSeats[0] : (JSON.parse(localStorage.getItem('asiento_respaldo'))?.[0] || 1);
     
     try {
-        // 4. Guardamos en la base de datos incluyendo el usuarioFinal.id
         const { data, error } = await supabaseClient
             .from('boletos')
-            .insert([ { 
+            .insert([{ 
                 viaje_id: parseInt(viajeId, 10), 
-                usuario_id: usuarioFinal.id, // <--- AQUÍ SE GUARDA EL ID REAL
+                usuario_id: user.id, // <--- AQUÍ USAMOS EL USER.ID RECUPERADO
                 asiento: parseInt(asientoFinal, 10), 
                 estado: 'Pagado', 
                 precio_pagado: parseFloat(this.tripDetails.basePrice) || 450.00 
-            }])
-            .select();
+            }]);
 
-        if (error) {
-            console.error("❌ Error de Supabase:", error.message);
-            alert("No se pudo guardar el boleto: " + error.message);
-            return false;
-        }
-
-        console.log("🎉 ¡Boleto registrado con éxito para el usuario:", usuarioFinal.id);
+        if (error) throw error;
+        
+        console.log("🎉 ¡Boleto registrado exitosamente!");
         return true;
-
     } catch (err) {
-        console.error("❌ Error inesperado:", err);
+        console.error("❌ Error al guardar:", err);
         return false;
     }
 }
