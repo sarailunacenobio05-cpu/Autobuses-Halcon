@@ -478,82 +478,7 @@ createSeatElement(number, asientosOcupados) {
 
     this.navigate('seats', { time: hora, price: precio });
 }
-async guardarCompraEnBaseDeDatos() {
-    // 🧲 Intentamos jalar el ID buscando en todas las variantes posibles o el respaldo en disco
-    const viajeId = this.tripDetails.viaje_id || this.tripDetails.viajeId || localStorage.getItem('viaje_id_respaldo') || 1;
-    
-    console.log("🚀 Enviando registro a Supabase para el viaje ID:", viajeId);
 
-    try {
-        // Recuperamos el asiento o el respaldo seguro
-        const asientoFinal = (this.selectedSeats && this.selectedSeats.length > 0) 
-            ? this.selectedSeats[0] 
-            : JSON.parse(localStorage.getItem('asiento_respaldo'))?.[0] || 1;
-
-        // Validamos cuál cliente de Supabase está activo en tu código global
-        const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
-
-        const { data, error } = await clienteActivo
-            .from('boletos')
-            .insert([
-                {
-                    viaje_id: parseInt(viajeId, 10), 
-                    usuario_id: (this.currentUser ? this.currentUser.id : null) || this.userActualId || null, 
-                    asiento: parseInt(asientoFinal, 10),
-                    estado: 'Pagado',
-                    precio_pagado: parseFloat(this.tripDetails.basePrice) || 450.00
-                }
-            ])
-            .select();
-
-        if (error) {
-            console.error("❌ Error de Supabase al insertar el boleto:", error.message);
-            alert("No se pudo guardar el boleto: " + error.message);
-            return false;
-        }
-
-        console.log("🎉 ¡Boleto registrado con éxito en la base de datos!", data);
-        return true;
-
-    } catch (err) {
-        console.error("❌ Error inesperado en la petición de guardado:", err);
-        return false;
-    }
-}
-   selectSeat(seatEl, number) {
-    // Inicializamos el arreglo de forma segura por si acaso
-    if (!this.selectedSeats || !Array.isArray(this.selectedSeats)) {
-        this.selectedSeats = [];
-    }
-
-    if (seatEl.classList.contains('selected')) {
-        // Si ya estaba seleccionado, lo quitamos
-        seatEl.classList.remove('selected');
-        this.selectedSeats = this.selectedSeats.filter(s => s !== number);
-    } else {
-        // Validamos el límite máximo de pasajeros seleccionados en el inicio
-        const maxPasajeros = parseInt(this.tripDetails.pasajeros, 10) || 1;
-        
-        if (this.selectedSeats.length >= maxPasajeros) {
-            alert(this.currentLang === 'en' 
-                ? `You can only select up to ${maxPasajeros} seats.` 
-                : `Solo puedes seleccionar hasta ${maxPasajeros} asientos.`);
-            return;
-        }
-        // Si tiene permiso, lo pintamos de azul y lo metemos al arreglo
-        seatEl.classList.add('selected');
-        this.selectedSeats.push(number);
-    }
-
-    console.log("🛋️ Arreglo de asientos seleccionados actual:", this.selectedSeats);
-
-    // Llamamos a la función que creamos en el paso anterior para actualizar la pantalla
-    this.updateSeatsCount();
-    //this.updateSeatsCount();
-
-    // 💾 GUARDADO SEGURO: Guardamos una copia en el navegador para que nadie lo borre
-    localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeats));
-}
 updateSeatsCount() {
     if (!this.selectedSeats) {
         this.selectedSeats = [];
@@ -767,18 +692,137 @@ updateSeatsCount() {
     }
 
     async setupConfirmation() {
-    // Registramos la compra real en Supabase antes de pintar el boleto en pantalla
-    await this.guardarCompraEnBaseDeDatos();
-    
-    // Recuperamos los asientos del arreglo o del respaldo seguro
-    const asientosPintar = (this.selectedSeats && this.selectedSeats.length > 0)
-        ? this.selectedSeats.join(', ')
-        : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]).join(', ');
+        // 1. Registramos la compra real en Supabase antes de pintar el boleto en pantalla
+        await this.guardarCompraEnBaseDeDatos();
+        
+        // 2. Recuperamos los asientos del arreglo activo o del respaldo seguro en disco
+        const asientosPintar = (this.selectedSeats && this.selectedSeats.length > 0)
+            ? this.selectedSeats.join(', ')
+            : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]).join(', ');
 
-    document.getElementById('ticket-seat').textContent = asientosPintar;
-    document.getElementById('ticket-time').textContent = this.tripDetails.time || '08:00 AM';
+        document.getElementById('ticket-seat').textContent = asientosPintar;
+        document.getElementById('ticket-time').textContent = this.tripDetails.time || '08:00 AM';
+        
+        // 3. Procesar y mostrar la fecha del viaje de forma elegante
+        const travelDate = this.tripDetails.fecha;
+        let dateToShow;
+        if (travelDate) {
+            const parts = travelDate.split('-');
+            if (parts.length === 3) {
+                dateToShow = new Date(parts[0], parts[1] - 1, parts[2]);
+            }
+        }
+        if (!dateToShow) {
+            dateToShow = new Date();
+        }
+        
+        const options = { day: 'numeric', month: 'short', year: 'numeric' };
+        document.getElementById('ticket-date').textContent = dateToShow.toLocaleDateString(this.currentLang === 'en' ? 'en-US' : 'es-MX', options);
+
+        // 4. Validar y renderizar los nombres de los pasajeros en el boleto
+        if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo) && this.tripDetails.passengerInfo.length > 0) {
+            const namesAndTypes = this.tripDetails.passengerInfo.map(p => `${p.name} (${p.type})`).join(', ');
+            document.getElementById('ticket-passenger').textContent = namesAndTypes;
+        } else {
+            document.getElementById('ticket-passenger').textContent = this.currentLang === 'en' ? 'Main Passenger (Adult)' : 'Pasajero Principal (Adulto)';
+        }
+
+        // 5. Agregar el viaje al historial local de viajes de la cuenta del usuario
+        if (this.tripDetails.origen && this.tripDetails.destino && this.tripDetails.fecha) {
+            const newTrip = {
+                route: `${this.tripDetails.origen} ➔ ${this.tripDetails.destino}`,
+                date: this.tripDetails.fecha,
+                seats: asientosPintar,
+                status: 'Activo'
+            };
+            
+            const alreadyExists = this.trips.some(t => 
+                t.route === newTrip.route && 
+                t.date === newTrip.date && 
+                t.seats === newTrip.seats
+            );
+            
+            if (!alreadyExists) {
+                this.trips.push(newTrip);
+            }
+        }
+    }
+    async guardarCompraEnBaseDeDatos() {
+    // 🧲 Intentamos jalar el ID buscando en todas las variantes posibles o el respaldo en disco
+    const viajeId = this.tripDetails.viaje_id || this.tripDetails.viajeId || localStorage.getItem('viaje_id_respaldo') || 1;
     
-    // ... todo el resto de tu código de las fechas y pintar pasajeros queda exactamente IGUAL ...
+    console.log("🚀 Enviando registro a Supabase para el viaje ID:", viajeId);
+
+    try {
+        // Recuperamos el asiento o el respaldo seguro
+        const asientoFinal = (this.selectedSeats && this.selectedSeats.length > 0) 
+            ? this.selectedSeats[0] 
+            : JSON.parse(localStorage.getItem('asiento_respaldo'))?.[0] || 1;
+
+        // Validamos cuál cliente de Supabase está activo en tu código global
+        const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
+
+        const { data, error } = await clienteActivo
+            .from('boletos')
+            .insert([
+                {
+                    viaje_id: parseInt(viajeId, 10), 
+                    usuario_id: (this.currentUser ? this.currentUser.id : null) || this.userActualId || null, 
+                    asiento: parseInt(asientoFinal, 10),
+                    estado: 'Pagado',
+                    precio_pagado: parseFloat(this.tripDetails.basePrice) || 450.00
+                }
+            ])
+            .select();
+
+        if (error) {
+            console.error("❌ Error de Supabase al insertar el boleto:", error.message);
+            alert("No se pudo guardar el boleto: " + error.message);
+            return false;
+        }
+
+        console.log("🎉 ¡Boleto registrado con éxito en la base de datos!", data);
+        return true;
+
+    } catch (err) {
+        console.error("❌ Error inesperado en la petición de guardado:", err);
+        return false;
+    }
+}
+   selectSeat(seatEl, number) {
+    // Inicializamos el arreglo de forma segura por si acaso
+    if (!this.selectedSeats || !Array.isArray(this.selectedSeats)) {
+        this.selectedSeats = [];
+    }
+
+    if (seatEl.classList.contains('selected')) {
+        // Si ya estaba seleccionado, lo quitamos
+        seatEl.classList.remove('selected');
+        this.selectedSeats = this.selectedSeats.filter(s => s !== number);
+    } else {
+        // Validamos el límite máximo de pasajeros seleccionados en el inicio
+        const maxPasajeros = parseInt(this.tripDetails.pasajeros, 10) || 1;
+        
+        if (this.selectedSeats.length >= maxPasajeros) {
+            alert(this.currentLang === 'en' 
+                ? `You can only select up to ${maxPasajeros} seats.` 
+                : `Solo puedes seleccionar hasta ${maxPasajeros} asientos.`);
+            return;
+        }
+        // Si tiene permiso, lo pintamos de azul y lo metemos al arreglo
+        seatEl.classList.add('selected');
+        this.selectedSeats.push(number);
+    }
+
+    console.log("🛋️ Arreglo de asientos seleccionados actual:", this.selectedSeats);
+
+    // Llamamos a la función que creamos en el paso anterior para actualizar la pantalla
+    this.updateSeatsCount();
+    //this.updateSeatsCount();
+
+    // 💾 GUARDADO SEGURO: Guardamos una copia en el navegador para que nadie lo borre
+    localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeats));
+}
 
     toggleDropdown(menuId) {
         document.querySelectorAll('.dropdown-menu').forEach(menu => {
