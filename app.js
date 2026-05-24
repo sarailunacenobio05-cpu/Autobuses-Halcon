@@ -1838,45 +1838,51 @@ async saveUnidad() {
         }
     }
 
-    saveConductor() {
-        const mode = document.getElementById('conductor-mode').value;
-        const id = document.getElementById('conductor-id').value.trim();
-        const nombre = document.getElementById('conductor-nombre').value.trim();
-        const licencia = document.getElementById('conductor-licencia').value.trim();
-        const vencimiento = document.getElementById('conductor-vencimiento').value.trim();
-        const estado = document.getElementById('conductor-estado').value;
+    async saveConductor() {
+    console.log("💾 Guardando conductor en Supabase...");
+    
+    // 1. Obtenemos los valores de tus inputs
+    const mode = document.getElementById('conductor-mode').value;
+    const nombre = document.getElementById('conductor-nombre').value;
+    const licencia = document.getElementById('conductor-licencia').value;
+    const vencimiento_licencia = document.getElementById('conductor-vencimiento').value;
+    const estado = document.getElementById('conductor-estado').value;
 
-        const tbody = document.getElementById('conductores-table-body');
-        if (!tbody) return;
+    // 2. Preparamos el objeto (debe coincidir con los nombres en tu tabla de Supabase)
+    const datosConductor = { nombre, licencia, vencimiento_licencia, estado };
 
-        const badgeClass = estado === 'Activo' ? 'available' : 'sold-out';
-
+    try {
+        let error;
         if (mode === 'add') {
-            const finalId = id || (tbody.rows.length + 101);
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${finalId}</td>
-                <td><strong>${nombre}</strong></td>
-                <td>${licencia}</td>
-                <td>${vencimiento}</td>
-                <td><span class="badge ${badgeClass}">${estado}</span></td>
-                <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.openConductorModal('edit', this)">Editar</button></td>
-            `;
-            tbody.appendChild(tr);
+            // INSERT: Guardar nuevo conductor
+            const res = await supabaseClient.from('conductores').insert([datosConductor]);
+            error = res.error;
         } else {
-            for (let i = 0; i < tbody.rows.length; i++) {
-                const row = tbody.rows[i];
-                if (row.cells[0].textContent.trim() === id) {
-                    row.cells[1].innerHTML = `<strong>${nombre}</strong>`;
-                    row.cells[2].textContent = licencia;
-                    row.cells[3].textContent = vencimiento;
-                    row.cells[4].innerHTML = `<span class="badge ${badgeClass}">${estado}</span>`;
-                    break;
-                }
-            }
+            // UPDATE: Actualizar uno existente
+            // Usamos 'licencia' como identificador único (ya que es UNIQUE en tu tabla)
+            const res = await supabaseClient
+                .from('conductores')
+                .update(datosConductor)
+                .eq('licencia', licencia);
+            error = res.error;
         }
+
+        if (error) throw error;
+
+        alert(mode === 'add' ? "🎉 Conductor registrado exitosamente." : "✅ Conductor actualizado.");
+        
+        // 3. Limpiamos formulario y cerramos modal
+        document.getElementById('form-conductor').reset();
         this.closeAdminModal('modal-conductor');
+        
+        // 4. Refrescamos la lista para que se vea el cambio en la tabla
+        this.cargarDatosAdmin(); 
+
+    } catch (err) {
+        console.error("❌ Error al procesar conductor:", err.message);
+        alert("Error: " + err.message);
     }
+}
 
     filterDestinations() {
         const origenEl = document.getElementById('origen');
