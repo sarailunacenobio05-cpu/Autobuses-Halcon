@@ -1447,15 +1447,23 @@ renderTablaAdmin(idTbody, datos, columnas) {
             tr.innerHTML += `<td>${valor}</td>`;
         });
         
-        tr.innerHTML += `<td><button class="btn-editar" data-id="${item.id}" data-table="${idTbody}">Editar</button></td>`;
+        // Cambia tu tr.innerHTML +=... por esto:
+tr.innerHTML += `<td><button class="btn-editar" data-id="${item.id}" data-tbody="${idTbody}">Editar</button></td>`;
         tbody.appendChild(tr);
     });
     // Después del forEach de renderTablaAdmin, agrega esto:
+// Agrega esto justo al final de la función renderTablaAdmin
 tbody.querySelectorAll('.btn-editar').forEach(btn => {
     btn.addEventListener('click', (e) => {
         const id = e.target.getAttribute('data-id');
-        const tabla = e.target.getAttribute('data-table');
-        this.editarRegistro(tabla, id);
+        const tabla = e.target.getAttribute('data-tbody');
+        
+        // Llamamos directamente a la función si está definida
+        if (typeof app !== 'undefined' && typeof app.editarRegistro === 'function') {
+            app.editarRegistro(tabla, id);
+        } else {
+            console.error("¡Cuidado! 'app.editarRegistro' no existe en la clase AppState.");
+        }
     });
 });
 }
