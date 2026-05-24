@@ -234,6 +234,28 @@ class AppState {
 
         this.init();
     }
+    editarRegistro(tbodyId, id) {
+    console.log("Editando registro con ID:", id);
+    
+    if(tbodyId.includes('socios')) this.openSocioModal('edit', id);
+    if(tbodyId.includes('unidades')) this.openUnidadModal('edit', id);
+    if(tbodyId.includes('conductores')) this.openConductorModal('edit', id);
+}
+openSocioModal(mode, id = null) {
+    const modal = document.getElementById('modal-socio');
+    modal.style.display = 'block';
+    
+    if (mode === 'edit') {
+        document.getElementById('modal-socio-title').innerText = 'Editar Socio';
+        document.getElementById('socio-mode').value = 'edit';
+        // Aquí podrías hacer un fetch de los datos del socio por su ID 
+        // para rellenar el formulario automáticamente.
+    } else {
+        document.getElementById('modal-socio-title').innerText = 'Agregar Socio';
+        document.getElementById('socio-mode').value = 'add';
+        document.getElementById('form-socio').reset();
+    }
+}
 
     init() {
         console.log("🚀 App iniciada, cargando datos...");
@@ -1425,9 +1447,17 @@ renderTablaAdmin(idTbody, datos, columnas) {
             tr.innerHTML += `<td>${valor}</td>`;
         });
         
-        tr.innerHTML += `<td><button class="btn-secondary" onclick="app.editarRegistro('${idTbody}', ${item.id})">Editar</button></td>`;
+        tr.innerHTML += `<td><button class="btn-editar" data-id="${item.id}" data-table="${idTbody}">Editar</button></td>`;
         tbody.appendChild(tr);
     });
+    // Después del forEach de renderTablaAdmin, agrega esto:
+tbody.querySelectorAll('.btn-editar').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+        const id = e.target.getAttribute('data-id');
+        const tabla = e.target.getAttribute('data-table');
+        this.editarRegistro(tabla, id);
+    });
+});
 }
     // =========================================================================
 // 1. GUARDAR SOCIO
@@ -1874,5 +1904,5 @@ function inhabilitarFechasAnteriores() {
 }
 
 document.addEventListener('DOMContentLoaded', inhabilitarFechasAnteriores);
-
+const app = new AppState();
 //const app = new AppState();
