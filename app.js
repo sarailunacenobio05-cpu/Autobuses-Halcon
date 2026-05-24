@@ -234,7 +234,26 @@ class AppState {
 
         this.init();
     }
-     async handleRegister() {
+    async handleRegister() {
+    const email = document.getElementById('reg-email').value.trim().toLowerCase();
+    const password = document.getElementById('reg-password').value;
+
+    // Esto crea al usuario en el sistema de Auth de Supabase
+    const { data, error } = await supabaseClient.auth.signUp({
+        email: email,
+        password: password,
+        options: {
+            data: { nombre: document.getElementById('reg-name').value } // guardas el nombre extra
+        }
+    });
+
+    if (error) {
+        alert("Error al registrar: " + error.message);
+        return;
+    }
+    alert("Cuenta creada. Revisa tu correo o inicia sesión.");
+}
+     /*async handleRegister() {
     const nombre = document.getElementById('reg-name')?.value;
     const email = document.getElementById('reg-email')?.value.trim().toLowerCase();
     const telefono = document.getElementById('reg-phone')?.value;
@@ -270,8 +289,8 @@ class AppState {
     alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
     this.navigate(this.pendingSearch ? 'results' : 'home');
     if (this.pendingSearch) this.pendingSearch = false;
- }
- async handleLogin() {
+ }*/
+ /*async handleLogin() {
     const emailInput = document.getElementById('login-email');
     const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
     const passwordInput = document.getElementById('login-password');
@@ -325,7 +344,28 @@ class AppState {
             if (this.pendingSearch) this.pendingSearch = false;
         }
     }
- }
+ }*/
+async handleLogin() {
+    const email = document.getElementById('login-email').value.trim().toLowerCase();
+    const password = document.getElementById('login-password').value;
+
+    // 1. Usamos el sistema real de Auth de Supabase
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email: email,
+        password: password,
+    });
+
+    if (error) {
+        alert("Error: " + error.message);
+        return;
+    }
+
+    // 2. Si es exitoso, Supabase guarda la sesión automáticamente
+    // y ahora 'supabaseClient.auth.getUser()' SÍ funcionará.
+    this.isLoggedIn = true;
+    alert("¡Bienvenido!");
+    this.navigate('home');
+}
 
     openAdminModal(modalId) {
         const modal = document.getElementById(modalId);
