@@ -1041,6 +1041,7 @@ updateSeatsCount() {
     // Si ya está logueado, ejecutamos la consulta a Supabase antes de cambiar de vista
     await this.buscarViajesEnBaseDeDatos();
     this.navigate('results');
+    
 }
 async buscarViajesEnBaseDeDatos() {
     console.log("🔍 Conectando a Supabase para cargar los viajes reales...");
@@ -1083,7 +1084,7 @@ async buscarViajesEnBaseDeDatos() {
         console.log("🎯 Viajes reales listos para mostrar en la tabla:", this.viajesDisponibles);
         
         // Ejecutas la función encargada de dibujar la tabla en el HTML
-        this.renderTablaViajes(); 
+        //this.renderTablaViajes(); 
 
     } catch (err) {
         console.error("❌ Fallo crítico en el motor de búsqueda de viajes:", err);
