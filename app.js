@@ -1390,9 +1390,10 @@ renderResultadosViajes() {
         console.log("Conductores recibidos:", conductores);
 
         // 4. Dibujamos
-        this.renderTablaAdmin('tabla-socios', socios, ['nombre', 'concesiones', 'participacion']);
-        this.renderTablaAdmin('tabla-unidades', unidades, ['numero_eco', 'placa', 'servicio', 'estado']);
-        this.renderTablaAdmin('tabla-conductores', conductores, ['nombre', 'licencia', 'vencimiento_licencia', 'estado']);
+
+        this.renderTablaAdmin('socios-table-body', socios, ['nombre', 'concesiones', 'participacion']);
+        this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'servicio', 'estado']);
+        this.renderTablaAdmin('conductores-table-body', conductores, ['nombre', 'licencia', 'vencimiento_licencia', 'estado']);
 
     } catch (e) {
         console.error("Error crítico en cargarDatosAdmin:", e);
@@ -1407,7 +1408,7 @@ renderTablaAdmin(idTbody, datos, columnas) {
         return;
     }
     
-    // Limpiamos lo que estaba ahí (como el ejemplo de Carlos Martínez)
+    // Esto borra los datos de ejemplo (Carlos Martínez, etc.) que se ven mal
     tbody.innerHTML = '';
 
     if (!datos || datos.length === 0) {
@@ -1418,10 +1419,11 @@ renderTablaAdmin(idTbody, datos, columnas) {
     datos.forEach(item => {
         const tr = document.createElement('tr');
         columnas.forEach(col => {
+            // Ponemos el valor de la columna, si no existe ponemos '-'
             tr.innerHTML += `<td>${item[col] ?? '-'}</td>`;
         });
         
-        // El botón de editar
+        // El botón de editar (asegúrate de que tu función editarRegistro exista)
         tr.innerHTML += `<td><button class="btn-secondary" onclick="app.editarRegistro('${idTbody}', ${item.id})">Editar</button></td>`;
         tbody.appendChild(tr);
     });
