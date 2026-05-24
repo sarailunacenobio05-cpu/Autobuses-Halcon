@@ -447,60 +447,52 @@ createSeatElement(number, asientosOcupados) {
     this.navigate('seats', { time: hora, price: precio });
 }
 async guardarCompraEnBaseDeDatos() {
-    const viajeId = this.tripDetails.viaje_id;
-    const usuarioId = this.usuarioLogueado?.id; 
-    const pasajeros = this.tripDetails.passengerInfo || [];
+    // 🔍 Intentamos jalar el ID de la memoria o del respaldo seguro del navegador
+    const viajeId = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo');
     
     if (!viajeId) {
-        console.error("No se puede registrar la compra: Falta viaje_id");
+        console.error("❌ No se puede registrar la compra: Falta viaje_id");
+        alert("Error interno: No se detectó el código del viaje. Por favor regrese al inicio.");
         return false;
     }
 
-    // Diagnóstico previo: Vamos a espiar en la consola qué trae exactamente tu arreglo de asientos
-    console.log("✈️ Asientos seleccionados en la app antes de limpiar:", this.selectedSeats);
+    console.log("🚀 Enviando registro a Supabase para el viaje ID:", viajeId);
 
-    // Mapeamos los campos cuidando que 'asiento' sea un número limpio
-    const boletosAIrtesertar = this.selectedSeats.map((asientoVal, index) => {
-        const infoPasajero = pasajeros[index] || {};
-        
-        let precioCobrado = this.tripDetails.basePrice;
-        if (['Niño', 'INAPAM', 'Estudiante'].includes(infoPasajero.type)) {
-            precioCobrado = this.tripDetails.basePrice === 450 ? 225 : 190;
+    try {
+        // Recuperamos el asiento del arreglo o del respaldo de asientos
+        const asientoFinal = (this.selectedSeats && this.selectedSeats.length > 0) 
+            ? this.selectedSeats[0] 
+            : JSON.parse(localStorage.getItem('asiento_respaldo'))?.[0] || 1;
+
+        // Recuperamos la info del pasajero
+        const passengerName = this.tripDetails.passengerInfo?.[0]?.name || "Pasajero";
+
+        const { data, error } = await supabaseClient
+            .from('boletos')
+            .insert([
+                {
+                    viaje_id: parseInt(viajeId, 10), 
+                    usuario_id: this.userActualId || null, 
+                    asiento: parseInt(asientoFinal, 10),
+                    estado: 'Pagado',
+                    precio_pagado: parseFloat(this.tripDetails.basePrice) || 450.00
+                }
+            ])
+            .select();
+
+        if (error) {
+            console.error("❌ Error de Supabase al insertar el boleto:", error.message);
+            alert("No se pudo guardar el boleto: " + error.message);
+            return false;
         }
 
-        // Extraemos solo los dígitos numéricos del asiento por si trae letras o espacios
-        const numeroLimpio = typeof asientoVal === 'string' 
-            ? asientoVal.replace(/\D/g, '') 
-            : asientoVal;
+        console.log("🎉 ¡Compra guardada exitosamente en la base de datos!", data);
+        return true;
 
-        const asientoEntero = parseInt(numeroLimpio, 10);
-
-        // Si por alguna razón sigue fallando la conversión, le asignamos un valor de respaldo temporal (ej. 1)
-        const asientoFinal = isNaN(asientoEntero) ? 1 : asientoEntero;
-
-        return {
-            viaje_id: parseInt(viajeId, 10),
-            usuario_id: usuarioId ? parseInt(usuarioId, 10) : null, 
-            asiento: asientoFinal, // <--- Aquí garantizamos que SIEMPRE vaya un número válido
-            estado: 'Pagado',           
-            precio_pagado: precioCobrado
-        };
-    });
-
-    console.log("🚀 Enviando estos datos estructurados a Supabase:", boletosAIrtesertar);
-
-    const { data, error } = await supabaseClient
-        .from('boletos')
-        .insert(boletosAIrtesertar);
-
-    if (error) {
-        console.error("❌ Error real de Supabase al guardar en boletos:", error.message);
-        alert("Hubo un problema al registrar el boleto: " + error.message);
+    } catch (err) {
+        console.error("❌ Error inesperado en el guardado:", err);
         return false;
     }
-
-    console.log("🎉 ¡Boletos insertados con éxito en la base de datos!");
-    return true;
 }
    selectSeat(seatEl, number) {
     // Inicializamos el arreglo de forma segura por si acaso
@@ -1190,19 +1182,20 @@ async seleccionarViajeReal(viajeId, hora, precio) {
 }*/
 async seleccionarViajeReal(viajeId, hora, precio) {
     this.tripDetails.time = hora;
-    this.tripDetails.basePrice = precio; // Guardamos el precio en la sesión
-    this.tripDetails.viaje_id = viajeId; // Guardamos el ID real de Supabase
+    this.tripDetails.basePrice = precio; 
+    this.tripDetails.viaje_id = viajeId; 
+    
+    // 💾 RESPALDO DE SEGURIDAD: Guardamos el ID en el disco para que nada lo borre
+    localStorage.setItem('viaje_id_respaldo', viajeId);
     
     console.log(`📌 Viaje seleccionado ID: ${this.tripDetails.viaje_id} con precio: ${precio}`);
     
     try {
-        // Buscamos y dibujamos los asientos ocupados reales de este viaje
         await this.generateSeats();
     } catch (e) {
         console.error("Error al generar los asientos en tiempo real:", e);
     }
     
-    // CORRECCIÓN: Cambiamos 'price: price' por 'price: precio' para usar la variable correcta
     this.navigate('seats', { time: hora, price: precio });
 }
 async guardarBoleto() {
