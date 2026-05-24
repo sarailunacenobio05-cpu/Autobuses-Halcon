@@ -1542,38 +1542,39 @@ procesarYRenderizarViajes(data) {
     this.navigate('results');
  }
  async buscarViajesEnBaseDeDatos() {
-    const fechaSeleccionada = this.tripDetails.fecha; // '2026-05-24'
-    
-    // Calculamos el inicio y fin del día
-    const inicioDelDia = `${fechaSeleccionada}T00:00:00`;
-    const finDelDia = `${fechaSeleccionada}T23:59:59`;
+    console.log("🔍 Buscando viajes para:", this.tripDetails.fecha);
 
-    const { data: viajes, error } = await supabaseClient
+    // Consulta directa a la tabla viajes con el filtro de fecha
+    const { data, error } = await supabaseClient
         .from('viajes')
-        .select('*, rutas(*)')
-        // Filtramos por rango de tiempo en lugar de igualdad exacta
-        .gte('fecha_salida', inicioDelDia)
-        .lt('fecha_salida', finDelDia)
-        // Opcional: Filtra por origen/destino si es necesario
-        // .eq('rutas.origen', this.tripDetails.origen) 
+        .select(`
+            *,
+            rutas (origen, destino)
+        `)
+        .eq('fecha_salida', this.tripDetails.fecha); // Ahora sí, DATE contra DATE
 
     if (error) {
-        console.error("Error:", error);
+        console.error("❌ Error en Supabase:", error);
         return;
     }
 
-    console.log("📦 Datos recibidos tras ajustar filtro de fecha:", viajes);
-    this.viajesEncontrados = viajes;
+    console.log("📦 Datos recibidos:", data);
+    
+    // Guardamos en la variable que tu render espera
+    this.viajesEncontrados = data || [];
+    
+    // Llamamos a renderizar
     this.renderResultadosViajes();
 }
+
  renderResultadosViajes() {
     const tbody = document.getElementById('results-table-body');
     if (!tbody) return;
 
-    // 1. Limpiamos las filas estáticas de prueba que tiene el HTML
+    // 1. Limpiamos las filas anteriores
     tbody.innerHTML = '';
 
-    // 2. Si la consulta a Supabase no devolvió ningún viaje real
+    // 2. Si no hay datos, mostramos mensaje de vacío
     if (!this.viajesEncontrados || this.viajesEncontrados.length === 0) {
         tbody.innerHTML = `
             <tr>
@@ -1584,34 +1585,34 @@ procesarYRenderizarViajes(data) {
         return;
     }
 
-    // 3. Recorremos los viajes reales encontrados en la Base de Datos
+    // 3. Recorremos los viajes
     this.viajesEncontrados.forEach(viaje => {
         const tr = document.createElement('tr');
         
-        // Manejo del sistema de divisas (MXN / USD) que ya tiene tu app
+        // Manejo de precio: Ahora usamos viaje.precio directamente
         const rate = this.currentCurrency === 'USD' ? 0.0588 : 1;
         const symbol = '$';
-        const precioConvertido = (viaje.precio_base * rate).toFixed(2);
+        const precioReal = parseFloat(viaje.precio) || 0;
+        const precioConvertido = (precioReal * rate).toFixed(2);
 
-        // Validamos si el camión está lleno o el viaje está marcado como Agotado
+        // Validación de disponibilidad
         const esAgotado = viaje.estado === 'Agotado' || viaje.capacidad <= 0;
 
-        // Si está agotado, le añadimos la clase de tu CSS para atenuar la fila
         if (esAgotado) {
             tr.className = 'disabled-row';
         }
 
-        // Traducimos el tipo de servicio si cambia el idioma de la app
+        // Traducción de servicio
         let servicio = viaje.tipo_servicio;
         if (this.currentLang === 'en') {
             servicio = viaje.tipo_servicio === 'Ejecutivo' ? 'Executive' : 'Economy';
         }
 
-        // Cortamos los segundos (:00) de las horas de PostgreSQL (ej: "08:00:00" -> "08:00")
+        // Formateo de horas (slice 0,5 quita los segundos)
         const horaSalidaFormateada = viaje.hora_salida ? viaje.hora_salida.slice(0, 5) : '--:--';
         const horaLlegadaFormateada = viaje.hora_llegada ? viaje.hora_llegada.slice(0, 5) : '--:--';
 
-        // Construimos la estructura de la fila respetando tus emojis y diseño original
+        // Renderizado de la fila
         tr.innerHTML = `
             <td class="${esAgotado ? 'text-gray' : ''}"><strong>${horaSalidaFormateada}</strong></td>
             <td class="text-gray">${horaLlegadaFormateada}</td>
@@ -1623,21 +1624,21 @@ procesarYRenderizarViajes(data) {
                 }
             </td>
             <td class="${esAgotado ? 'text-gray' : ''}">
-                <strong class="price-display" data-base-price="${viaje.precio_base}">${symbol}${precioConvertido}</strong>
+                <strong class="price-display" data-base-price="${precioReal}">${symbol}${precioConvertido}</strong>
             </td>
             <td>
                 ${esAgotado
                     ? `<button class="btn-disabled" disabled>${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</button>`
-                    : `<button onclick="window.app.seleccionarViajeReal(${viaje.id}, '${viaje.hora_salida}', ${viaje.precio || 450})" class="btn-secondary">
-        ${app.currentLang === 'en' ? 'Select Seats' : 'Seleccionar Asientos'}
-    </button>`
+                    : `<button onclick="window.app.seleccionarViajeReal(${viaje.id}, '${viaje.hora_salida}', ${precioReal})" class="btn-secondary">
+                        ${this.currentLang === 'en' ? 'Select Seats' : 'Seleccionar Asientos'}
+                    </button>`
                 }
             </td>
         `;
 
         tbody.appendChild(tr);
     });
- }
+}
 
 
 
