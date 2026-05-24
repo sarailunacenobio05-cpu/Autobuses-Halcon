@@ -1496,7 +1496,14 @@ renderTablaAdmin(idTbody, datos, columnas) {
         });
         
         // Cambia tu tr.innerHTML +=... por esto:
-tr.innerHTML += `<td><button class="btn-editar" data-id="${item.id}" data-tbody="${idTbody}">Editar</button></td>`;
+        tr.innerHTML += `<td>
+    <button class="btn-secondary" 
+            style="padding: 5px 10px; font-size: 12px;" 
+            data-id="${item.id}" 
+            data-tbody="${idTbody}">
+        ${this.currentLang === 'en' ? 'Edit' : 'Editar'}
+    </button>
+</td>`;
         tbody.appendChild(tr);
     });
     // Después del forEach de renderTablaAdmin, agrega esto:
