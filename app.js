@@ -430,45 +430,25 @@ createSeatElement(number, asientosOcupados) {
         return seat;
     }*/
  async seleccionarViajeReal(viajeId, hora, precio) {
+    // 1. Pescamos el ID real que mandó el botón
     let idFinal = viajeId;
 
-    // 1. Validamos que el ID sea un número válido y no basura
+    // Si por alguna razón llegó como texto o congelado, lo limpiamos
     if (!idFinal || idFinal === 'undefined' || typeof idFinal === 'object') {
         idFinal = localStorage.getItem('viaje_id_respaldo');
     }
 
-    // 2. ¡PLAN DEFENSIVO DE EMERGENCIA!: Si el ID sigue vacío, lo pescamos usando la hora
-    if (!idFinal || idFinal === 'undefined') {
-        console.warn("⚠️ El ID llegó vacío. Buscando coincidencia por horario...");
-        
-        // Buscamos en cualquier variable global de viajes que pueda tener tu app
-        const listaViajes = this.viajes || this.viajesDisponibles || this.currentTrips || [];
-        const viajeEncontrado = listaViajes.find(v => v.hora_salida === hora || v.hora === hora);
-        
-        if (viajeEncontrado) {
-            idFinal = viajeEncontrado.id || viajeEncontrado.viaje_id;
-            console.log(`🎯 ¡ID recuperado exitosamente del arreglo global!: ${idFinal}`);
-        } else {
-            // Hardcodeo de emergencia temporal para tus 3 inserts de prueba de hoy (23 de mayo)
-            if (hora === '08:00:00' || hora === '08:00 AM') idFinal = 1;
-            else if (hora === '10:30:00' || hora === '10:30 AM') idFinal = 2;
-            else if (hora === '12:00:00' || hora === '12:00 PM') idFinal = 3;
-            
-            console.log(`🔌 Aplicando ID de respaldo por horario asignado: ${idFinal}`);
-        }
-    }
-
-    // 3. Guardamos los datos limpios en el estado global
+    // 2. Guardamos los datos puros en el estado global (asegurando que sea un número entero)
     this.tripDetails.time = hora;
     this.tripDetails.basePrice = precio || 450;
     this.tripDetails.viaje_id = idFinal ? parseInt(idFinal, 10) : null;
 
-    // 4. Aseguramos el guardado en el disco local
+    // 3. Lo respaldamos en el almacenamiento local por seguridad
     if (idFinal) {
         localStorage.setItem('viaje_id_respaldo', idFinal);
     }
 
-    console.log(`📌 Flujo preparado -> ID Viaje: ${this.tripDetails.viaje_id} | Precio: ${precio}`);
+    console.log(`📌 ID Real enviado a la sesión: ${this.tripDetails.viaje_id} | Hora: ${hora}`);
 
     try {
         await this.generateSeats();
