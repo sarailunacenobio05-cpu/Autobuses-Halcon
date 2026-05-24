@@ -1542,36 +1542,29 @@ procesarYRenderizarViajes(data) {
     this.navigate('results');
  }
  async buscarViajesEnBaseDeDatos() {
-    console.log("🔍 Parámetros de búsqueda actuales:", this.tripDetails); // <--- MIRA ESTO
+    const fechaSeleccionada = this.tripDetails.fecha; // '2026-05-24'
+    
+    // Calculamos el inicio y fin del día
+    const inicioDelDia = `${fechaSeleccionada}T00:00:00`;
+    const finDelDia = `${fechaSeleccionada}T23:59:59`;
 
-    try {
-        // Haremos la consulta más simple posible para descartar filtros
-        // Si aquí salen datos, el problema es tu filtro .eq()
-        const { data, error } = await supabaseClient
-            .from('viajes')
-            .select('*, rutas(*)'); 
+    const { data: viajes, error } = await supabaseClient
+        .from('viajes')
+        .select('*, rutas(*)')
+        // Filtramos por rango de tiempo en lugar de igualdad exacta
+        .gte('fecha_salida', inicioDelDia)
+        .lt('fecha_salida', finDelDia)
+        // Opcional: Filtra por origen/destino si es necesario
+        // .eq('rutas.origen', this.tripDetails.origen) 
 
-        if (error) {
-            console.error("❌ Error:", error);
-            return;
-        }
-
-        console.log("📦 Datos totales recibidos (sin filtros):", data);
-        
-        // AHORA: Filtra manualmente en JavaScript para ver qué pasa
-        const resultados = data.filter(viaje => {
-            // Compara manualmente qué campo no está coincidiendo
-            return viaje.rutas.origen === this.tripDetails.origen;
-        });
-        
-        console.log("🎯 Resultados tras filtro manual:", resultados);
-        
-        this.viajesEncontrados = resultados;
-        this.renderResultadosViajes();
-
-    } catch (err) {
-        console.error("❌ Fallo:", err);
+    if (error) {
+        console.error("Error:", error);
+        return;
     }
+
+    console.log("📦 Datos recibidos tras ajustar filtro de fecha:", viajes);
+    this.viajesEncontrados = viajes;
+    this.renderResultadosViajes();
 }
  renderResultadosViajes() {
     const tbody = document.getElementById('results-table-body');
