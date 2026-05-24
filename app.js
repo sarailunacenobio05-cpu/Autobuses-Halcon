@@ -1612,38 +1612,23 @@ class AppState {
  renderTablaAdmin(idTbody, datos, columnas, tipoEntidad) {
     const tbody = document.getElementById(idTbody);
     if (!tbody) return;
-    
     tbody.innerHTML = '';
-
-    if (!datos || datos.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}" style="text-align:center;">Sin registros.</td></tr>`;
-        return;
-    }
-
-    // Mapeo seguro para evitar errores de escritura
-    const funcionesEdicion = {
-        'socio': 'openSocioModal',
-        'unidad': 'openUnidadModal',
-        'conductor': 'openConductorModal'
-    };
 
     datos.forEach(item => {
         const tr = document.createElement('tr');
         let htmlContenido = '';
 
         columnas.forEach(col => {
-            const valor = item[col] !== undefined ? item[col] : '-';
-            htmlContenido += `<td>${valor}</td>`;
+            htmlContenido += `<td>${item[col] !== undefined ? item[col] : '-'}</td>`;
         });
 
-        // Usamos una función global que definiremos abajo para que no falle
-        const funcion = funcionesEdicion[tipoEntidad];
-        
+        // AQUÍ ESTÁ EL CAMBIO: Pasamos el nombre de la función tal cual
+        const nombreFunc = `open${tipoEntidad.charAt(0).toUpperCase() + tipoEntidad.slice(1)}Modal`;
+
         htmlContenido += `
             <td>
                 <button class="btn-secondary" 
-                        style="padding: 5px 10px; font-size: 12px;" 
-                        onclick="ejecutarAccion('${funcion}', ${item.id})">
+                        onclick="app['${nombreFunc}']('edit', ${item.id})">
                     Editar
                 </button>
             </td>`;
