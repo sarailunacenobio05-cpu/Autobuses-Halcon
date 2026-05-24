@@ -234,6 +234,15 @@ class AppState {
 
         this.init();
     }
+    openAdminModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) modal.style.display = 'flex';
+    }
+
+    closeAdminModal(modalId) {
+        const modal = document.getElementById(modalId);
+        if (modal) modal.style.display = 'none';
+    }
     editarRegistro(tbodyId, id) {
     console.log("Editando:", tbodyId, "con ID:", id);
     
@@ -241,8 +250,8 @@ class AppState {
     if(tbodyId.includes('socios')) this.openSocioModal('edit', id);
     if(tbodyId.includes('unidades')) this.openUnidadModal('edit', id);
     if(tbodyId.includes('conductores')) this.openConductorModal('edit', id);
-}
-openSocioModal(mode, id = null) {
+ }
+ openSocioModal(mode, id = null) {
     // 1. Abrimos el modal (usando tu método existente)
     this.openAdminModal('modal-socio');
     
@@ -276,10 +285,59 @@ openSocioModal(mode, id = null) {
     'nombre': 'socio-nombre',
     'concesiones': 'socio-concesiones',
     'participacion': 'socio-participacion'
-});
+ });
     }
-}
-async openUnidadModal(mode, id = null) {
+ }
+   // --- GUARDAR SOCIO ---
+ async saveSocio() {
+    const mode = document.getElementById('socio-mode').value; // 'add' o 'edit'
+    const id = document.getElementById('socio-id').value;
+    
+    // Objeto con los datos del formulario
+    const socioData = {
+        nombre: document.getElementById('socio-nombre').value,
+        concesiones: document.getElementById('socio-concesiones').value,
+        participacion: document.getElementById('socio-participacion').value
+    };
+
+    if (mode === 'edit') {
+        // --- AQUÍ ESTÁ LA CLAVE: Usar .update() en lugar de .insert() ---
+        const { data, error } = await supabaseClient
+            .from('socios')
+            .update(socioData)
+            .eq('id', id); // Muy importante: decirle CUÁL registro actualizar
+
+        if (error) {
+            console.error("Error al actualizar:", error);
+        } else {
+            console.log("¡Socio actualizado con éxito!");
+        }
+    } else {
+        // Modo 'add': Aquí sí usas .insert()
+        const { data, error } = await supabaseClient
+            .from('socios')
+            .insert([socioData]);
+
+        if (error) {
+            console.error("Error al insertar:", error);
+        }
+    }
+
+    // Finalmente: cierras el modal y recargas la tabla
+    this.closeAdminModal('modal-socio');
+    this.cargarDatosAdmin(); // Función que refresca tu tabla
+ }
+ async cargarSociosEnSelect() {
+    const { data, error } = await supabaseClient.from('socios').select('id, nombre');
+    const select = document.getElementById('unidad-socio-id');
+    
+    if (data) {
+        select.innerHTML = '<option value="" disabled>Selecciona un socio</option>' + 
+                           data.map(s => `<option value="${s.id}">${s.nombre}</option>`).join('');
+    }
+ }
+
+ async openUnidadModal(mode, id = null) {
     this.openAdminModal('modal-unidad');
     
     // 1. CARGAMOS LOS SOCIOS SIEMPRE QUE ABRIMOS EL MODAL
@@ -306,7 +364,39 @@ async openUnidadModal(mode, id = null) {
             'socio_id': 'unidad-socio-id' // Esto seleccionará automáticamente el socio correcto
         });
     }
-}
+ }
+ // --- GUARDAR UNIDAD ---
+ async saveUnidad() {
+    const mode = document.getElementById('unidad-mode').value;
+    const unidadData = {
+        numero_eco: document.getElementById('unidad-eco').value,
+        placa: document.getElementById('unidad-placa').value,
+        capacidad: parseInt(document.getElementById('unidad-capacidad').value),
+        servicio: document.getElementById('unidad-servicio').value,
+        estado: document.getElementById('unidad-estado').value,
+        socio_id: parseInt(document.getElementById('unidad-socio-id').value)
+    };
+
+    if (mode === 'edit') {
+        // En modo edición, buscamos por numero_eco o por ID
+        // (Si tu tabla usa 'id' como primary key, usa .eq('id', id))
+        const { error } = await supabaseClient
+            .from('unidades')
+            .update(unidadData)
+            .eq('numero_eco', unidadData.numero_eco); // Ajusta si prefieres usar el ID oculto
+
+        if (error) console.error("Error al actualizar unidad:", error);
+    } else {
+        const { error } = await supabaseClient
+            .from('unidades')
+            .insert([unidadData]);
+
+        if (error) console.error("Error al insertar unidad:", error);
+    }
+
+    this.closeAdminModal('modal-unidad');
+    this.cargarDatosAdmin(); // Refresca la tabla
+ }
 
     init() {
         console.log("🚀 App iniciada, cargando datos...");
@@ -375,7 +465,7 @@ async openUnidadModal(mode, id = null) {
         else if (viewId === 'trips') this.renderTrips();
         else if (viewId === 'results') this.renderResultadosViajes();
     }
-}
+ }
     /*navigate(viewId, data = null) {
         if (viewId === 'admin' && !this.isAdmin) {
             alert(this.currentLang === 'en' ? 'Restricted access: Only authorized administrative personnel can access this section.' : 'Acceso restringido: Solo el personal administrativo autorizado puede acceder a esta sección.');
@@ -461,8 +551,8 @@ async openUnidadModal(mode, id = null) {
             input.value = data[columnaDb];
         }
     });
-}
-async generateSeats() {
+ }
+ async generateSeats() {
     const grid = document.getElementById('seats-grid');
     if (!grid) return;
     grid.innerHTML = '';
@@ -500,9 +590,9 @@ async generateSeats() {
             grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
         }
     }
-}
+ } 
 
-createSeatElement(number, asientosOcupados) {
+ createSeatElement(number, asientosOcupados) {
     const seat = document.createElement('div');
     seat.className = 'seat';
     seat.textContent = number;
@@ -520,7 +610,7 @@ createSeatElement(number, asientosOcupados) {
     }
 
     return seat;
-}
+ }
 
    /* createSeatElement(number) {
         const seat = document.createElement('div');
@@ -561,9 +651,9 @@ createSeatElement(number, asientosOcupados) {
     }
 
     this.navigate('seats', { time: hora, price: precio });
-}
+ }
 
-updateSeatsCount() {
+ updateSeatsCount() {
     if (!this.selectedSeats) {
         this.selectedSeats = [];
     }
@@ -629,7 +719,7 @@ updateSeatsCount() {
             console.error("❌ Definitivamente el botón no está cargado en el DOM todavía.");
         }
     }, 50); // Fin del retraso de 50 milisegundos
-}
+ }
     updateSeatSummary() {
         const seatNumEl = document.getElementById('seat-number');
         const btnContinue = document.getElementById('btn-continue-checkout');
@@ -737,7 +827,7 @@ updateSeatsCount() {
             this.updateCheckoutPrice();
         }
     }, 60);
-}
+ }
 
     updateCheckoutPrice() {
         const count = this.tripDetails.pasajeros || 1;
@@ -872,7 +962,7 @@ updateSeatsCount() {
         console.error("❌ Error inesperado en la petición de guardado:", err);
         return false;
     }
-}
+ }
    selectSeat(seatEl, number) {
     // Inicializamos el arreglo de forma segura por si acaso
     if (!this.selectedSeats || !Array.isArray(this.selectedSeats)) {
@@ -906,7 +996,7 @@ updateSeatsCount() {
 
     // 💾 GUARDADO SEGURO: Guardamos una copia en el navegador para que nadie lo borre
     localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeats));
-}
+ }
 
     toggleDropdown(menuId) {
         document.querySelectorAll('.dropdown-menu').forEach(menu => {
@@ -1145,8 +1235,8 @@ updateSeatsCount() {
     // Si ya está logueado, ejecutamos la consulta a Supabase antes de cambiar de vista
     await this.buscarViajesEnBaseDeDatos();
     this.navigate('results');
-}
-async buscarViajesEnBaseDeDatos() {
+ }
+ async buscarViajesEnBaseDeDatos() {
     console.log("🔍 Cargando viajes desde Supabase...");
     
     // Validamos cuál cliente de Supabase está activo (HTML usa supabaseClient)
@@ -1229,8 +1319,8 @@ async buscarViajesEnBaseDeDatos() {
     } catch (err) {
         console.error("❌ Fallo crítico en el render de la tabla:", err);
     }
-}
-renderResultadosViajes() {
+ }
+ renderResultadosViajes() {
     const tbody = document.getElementById('results-table-body');
     if (!tbody) return;
 
@@ -1301,33 +1391,33 @@ renderResultadosViajes() {
 
         tbody.appendChild(tr);
     });
-}
+ }
 
 
 
-// Método auxiliar que guarda los datos del viaje seleccionado para la pantalla de asientos y checkout
-/*seleccionarHorarioViajeReal(hora, precio, viajeId) {
-    this.tripDetails.time = hora.slice(0, 5);
-    this.tripDetails.basePrice = precio;
-    this.tripDetails.viaje_id = viajeId; // Super importante para registrar el boleto final
-    
-    // Avanzamos a la pantalla de selección de asientos
-    this.navigate('seats', { time: hora.slice(0, 5), price: precio });
-}*/
-
-
-///cambios yo
-    /*handleRegister() {
-        this.isLoggedIn = true;
-        this.toggleNavForLogin(true);
-        alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
-        if (this.pendingSearch) {
-            this.pendingSearch = false;
-            this.navigate('results');
-        } else {
-            this.navigate('home');
-        }
+    // Método auxiliar que guarda los datos del viaje seleccionado para la pantalla de asientos y checkout
+    /*seleccionarHorarioViajeReal(hora, precio, viajeId) {
+        this.tripDetails.time = hora.slice(0, 5);
+        this.tripDetails.basePrice = precio;
+        this.tripDetails.viaje_id = viajeId; // Super importante para registrar el boleto final
+        
+        // Avanzamos a la pantalla de selección de asientos
+        this.navigate('seats', { time: hora.slice(0, 5), price: precio });
     }*/
+
+
+    ///cambios yo
+        /*handleRegister() {
+            this.isLoggedIn = true;
+            this.toggleNavForLogin(true);
+            alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
+            if (this.pendingSearch) {
+                this.pendingSearch = false;
+                this.navigate('results');
+            } else {
+                this.navigate('home');
+            }
+        }*/
    async handleRegister() {
     const nombre = document.getElementById('reg-name')?.value;
     const email = document.getElementById('reg-email')?.value.trim().toLowerCase();
@@ -1364,7 +1454,7 @@ renderResultadosViajes() {
     alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
     this.navigate(this.pendingSearch ? 'results' : 'home');
     if (this.pendingSearch) this.pendingSearch = false;
-}
+ }
 
     /*handleLogin() {
         const emailInput = document.getElementById('login-email');
@@ -1458,7 +1548,7 @@ renderResultadosViajes() {
             if (this.pendingSearch) this.pendingSearch = false;
         }
     }
-}
+ }
     handleLogout() {
         this.isAdmin = false;
         this.isLoggedIn = false;
@@ -1490,75 +1580,67 @@ renderResultadosViajes() {
         // 4. Dibujamos
 
         this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion']);
-this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id']);
-this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado']);
+    this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id']);
+    this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado']);
 
-    } catch (e) {
-        console.error("Error crítico en cargarDatosAdmin:", e);
-    }
-}
-
-async cargarSociosEnSelect() {
-    const { data, error } = await supabaseClient.from('socios').select('id, nombre');
-    const select = document.getElementById('unidad-socio-id');
-    
-    if (data) {
-        select.innerHTML = '<option value="" disabled>Selecciona un socio</option>' + 
-                           data.map(s => `<option value="${s.id}">${s.nombre}</option>`).join('');
-    }
-}
-// Función genérica para pintar cualquier tabla
-renderTablaAdmin(idTbody, datos, columnas) {
-    const tbody = document.getElementById(idTbody);
-    if (!tbody) return;
-    
-    tbody.innerHTML = '';
-
-    if (!datos || datos.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}">Sin registros.</td></tr>`;
-        return;
-    }
-
-    datos.forEach(item => {
-        // --- AQUÍ ESTÁ EL TRUCO PARA DEPURAR ---
-        console.log("Datos de la fila actual:", item); 
-        // ----------------------------------------
-        
-        const tr = document.createElement('tr');
-        
-        columnas.forEach(col => {
-            // Usamos item[col] y si es undefined, ponemos '-'
-            const valor = item[col] !== undefined ? item[col] : '-';
-            tr.innerHTML += `<td>${valor}</td>`;
-        });
-        
-        // Cambia tu tr.innerHTML +=... por esto:
-        tr.innerHTML += `<td>
-    <button class="btn-secondary" 
-            style="padding: 5px 10px; font-size: 12px;" 
-            data-id="${item.id}" 
-            data-tbody="${idTbody}">
-        ${this.currentLang === 'en' ? 'Edit' : 'Editar'}
-    </button>
-</td>`;
-        tbody.appendChild(tr);
-    });
-    // Después del forEach de renderTablaAdmin, agrega esto:
-// Agrega esto justo al final de la función renderTablaAdmin
-tbody.querySelectorAll('.btn-editar').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-        const id = e.target.getAttribute('data-id');
-        const tabla = e.target.getAttribute('data-tbody');
-        
-        // Llamamos directamente a la función si está definida
-        if (typeof app !== 'undefined' && typeof app.editarRegistro === 'function') {
-            app.editarRegistro(tabla, id);
-        } else {
-            console.error("¡Cuidado! 'app.editarRegistro' no existe en la clase AppState.");
+        } catch (e) {
+            console.error("Error crítico en cargarDatosAdmin:", e);
         }
+    }
+
+
+    // Función genérica para pintar cualquier tabla
+    renderTablaAdmin(idTbody, datos, columnas) {
+        const tbody = document.getElementById(idTbody);
+        if (!tbody) return;
+        
+        tbody.innerHTML = '';
+
+        if (!datos || datos.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="${columnas.length + 1}">Sin registros.</td></tr>`;
+            return;
+        }
+
+        datos.forEach(item => {
+            // --- AQUÍ ESTÁ EL TRUCO PARA DEPURAR ---
+            console.log("Datos de la fila actual:", item); 
+            // ----------------------------------------
+            
+            const tr = document.createElement('tr');
+            
+            columnas.forEach(col => {
+                // Usamos item[col] y si es undefined, ponemos '-'
+                const valor = item[col] !== undefined ? item[col] : '-';
+                tr.innerHTML += `<td>${valor}</td>`;
+            });
+            
+            // Cambia tu tr.innerHTML +=... por esto:
+            tr.innerHTML += `<td>
+        <button class="btn-secondary" 
+                style="padding: 5px 10px; font-size: 12px;" 
+                data-id="${item.id}" 
+                data-tbody="${idTbody}">
+            ${this.currentLang === 'en' ? 'Edit' : 'Editar'}
+        </button>
+    </td>`;
+            tbody.appendChild(tr);
+        });
+        // Después del forEach de renderTablaAdmin, agrega esto:
+    // Agrega esto justo al final de la función renderTablaAdmin
+    tbody.querySelectorAll('.btn-editar').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const id = e.target.getAttribute('data-id');
+            const tabla = e.target.getAttribute('data-tbody');
+            
+            // Llamamos directamente a la función si está definida
+            if (typeof app !== 'undefined' && typeof app.editarRegistro === 'function') {
+                app.editarRegistro(tabla, id);
+            } else {
+                console.error("¡Cuidado! 'app.editarRegistro' no existe en la clase AppState.");
+            }
+        });
     });
-});
-}
+    }
     // =========================================================================
 // 1. GUARDAR SOCIO
 // =========================================================================
@@ -1616,9 +1698,9 @@ async handleConductorSubmit(e) {
     if (error) { alert("Error al guardar conductor: " + error.message); return; }
     alert("🎉 Conductor registrado.");
     this.closeAdminModal('modal-conductor');
-}
-async saveUnidad() {
-    console.log("💾 Guardando unidad en Supabase...");
+    }
+    async saveUnidad() {
+        console.log("💾 Guardando unidad en Supabase...");
     
     // 1. Obtenemos valores de tus inputs
     const mode = document.getElementById('unidad-mode').value;
@@ -1663,7 +1745,7 @@ async saveUnidad() {
         console.error("❌ Error al guardar unidad:", err.message);
         alert("Error: " + err.message);
     }
-}
+    }
 
 
     toggleNavForLogin(isLoggedIn) {
@@ -1746,90 +1828,13 @@ async saveUnidad() {
         }, 1500);
     }
 
-    openAdminModal(modalId) {
-        const modal = document.getElementById(modalId);
-        if (modal) modal.style.display = 'flex';
-    }
-
-    closeAdminModal(modalId) {
-        const modal = document.getElementById(modalId);
-        if (modal) modal.style.display = 'none';
-    }
+    
 
     
 
-    // --- GUARDAR SOCIO ---
-async saveSocio() {
-    const mode = document.getElementById('socio-mode').value; // 'add' o 'edit'
-    const id = document.getElementById('socio-id').value;
-    
-    // Objeto con los datos del formulario
-    const socioData = {
-        nombre: document.getElementById('socio-nombre').value,
-        concesiones: document.getElementById('socio-concesiones').value,
-        participacion: document.getElementById('socio-participacion').value
-    };
+ 
 
-    if (mode === 'edit') {
-        // --- AQUÍ ESTÁ LA CLAVE: Usar .update() en lugar de .insert() ---
-        const { data, error } = await supabaseClient
-            .from('socios')
-            .update(socioData)
-            .eq('id', id); // Muy importante: decirle CUÁL registro actualizar
 
-        if (error) {
-            console.error("Error al actualizar:", error);
-        } else {
-            console.log("¡Socio actualizado con éxito!");
-        }
-    } else {
-        // Modo 'add': Aquí sí usas .insert()
-        const { data, error } = await supabaseClient
-            .from('socios')
-            .insert([socioData]);
-
-        if (error) {
-            console.error("Error al insertar:", error);
-        }
-    }
-
-    // Finalmente: cierras el modal y recargas la tabla
-    this.closeAdminModal('modal-socio');
-    this.cargarDatosAdmin(); // Función que refresca tu tabla
-}
-
-// --- GUARDAR UNIDAD ---
-async saveUnidad() {
-    const mode = document.getElementById('unidad-mode').value;
-    const unidadData = {
-        numero_eco: document.getElementById('unidad-eco').value,
-        placa: document.getElementById('unidad-placa').value,
-        capacidad: parseInt(document.getElementById('unidad-capacidad').value),
-        servicio: document.getElementById('unidad-servicio').value,
-        estado: document.getElementById('unidad-estado').value,
-        socio_id: parseInt(document.getElementById('unidad-socio-id').value)
-    };
-
-    if (mode === 'edit') {
-        // En modo edición, buscamos por numero_eco o por ID
-        // (Si tu tabla usa 'id' como primary key, usa .eq('id', id))
-        const { error } = await supabaseClient
-            .from('unidades')
-            .update(unidadData)
-            .eq('numero_eco', unidadData.numero_eco); // Ajusta si prefieres usar el ID oculto
-
-        if (error) console.error("Error al actualizar unidad:", error);
-    } else {
-        const { error } = await supabaseClient
-            .from('unidades')
-            .insert([unidadData]);
-
-        if (error) console.error("Error al insertar unidad:", error);
-    }
-
-    this.closeAdminModal('modal-unidad');
-    this.cargarDatosAdmin(); // Refresca la tabla
-}
     openConductorModal(mode, btn = null) {
         this.openAdminModal('modal-conductor');
         const modeInput = document.getElementById('conductor-mode');
@@ -1919,7 +1924,7 @@ async saveUnidad() {
         console.error("❌ Error al procesar conductor:", err.message);
         alert("Error: " + err.message);
     }
-}
+    }
 
     filterDestinations() {
         const origenEl = document.getElementById('origen');
@@ -1953,25 +1958,16 @@ async saveUnidad() {
         }
     }
 }
+const app = new AppState(); 
 
+// 3. EVENTOS Y LÓGICA GLOBAL (Fuera de la clase)
 document.addEventListener('DOMContentLoaded', () => {
-    window.app = new AppState();
-
+    // Dropdowns y listeners generales
     document.addEventListener('click', (e) => {
         if (!e.target.closest('.dropdown-container')) {
             document.querySelectorAll('.dropdown-menu').forEach(menu => menu.classList.remove('show'));
         }
     });
-
-    // Setup listener for passengers change
-    const pasEl = document.getElementById('pasajeros');
-    if (pasEl) {
-        pasEl.addEventListener('change', () => {
-            if (window.app.currentView === 'checkout') {
-                window.app.updateCheckoutPrice();
-            }
-        });
-    }
 });
 
 function inhabilitarFechasAnteriores() {
@@ -1994,5 +1990,29 @@ function inhabilitarFechasAnteriores() {
 }
 
 document.addEventListener('DOMContentLoaded', inhabilitarFechasAnteriores);
-const app = new AppState();
+/*
+    document.addEventListener('DOMContentLoaded', () => {
+    window.app = new AppState();
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.dropdown-container')) {
+            document.querySelectorAll('.dropdown-menu').forEach(menu => menu.classList.remove('show'));
+        }
+    });
+
+    // Setup listener for passengers change
+    const pasEl = document.getElementById('pasajeros');
+    if (pasEl) {
+        pasEl.addEventListener('change', () => {
+            if (window.app.currentView === 'checkout') {
+                window.app.updateCheckoutPrice();
+            }
+        });
+    }
+    });
+
+    
+
+document.addEventListener('DOMContentLoaded', inhabilitarFechasAnteriores);
+const app = new AppState();*/
 //const app = new AppState();
