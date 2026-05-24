@@ -251,8 +251,7 @@ class AppState {
     if(tbodyId.includes('unidades')) this.openUnidadModal('edit', id);
     if(tbodyId.includes('conductores')) this.openConductorModal('edit', id);
  }
- openSocioModal(mode, id = null) {
-    // 1. Abrimos el modal (usando tu método existente)
+ openSocioModal(mode, btn = null) {
     this.openAdminModal('modal-socio');
     
     const modeInput = document.getElementById('socio-mode');
@@ -261,33 +260,26 @@ class AppState {
     if (modeInput) modeInput.value = mode;
 
     if (mode === 'add') {
-        // Modo Agregar: limpiamos todo
         if (titleEl) titleEl.textContent = 'Agregar Socio';
         document.getElementById('form-socio').reset();
         document.getElementById('socio-id').removeAttribute('readonly');
-    } else if (mode === 'edit' && id) {
-        // Modo Editar: cargamos datos desde Supabase
+    } else if (mode === 'edit' && btn) {
         if (titleEl) titleEl.textContent = 'Editar Socio';
         
-        // Bloqueamos el ID para que no se cambie al editar
+        // Bloqueamos el ID para edición
         const idInput = document.getElementById('socio-id');
         if (idInput) idInput.setAttribute('readonly', 'true');
 
-        // Llamamos a la función que va a Supabase por los datos reales
-        /*this.cargarDatosParaEdicion('socios', id, [
-            'id', 
-            'nombre', 
-            'concesiones', 
-            'participacion'
-        ]);*/
-        this.cargarDatosParaEdicion('socios', id, {
-    'id': 'socio-id',
-    'nombre': 'socio-nombre',
-    'concesiones': 'socio-concesiones',
-    'participacion': 'socio-participacion'
- });
+        const row = btn.closest('tr');
+        if (row) {
+            // Mapeo según el orden: ['id', 'nombre', 'concesiones', 'participacion']
+            document.getElementById('socio-id').value = row.cells[0].textContent.trim();
+            document.getElementById('socio-nombre').value = row.cells[1].textContent.trim();
+            document.getElementById('socio-concesiones').value = row.cells[2].textContent.trim();
+            document.getElementById('socio-participacion').value = row.cells[3].textContent.trim();
+        }
     }
- }
+}
    // --- GUARDAR SOCIO ---
  async saveSocio() {
     const mode = document.getElementById('socio-mode').value; // 'add' o 'edit'
@@ -337,10 +329,10 @@ class AppState {
     }
  }
 
- async openUnidadModal(mode, id = null) {
+ async openUnidadModal(mode, btn = null) {
     this.openAdminModal('modal-unidad');
     
-    // 1. CARGAMOS LOS SOCIOS SIEMPRE QUE ABRIMOS EL MODAL
+    // 1. Cargamos socios para el select
     await this.cargarSociosEnSelect();
     
     const modeInput = document.getElementById('unidad-mode');
@@ -351,21 +343,24 @@ class AppState {
     if (mode === 'add') {
         titleEl.textContent = 'Agregar Unidad';
         document.getElementById('form-unidad').reset();
-    } else if (mode === 'edit' && id) {
+    } else if (mode === 'edit' && btn) {
         titleEl.textContent = 'Editar Unidad';
-        document.getElementById('original-eco').value =
         
-        // 2. Cargamos los datos de la unidad y el select se ajustará al valor que venga
-        this.cargarDatosParaEdicion('unidades', id, {
-            'numero_eco': 'unidad-eco',
-            'placa': 'unidad-placa',
-            'capacidad': 'unidad-capacidad',
-            'servicio': 'unidad-servicio',
-            'estado': 'unidad-estado',
-            'socio_id': 'unidad-socio-id' // Esto seleccionará automáticamente el socio correcto
-        });
+        const row = btn.closest('tr');
+        if (row) {
+            // Mapeo según: ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id']
+            const eco = row.cells[0].textContent.trim();
+            document.getElementById('unidad-eco').value = eco;
+            document.getElementById('original-eco').value = eco; // Necesario para el update
+            
+            document.getElementById('unidad-placa').value = row.cells[1].textContent.trim();
+            document.getElementById('unidad-capacidad').value = row.cells[2].textContent.trim();
+            document.getElementById('unidad-servicio').value = row.cells[3].textContent.trim();
+            document.getElementById('unidad-estado').value = row.cells[4].textContent.trim();
+            document.getElementById('unidad-socio-id').value = row.cells[5].textContent.trim();
+        }
     }
- }
+}
  async saveUnidad() {
         console.log("💾 Guardando unidad en Supabase...");
     
@@ -1597,11 +1592,14 @@ class AppState {
         console.log("Conductores recibidos:", conductores);
 
         // 4. Dibujamos
+        this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'], 'socio');
+this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
+this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'], 'conductor');
 
-        this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'],Socio);
+        /*this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'],Socio);
     this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'],Unidad);
     this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'],Conductor);
-
+*/
         } catch (e) {
             console.error("Error crítico en cargarDatosAdmin:", e);
         }
@@ -1625,13 +1623,22 @@ class AppState {
         // AQUÍ ESTÁ EL CAMBIO: Pasamos el nombre de la función tal cual
         const nombreFunc = `open${tipoEntidad.charAt(0).toUpperCase() + tipoEntidad.slice(1)}Modal`;
 
-        htmlContenido += `
+        /*htmlContenido += `
             <td>
                 <button class="btn-secondary" 
                         onclick="app['${nombreFunc}']('edit', ${item.id})">
                     Editar
                 </button>
-            </td>`;
+            </td>`;*/
+            // Dentro de tu forEach en renderTablaAdmin:
+// Dentro de tu renderTablaAdmin, en la parte del botón:
+htmlContenido += `
+    <td>
+        <button class="btn-secondary" 
+                onclick="app.open${tipoEntidad.charAt(0).toUpperCase() + tipoEntidad.slice(1)}Modal('edit', this)">
+            Editar
+        </button>
+    </td>`;
         
         tr.innerHTML = htmlContenido;
         tbody.appendChild(tr);
