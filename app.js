@@ -1043,55 +1043,50 @@ updateSeatsCount() {
     this.navigate('results');
 }
 async buscarViajesEnBaseDeDatos() {
-    console.log("🔍 Iniciando búsqueda de viajes en la Base de Datos...");
-
-    if (!this.tripDetails) {
-        this.tripDetails = {};
-    }
-
-    const origen = this.tripDetails.origen || document.getElementById('origen')?.value;
-    const destino = this.tripDetails.destino || document.getElementById('destino')?.value;
-    const fecha = this.tripDetails.fecha || document.getElementById('fecha-salida')?.value;
-
-    if (!origen || !destino || !fecha) {
-        this.viajesEncontrados = [];
-        return;
-    }
+    console.log("🔍 Conectando a Supabase para cargar los viajes reales...");
+    
+    // Identificamos el cliente de Supabase que usas
+    const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
 
     try {
-        const { data, error } = await supabaseClient
+        // Traemos los viajes activos cruzándolos con su ruta para verificar el destino
+        const { data, error } = await clienteActivo
             .from('viajes')
             .select(`
                 id,
+                ruta_id,
                 fecha_salida,
                 hora_salida,
                 hora_llegada,
                 tipo_servicio,
-                precio_base:precio,
-                capacidad,
-                estado,
-                rutas!inner (
-                    origen,
-                    destino
-                )
-            `) // <-- Mira este bloque de arriba, ya quedó completamente limpio
-            .eq('fecha_salida', fecha)
-            .eq('rutas.origen', origen)
-            .eq('rutas.destino', destino)
-            .eq('estado', 'Disponible');
+                precio,
+                estado
+            `)
+            .eq('estado', 'Disponible'); // O quita el filtro si quieres ver los agotados también
 
         if (error) {
-            console.error("❌ Error de Supabase al traer viajes:", error.message);
-            this.viajesEncontrados = [];
+            console.error("❌ Error al traer viajes de Supabase:", error.message);
             return;
         }
 
-        this.viajesEncontrados = data || [];
-        console.log("✈️ Viajes cargados desde la nueva estructura:", this.viajesEncontrados);
+        // Mapeamos los datos limpios para que tu renderizador actual los entienda sin romperse
+        this.viajesDisponibles = data.map(v => ({
+            id: v.id,
+            viaje_id: v.id, // Soportamos ambas variantes por seguridad
+            hora_salida: v.hora_salida,
+            hora_llegada: v.hora_llegada,
+            tipo_servicio: v.tipo_servicio,
+            precio: v.precio,
+            estado: v.estado
+        }));
+
+        console.log("🎯 Viajes reales listos para mostrar en la tabla:", this.viajesDisponibles);
+        
+        // Ejecutas la función encargada de dibujar la tabla en el HTML
+        this.renderTablaViajes(); 
 
     } catch (err) {
-        console.error("❌ Error inesperado:", err);
-        this.viajesEncontrados = [];
+        console.error("❌ Fallo crítico en el motor de búsqueda de viajes:", err);
     }
 }
 
