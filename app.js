@@ -621,11 +621,12 @@ class AppState {
         if (viewId === 'checkout') this.setupCheckout(); 
         else if (viewId === 'confirmation') this.setupConfirmation();
         else if (viewId === 'passenger-info') this.setupPassengerForms();
-        else if (viewId === 'trips') this.renderTrips();
+        //else if (viewId === 'trips') this.renderTrips();
         else if (viewId === 'results') this.renderResultadosViajes();
         else if (viewId === 'trips') {
+            this.cargarMisViajes();
         this.renderTrips();      // Esto pinta la interfaz de la tabla
-        this.cargarMisViajes();  // ¡Esto trae los datos de la base de datos!
+        //this.cargarMisViajes();  // ¡Esto trae los datos de la base de datos!
     }
     }
  }
@@ -1232,25 +1233,23 @@ async cargarMisViajes() {
     const userId = localStorage.getItem('usuario_id_activo');
     if (!userId) return;
 
-    // Esta consulta trae el boleto Y LOS DATOS RELACIONADOS de viajes y rutas
+    // Aquí tu consulta real a Supabase
     const { data, error } = await supabaseClient
         .from('boletos')
-        .select(`
-            *,
-            viajes (
-                fecha_salida,
-                rutas (origen, destino)
-            )
-        `)
-        .eq('usuario_id', parseInt(userId, 10));
+        .select('*') // O un join si necesitas más datos
+        .eq('usuario_id', userId);
 
-    if (error) {
-        console.error("Error al cargar:", error);
-        return;
+    if (!error && data) {
+        // Mapea los datos de Supabase al formato que renderTrips espera
+        this.trips = data.map(b => ({
+            route: b.ruta || 'Ruta', 
+            date: b.fecha || '2026-05-24',
+            seats: b.asiento,
+            status: b.estado
+        }));
+        // Ahora sí, pinta la tabla con los datos reales
+        this.renderTrips();
     }
-
-    // Ahora mapeamos esos datos complejos al formato que renderTrips espera
-    this.procesarYRenderizarViajes(data);
 }
 procesarYRenderizarViajes(data) {
     this.trips = data.map(boleto => {
