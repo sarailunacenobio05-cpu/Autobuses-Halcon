@@ -243,17 +243,40 @@ class AppState {
     if(tbodyId.includes('conductores')) this.openConductorModal('edit', id);
 }
 openSocioModal(mode, id = null) {
-    const modal = document.getElementById('modal-socio');
-    modal.style.display = 'block';
+    // 1. Abrimos el modal (usando tu método existente)
+    this.openAdminModal('modal-socio');
     
-    if (mode === 'edit' && id) {
-        document.getElementById('modal-socio-title').innerText = 'Editar Socio';
-        document.getElementById('socio-mode').value = 'edit';
+    const modeInput = document.getElementById('socio-mode');
+    const titleEl = document.getElementById('modal-socio-title');
+    
+    if (modeInput) modeInput.value = mode;
+
+    if (mode === 'add') {
+        // Modo Agregar: limpiamos todo
+        if (titleEl) titleEl.textContent = 'Agregar Socio';
+        document.getElementById('form-socio').reset();
+        document.getElementById('socio-id').removeAttribute('readonly');
+    } else if (mode === 'edit' && id) {
+        // Modo Editar: cargamos datos desde Supabase
+        if (titleEl) titleEl.textContent = 'Editar Socio';
         
-        // --- AQUÍ CARGAMOS LOS DATOS ---
-        this.cargarDatosParaEdicion('socios', id, ['socio-nombre', 'socio-concesiones', 'socio-participacion']);
-    } else {
-        // ... modo 'add' ...
+        // Bloqueamos el ID para que no se cambie al editar
+        const idInput = document.getElementById('socio-id');
+        if (idInput) idInput.setAttribute('readonly', 'true');
+
+        // Llamamos a la función que va a Supabase por los datos reales
+        /*this.cargarDatosParaEdicion('socios', id, [
+            'id', 
+            'nombre', 
+            'concesiones', 
+            'participacion'
+        ]);*/
+        this.cargarDatosParaEdicion('socios', id, {
+    'id': 'socio-id',
+    'nombre': 'socio-nombre',
+    'concesiones': 'socio-concesiones',
+    'participacion': 'socio-participacion'
+});
     }
 }
 
@@ -386,12 +409,12 @@ openSocioModal(mode, id = null) {
             for (let i = 0; i < 2; i++) grid.appendChild(this.createSeatElement(seatNum++));
         }
     }*/
-   async cargarDatosParaEdicion(tabla, id, camposIds) {
-    // 1. Traer datos de Supabase
+   async cargarDatosParaEdicion(tabla, id, mapeoCampos) {
+    // 1. Traer datos
     const { data, error } = await supabaseClient
         .from(tabla)
         .select('*')
-        .eq('id', id) // Asegúrate que tu columna sea 'id'
+        .eq('id', id)
         .single();
 
     if (error) {
@@ -399,11 +422,16 @@ openSocioModal(mode, id = null) {
         return;
     }
 
-    // 2. Rellenar los inputs (asumiendo que el orden de camposIds coincide con las columnas)
-    // Ejemplo: camposIds = ['nombre', 'concesiones', 'participacion']
-    Object.keys(data).forEach((key, index) => {
-        const input = document.getElementById(camposIds[index]);
-        if (input) input.value = data[key];
+    // 2. Rellenar los inputs de forma segura
+    // mapeoCampos será un objeto: { 'nombre_columna_db': 'id_input_html' }
+    // Ejemplo: { 'nombre': 'socio-nombre', 'concesiones': 'socio-concesiones' }
+    
+    Object.keys(mapeoCampos).forEach(columnaDb => {
+        const inputId = mapeoCampos[columnaDb];
+        const input = document.getElementById(inputId);
+        if (input && data[columnaDb] !== undefined) {
+            input.value = data[columnaDb];
+        }
     });
 }
 async generateSeats() {
@@ -1684,46 +1712,7 @@ async saveUnidad() {
         if (modal) modal.style.display = 'none';
     }
 
-    openSocioModal(mode, btn = null) {
-        this.openAdminModal('modal-socio');
-        const modeInput = document.getElementById('socio-mode');
-        const idInput = document.getElementById('socio-id');
-        const nombreInput = document.getElementById('socio-nombre');
-        const concesionesInput = document.getElementById('socio-concesiones');
-        const participacionInput = document.getElementById('socio-participacion');
-        const titleEl = document.getElementById('modal-socio-title');
-
-        if (modeInput) modeInput.value = mode;
-
-        if (mode === 'add') {
-            if (titleEl) titleEl.textContent = this.currentLang === 'en' ? 'Add Partner' : 'Agregar Socio';
-            if (idInput) {
-                idInput.value = '';
-                idInput.removeAttribute('readonly');
-                idInput.placeholder = this.currentLang === 'en' ? 'Automatic (e.g. 2)' : 'Automático (ej. 2)';
-            }
-            if (nombreInput) nombreInput.value = '';
-            if (concesionesInput) concesionesInput.value = '';
-            if (participacionInput) participacionInput.value = '';
-        } else if (mode === 'edit' && btn) {
-            if (titleEl) titleEl.textContent = this.currentLang === 'en' ? 'Edit Partner' : 'Editar Socio';
-            const row = btn.closest('tr');
-            if (row) {
-                const id = row.cells[0].textContent.trim();
-                const nombre = row.cells[1].querySelector('strong') ? row.cells[1].querySelector('strong').textContent.trim() : row.cells[1].textContent.trim();
-                const concesiones = row.cells[2].textContent.trim();
-                const participacion = row.cells[3].textContent.trim().replace('%', '');
-
-                if (idInput) {
-                    idInput.value = id;
-                    idInput.setAttribute('readonly', 'true');
-                }
-                if (nombreInput) nombreInput.value = nombre;
-                if (concesionesInput) concesionesInput.value = concesiones;
-                if (participacionInput) participacionInput.value = participacion;
-            }
-        }
-    }
+    
 
     // --- GUARDAR SOCIO ---
 async saveSocio() {
