@@ -531,6 +531,10 @@ async guardarCompraEnBaseDeDatos() {
 
     // Llamamos a la función que creamos en el paso anterior para actualizar la pantalla
     this.updateSeatsCount();
+    //this.updateSeatsCount();
+
+    // 💾 GUARDADO SEGURO: Guardamos una copia en el navegador para que nadie lo borre
+    localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeats));
 }
 updateSeatsCount() {
     if (!this.selectedSeats) {
@@ -677,23 +681,31 @@ updateSeatsCount() {
         this.updateCheckoutPrice();
     }*/
    setupCheckout() {
-    console.log("💳 Ejecutando setupCheckout... Asientos en memoria:", this.selectedSeats);
+    console.log("💳 Ejecutando setupCheckout...");
 
-    // Le damos 60 milisegundos al navegador para asegurarse de que el HTML ya sea visible
+    // Si la variable se vació, la rescatamos del guardado seguro
+    if (!this.selectedSeats || this.selectedSeats.length === 0) {
+        const respaldo = localStorage.getItem('asiento_respaldo');
+        if (respaldo) {
+            this.selectedSeats = JSON.parse(respaldo);
+            console.log("🔄 ¡Asiento rescatado del respaldo seguro!:", this.selectedSeats);
+        }
+    }
+
+    // Esperamos los 60ms reglamentarios para que el JSP pinte la pantalla
     setTimeout(() => {
         const seatEl = document.getElementById('checkout-seat');
         
         if (seatEl) {
-            // Inyectamos los asientos separados por comas, o un guion si está vacío
+            // Pintamos los asientos recuperados
             seatEl.textContent = (this.selectedSeats && this.selectedSeats.length > 0) 
                 ? this.selectedSeats.join(', ') 
-                : '-';
-            console.log("🎯 ¡Asiento pintado con éxito en la caja gris!");
+                : 'No detectado';
+            console.log("🎯 ¡Asiento inyectado desde el respaldo!");
         } else {
-            console.error("❌ El ID 'checkout-seat' sigue sin aparecer en la pantalla.");
+            console.error("❌ El ID 'checkout-seat' no se encontró en el DOM.");
         }
 
-        // Ejecutamos tu función original que calcula el costo
         if (typeof this.updateCheckoutPrice === 'function') {
             this.updateCheckoutPrice();
         }
