@@ -935,7 +935,7 @@ class AppState {
             }
         }
     }
-    async guardarCompraEnBaseDeDatos() {
+    /*async guardarCompraEnBaseDeDatos() {
     // 🧲 Intentamos jalar el ID buscando en todas las variantes posibles o el respaldo en disco
     const viajeId = this.tripDetails.viaje_id || this.tripDetails.viajeId || localStorage.getItem('viaje_id_respaldo') || 1;
     
@@ -976,7 +976,69 @@ class AppState {
         console.error("❌ Error inesperado en la petición de guardado:", err);
         return false;
     }
- }
+ }*/
+ async guardarCompraEnBaseDeDatos() {
+    // 1. Obtener al usuario activo directamente de Supabase
+    const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
+    const { data: { user } } = await clienteActivo.auth.getUser();
+
+    if (!user) {
+        console.error("❌ No hay usuario logueado, no se puede guardar el boleto");
+        return false;
+    }
+
+    const viajeId = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo') || 1;
+    
+    try {
+        const asientoFinal = (this.selectedSeats && this.selectedSeats.length > 0) ? 
+                              this.selectedSeats[0] : (JSON.parse(localStorage.getItem('asiento_respaldo'))?.[0] || 1);
+        
+        // 2. Usar user.id aquí
+        const { data, error } = await clienteActivo
+            .from('boletos')
+            .insert([ { 
+                viaje_id: parseInt(viajeId, 10), 
+                usuario_id: user.id, // <--- ID REAL DEL USUARIO
+                asiento: parseInt(asientoFinal, 10), 
+                estado: 'Pagado', 
+                precio_pagado: parseFloat(this.tripDetails.basePrice) || 450.00 
+            }])
+            .select();
+
+        if (error) {
+            console.error("❌ Error de Supabase:", error.message);
+            alert("No se pudo guardar el boleto: " + error.message);
+            return false;
+        }
+        console.log("🎉 ¡Boleto registrado con éxito!", data);
+        return true;
+    } catch (err) {
+        console.error("❌ Error inesperado:", err);
+        return false;
+    }
+}
+async cargarMisViajes() {
+    // 1. Obtenemos al usuario logueado
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+
+    if (userError || !user) {
+        console.log("Usuario no logueado o error al obtenerlo");
+        return;
+    }
+
+    // 2. Traemos solo los boletos que coinciden con el ID de ese usuario
+    const { data, error } = await supabaseClient
+        .from('boletos')
+        .select('*')
+        .eq('usuario_id', user.id); // <--- AQUÍ ES DONDE FILTRAS
+
+    if (error) {
+        console.error("Error al cargar boletos:", error);
+    } else {
+        // 3. Si hay boletos, los mandas a una función que los pinte en el HTML
+        this.renderTablaMisViajes(data);
+    }
+}
    selectSeat(seatEl, number) {
     // Inicializamos el arreglo de forma segura por si acaso
     if (!this.selectedSeats || !Array.isArray(this.selectedSeats)) {
