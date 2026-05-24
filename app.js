@@ -248,39 +248,39 @@ class AppState {
         this.updatePrices();
     }
     navigate(viewId, data = null) {
-        this.currentView = vista;
-    // Si entramos al panel de administración, cargamos los datos reales:
-    if (vista === 'admin') {
-        this.cargarDatosAdmin();
-    }
+    console.log("Navegando a:", viewId);
+
+    // 1. Validaciones de Acceso
     if (viewId === 'admin' && !this.isAdmin) {
-        alert(this.currentLang === 'en' ? 'Restricted access: Only authorized administrative personnel can access this section.' : 'Acceso restringido: Solo el personal administrativo autorizado puede acceder a esta sección.');
+        alert(this.currentLang === 'en' ? 'Restricted access.' : 'Acceso restringido: Solo personal administrativo.');
         this.navigate('login');
         return;
     }
     if (viewId === 'trips' && !this.isLoggedIn) {
-        alert(this.currentLang === 'en' ? 'Please log in to view your trips.' : 'Por favor inicie sesión para ver sus viajes.');
+        alert(this.currentLang === 'en' ? 'Please log in.' : 'Por favor inicie sesión para ver sus viajes.');
         this.navigate('login');
         return;
     }
 
+    // 2. Lógica específica de carga antes de mostrar la vista
+    if (viewId === 'admin') {
+        this.cargarDatosAdmin(); // Ahora sí se llamará correctamente
+    }
+    
     if (viewId === 'results') {
         const pasEl = document.getElementById('pasajeros');
-        if (pasEl) {
-            this.tripDetails.pasajeros = parseInt(pasEl.value);
-        }
+        if (pasEl) this.tripDetails.pasajeros = parseInt(pasEl.value);
     }
 
-    if (data) {
-        if (viewId === 'seats') {
-            this.tripDetails.time = data.time;
-            this.tripDetails.basePrice = data.price;
-            this.selectedSeats = [];
-            document.querySelectorAll('.seat.selected').forEach(el => el.classList.remove('selected'));
-            this.updateSeatSummary();
-        }
+    if (data && viewId === 'seats') {
+        this.tripDetails.time = data.time;
+        this.tripDetails.basePrice = data.price;
+        this.selectedSeats = [];
+        document.querySelectorAll('.seat.selected').forEach(el => el.classList.remove('selected'));
+        this.updateSeatSummary();
     }
 
+    // 3. Cambio de vista en el DOM
     this.views.forEach(view => {
         view.classList.remove('active');
     });
@@ -291,17 +291,14 @@ class AppState {
         this.currentView = viewId;
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-        // 👇 ¡AQUÍ ES DONDE VA EL BLOQUE CORREGIDO Y LIMPIO! 👇
-        if (viewId === 'checkout') {
-            this.setupCheckout(); 
-        } 
+        // 4. Inicialización de componentes según vista
+        if (viewId === 'checkout') this.setupCheckout(); 
         else if (viewId === 'confirmation') this.setupConfirmation();
         else if (viewId === 'passenger-info') this.setupPassengerForms();
         else if (viewId === 'trips') this.renderTrips();
         else if (viewId === 'results') this.renderResultadosViajes();
     }
 }
-
     /*navigate(viewId, data = null) {
         if (viewId === 'admin' && !this.isAdmin) {
             alert(this.currentLang === 'en' ? 'Restricted access: Only authorized administrative personnel can access this section.' : 'Acceso restringido: Solo el personal administrativo autorizado puede acceder a esta sección.');
