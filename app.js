@@ -1371,31 +1371,31 @@ renderResultadosViajes() {
         this.navigate('home');
     }
     async cargarDatosAdmin() {
-    console.log("🔄 Sincronizando panel de administración con Supabase...");
-    const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : supabase;
-
+    console.log("🔄 Ejecutando cargarDatosAdmin...");
+    
     try {
-        // 1. Traemos todo de las 3 tablas
-        const [resSocios, resUnidades, resConductores] = await Promise.all([
-            clienteActivo.from('socios').select('*'),
-            clienteActivo.from('unidades').select('*'),
-            clienteActivo.from('conductores').select('*')
-        ]);
+        // 1. Intentamos traer los datos
+        const { data: socios, error: errS } = await supabaseClient.from('socios').select('*');
+        const { data: unidades, error: errU } = await supabaseClient.from('unidades').select('*');
+        const { data: conductores, error: errC } = await supabaseClient.from('conductores').select('*');
 
-        if (resSocios.error) console.error("Error al cargar socios:", resSocios.error.message);
-        if (resUnidades.error) console.error("Error al cargar unidades:", resUnidades.error.message);
-        if (resConductores.error) console.error("Error al cargar conductores:", resConductores.error.message);
+        // 2. Si hay error, lo veremos en consola
+        if (errS) console.error("Error cargando socios:", errS);
+        if (errU) console.error("Error cargando unidades:", errU);
+        if (errC) console.error("Error cargando conductores:", errC);
 
-        // 2. Pintamos cada tabla en el HTML
-        // Nota: Asegúrate de que los IDs coincidan con tu index.html
-        this.renderTablaAdmin('tabla-socios', resSocios.data || [], ['id','nombre', 'concesiones', 'participacion']);
-        this.renderTablaAdmin('tabla-unidades', resUnidades.data || [], ['id','numero_eco', 'placa','capacidad', 'servicio', 'estado','socio_id']);
-        this.renderTablaAdmin('tabla-conductores', resConductores.data || [], ['id','nombre', 'licencia', 'vencimiento_licencia', 'estado']);
+        // 3. Verificamos cuántos datos llegaron
+        console.log("Socios recibidos:", socios);
+        console.log("Unidades recibidas:", unidades);
+        console.log("Conductores recibidos:", conductores);
 
-        console.log("✅ Tablas de administración actualizadas correctamente.");
+        // 4. Dibujamos
+        this.renderTablaAdmin('tabla-socios', socios, ['nombre', 'concesiones', 'participacion']);
+        this.renderTablaAdmin('tabla-unidades', unidades, ['numero_eco', 'placa', 'servicio', 'estado']);
+        this.renderTablaAdmin('tabla-conductores', conductores, ['nombre', 'licencia', 'vencimiento_licencia', 'estado']);
 
-    } catch (err) {
-        console.error("❌ Fallo al cargar datos de administración:", err);
+    } catch (e) {
+        console.error("Error crítico en cargarDatosAdmin:", e);
     }
 }
 
