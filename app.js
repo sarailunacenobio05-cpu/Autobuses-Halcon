@@ -1551,8 +1551,27 @@ procesarYRenderizarViajes(data) {
         console.error("❌ Error: No se encontró la instancia de Supabase inicializada.");
         return;
     }
-
     try {
+        const { data: viajes, error } = await clienteActivo.from('viajes').select('*, rutas(*)');
+
+        if (error) {
+            console.error("❌ Error:", error.message);
+            return;
+        }
+
+        console.log("📦 Datos recibidos de la BD:", viajes);
+
+        // ¡AQUÍ ESTÁ EL CAMBIO! Llenamos la variable que usa el renderizador
+        this.viajesEncontrados = viajes; 
+
+        // Llamamos a tu función de diseño profesional
+        this.renderResultadosViajes(); 
+
+    } catch (err) {
+        console.error("❌ Fallo crítico:", err);
+    }
+
+    /*try {
         // 1. Descargamos los viajes directos de tu tabla
         const { data: viajes, error } = await clienteActivo.from('viajes').select('*');
 
@@ -1623,7 +1642,7 @@ procesarYRenderizarViajes(data) {
 
     } catch (err) {
         console.error("❌ Fallo crítico en el render de la tabla:", err);
-    }
+    }*/
  }
  renderResultadosViajes() {
     const tbody = document.getElementById('results-table-body');
