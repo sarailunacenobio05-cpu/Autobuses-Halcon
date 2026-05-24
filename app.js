@@ -1716,23 +1716,42 @@ async saveUnidad() {
 
     // --- GUARDAR SOCIO ---
 async saveSocio() {
-    const nombre = document.getElementById('socio-nombre').value;
-    const concesiones = parseInt(document.getElementById('socio-concesiones').value);
-    const participacion = parseFloat(document.getElementById('socio-participacion').value);
-
-    // Aquí enviamos a Supabase
-    const { data, error } = await supabaseClient.from('socios').insert([
-        { nombre, concesiones, participacion }
-    ]);
-
-    if (error) {
-        alert("Error: " + error.message);
-        return;
-    }
+    const mode = document.getElementById('socio-mode').value; // 'add' o 'edit'
+    const id = document.getElementById('socio-id').value;
     
-    alert("¡Socio guardado!");
-    this.cargarDatosAdmin(); // Esto es lo que refresca la tabla
+    // Objeto con los datos del formulario
+    const socioData = {
+        nombre: document.getElementById('socio-nombre').value,
+        concesiones: document.getElementById('socio-concesiones').value,
+        participacion: document.getElementById('socio-participacion').value
+    };
+
+    if (mode === 'edit') {
+        // --- AQUÍ ESTÁ LA CLAVE: Usar .update() en lugar de .insert() ---
+        const { data, error } = await supabaseClient
+            .from('socios')
+            .update(socioData)
+            .eq('id', id); // Muy importante: decirle CUÁL registro actualizar
+
+        if (error) {
+            console.error("Error al actualizar:", error);
+        } else {
+            console.log("¡Socio actualizado con éxito!");
+        }
+    } else {
+        // Modo 'add': Aquí sí usas .insert()
+        const { data, error } = await supabaseClient
+            .from('socios')
+            .insert([socioData]);
+
+        if (error) {
+            console.error("Error al insertar:", error);
+        }
+    }
+
+    // Finalmente: cierras el modal y recargas la tabla
     this.closeAdminModal('modal-socio');
+    this.cargarDatosAdmin(); // Función que refresca tu tabla
 }
 
 // --- GUARDAR UNIDAD ---
