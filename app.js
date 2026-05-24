@@ -234,6 +234,99 @@ class AppState {
 
         this.init();
     }
+     async handleRegister() {
+    const nombre = document.getElementById('reg-name')?.value;
+    const email = document.getElementById('reg-email')?.value.trim().toLowerCase();
+    const telefono = document.getElementById('reg-phone')?.value;
+    const fecha_nacimiento = document.getElementById('reg-birthdate')?.value;
+    const password = document.getElementById('reg-password')?.value;
+
+    if (!nombre || !email || !password) {
+        alert(this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.');
+        return;
+    }
+
+    // Insertamos usando exactamente los nombres de tu tabla SQL
+    const { data, error } = await supabaseClient
+        .from('usuarios')
+        .insert([
+            { 
+                nombre: nombre, 
+                email: email, 
+                telefono: telefono, 
+                fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null, // Evita errores si va vacío
+                password: password,
+                rol: 'user' // Coincide con tu DEFAULT 'user' de la tabla
+            }
+        ]);
+
+    if (error) {
+        alert('Error al registrar en Supabase: ' + error.message);
+        return;
+    }
+
+    this.isLoggedIn = true;
+    this.toggleNavForLogin(true);
+    alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
+    this.navigate(this.pendingSearch ? 'results' : 'home');
+    if (this.pendingSearch) this.pendingSearch = false;
+ }
+ async handleLogin() {
+    const emailInput = document.getElementById('login-email');
+    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+    const passwordInput = document.getElementById('login-password');
+    const password = passwordInput ? passwordInput.value : '';
+
+    const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
+
+    if (email === '' || password === '') {
+        alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
+        return;
+    }
+
+    // Caso A: Es un Administrador estático
+    if (adminEmails.includes(email) && password !== '') {
+        this.isAdmin = true;
+        this.isLoggedIn = true;
+        const adminLink = document.getElementById('nav-admin-link');
+        if (adminLink) adminLink.style.display = 'inline-block';
+        this.toggleNavForLogin(true);
+        alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
+        this.navigate(this.pendingSearch ? 'results' : 'admin');
+        if (this.pendingSearch) this.pendingSearch = false;
+    } 
+    // Caso B: Es un usuario normal -> Buscamos con los nombres exactos de tus columnas
+    else {
+        const { data, error } = await supabaseClient
+            .from('usuarios')
+            .select('*')
+            .eq('email', email)
+            .eq('password', password); // Ambos campos en minúscula, tal como en tu CREATE TABLE
+
+        console.log("🔍 Diagnóstico - Datos:", data, "Error:", error);
+
+        if (error || !data || data.length === 0) {
+            alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
+        } else {
+            const usuarioLogueado = data[0];
+            
+            // Evaluamos si el rol guardado en Supabase es 'admin' para darle acceso
+            this.isAdmin = (usuarioLogueado.rol === 'admin');
+            this.isLoggedIn = true;
+            
+            const adminLink = document.getElementById('nav-admin-link');
+            if (adminLink) {
+                adminLink.style.display = this.isAdmin ? 'inline-block' : 'none';
+            }
+            
+            this.toggleNavForLogin(true);
+            alert(this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!');
+            this.navigate(this.pendingSearch ? 'results' : 'home');
+            if (this.pendingSearch) this.pendingSearch = false;
+        }
+    }
+ }
+
     openAdminModal(modalId) {
         const modal = document.getElementById(modalId);
         if (modal) modal.style.display = 'flex';
@@ -1501,44 +1594,7 @@ async cargarMisViajes() {
                 this.navigate('home');
             }
         }*/
-   async handleRegister() {
-    const nombre = document.getElementById('reg-name')?.value;
-    const email = document.getElementById('reg-email')?.value.trim().toLowerCase();
-    const telefono = document.getElementById('reg-phone')?.value;
-    const fecha_nacimiento = document.getElementById('reg-birthdate')?.value;
-    const password = document.getElementById('reg-password')?.value;
-
-    if (!nombre || !email || !password) {
-        alert(this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.');
-        return;
-    }
-
-    // Insertamos usando exactamente los nombres de tu tabla SQL
-    const { data, error } = await supabaseClient
-        .from('usuarios')
-        .insert([
-            { 
-                nombre: nombre, 
-                email: email, 
-                telefono: telefono, 
-                fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null, // Evita errores si va vacío
-                password: password,
-                rol: 'user' // Coincide con tu DEFAULT 'user' de la tabla
-            }
-        ]);
-
-    if (error) {
-        alert('Error al registrar en Supabase: ' + error.message);
-        return;
-    }
-
-    this.isLoggedIn = true;
-    this.toggleNavForLogin(true);
-    alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
-    this.navigate(this.pendingSearch ? 'results' : 'home');
-    if (this.pendingSearch) this.pendingSearch = false;
- }
-
+  
     /*handleLogin() {
         const emailInput = document.getElementById('login-email');
         const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
@@ -1577,61 +1633,7 @@ async cargarMisViajes() {
             alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
         }
     }*/
-   async handleLogin() {
-    const emailInput = document.getElementById('login-email');
-    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
-    const passwordInput = document.getElementById('login-password');
-    const password = passwordInput ? passwordInput.value : '';
-
-    const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
-
-    if (email === '' || password === '') {
-        alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
-        return;
-    }
-
-    // Caso A: Es un Administrador estático
-    if (adminEmails.includes(email) && password !== '') {
-        this.isAdmin = true;
-        this.isLoggedIn = true;
-        const adminLink = document.getElementById('nav-admin-link');
-        if (adminLink) adminLink.style.display = 'inline-block';
-        this.toggleNavForLogin(true);
-        alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
-        this.navigate(this.pendingSearch ? 'results' : 'admin');
-        if (this.pendingSearch) this.pendingSearch = false;
-    } 
-    // Caso B: Es un usuario normal -> Buscamos con los nombres exactos de tus columnas
-    else {
-        const { data, error } = await supabaseClient
-            .from('usuarios')
-            .select('*')
-            .eq('email', email)
-            .eq('password', password); // Ambos campos en minúscula, tal como en tu CREATE TABLE
-
-        console.log("🔍 Diagnóstico - Datos:", data, "Error:", error);
-
-        if (error || !data || data.length === 0) {
-            alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
-        } else {
-            const usuarioLogueado = data[0];
-            
-            // Evaluamos si el rol guardado en Supabase es 'admin' para darle acceso
-            this.isAdmin = (usuarioLogueado.rol === 'admin');
-            this.isLoggedIn = true;
-            
-            const adminLink = document.getElementById('nav-admin-link');
-            if (adminLink) {
-                adminLink.style.display = this.isAdmin ? 'inline-block' : 'none';
-            }
-            
-            this.toggleNavForLogin(true);
-            alert(this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!');
-            this.navigate(this.pendingSearch ? 'results' : 'home');
-            if (this.pendingSearch) this.pendingSearch = false;
-        }
-    }
- }
+   
     handleLogout() {
         this.isAdmin = false;
         this.isLoggedIn = false;
