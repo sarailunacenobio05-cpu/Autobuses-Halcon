@@ -1146,7 +1146,9 @@ renderResultadosViajes() {
             <td>
                 ${esAgotado
                     ? `<button class="btn-disabled" disabled>${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</button>`
-                    : `<button class="btn-secondary" onclick="app.seleccionarViajeReal('${viaje.id}', '${horaSalidaFormateada}', ${viaje.precio_base})">${this.currentLang === 'en' ? 'Select' : 'Seleccionar'}</button>`
+                    : `<button onclick="app.seleccionarViajeReal(${viaje.id}, '${viaje.hora_salida}', ${viaje.precio || 450})" class="btn-secondary">
+        ${app.currentLang === 'en' ? 'Select Seats' : 'Seleccionar Asientos'}
+    </button>`
                 }
             </td>
         `;
