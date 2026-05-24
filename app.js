@@ -1403,12 +1403,8 @@ this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'l
 // Función genérica para pintar cualquier tabla
 renderTablaAdmin(idTbody, datos, columnas) {
     const tbody = document.getElementById(idTbody);
-    if (!tbody) {
-        console.error("❌ No encontré el elemento con ID:", idTbody);
-        return;
-    }
+    if (!tbody) return;
     
-    // Esto borra los datos de ejemplo (Carlos Martínez, etc.) que se ven mal
     tbody.innerHTML = '';
 
     if (!datos || datos.length === 0) {
@@ -1417,13 +1413,18 @@ renderTablaAdmin(idTbody, datos, columnas) {
     }
 
     datos.forEach(item => {
+        // --- AQUÍ ESTÁ EL TRUCO PARA DEPURAR ---
+        console.log("Datos de la fila actual:", item); 
+        // ----------------------------------------
+        
         const tr = document.createElement('tr');
+        
         columnas.forEach(col => {
-            // Ponemos el valor de la columna, si no existe ponemos '-'
-            tr.innerHTML += `<td>${item[col] ?? '-'}</td>`;
+            // Usamos item[col] y si es undefined, ponemos '-'
+            const valor = item[col] !== undefined ? item[col] : '-';
+            tr.innerHTML += `<td>${valor}</td>`;
         });
         
-        // El botón de editar (asegúrate de que tu función editarRegistro exista)
         tr.innerHTML += `<td><button class="btn-secondary" onclick="app.editarRegistro('${idTbody}', ${item.id})">Editar</button></td>`;
         tbody.appendChild(tr);
     });
