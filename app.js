@@ -1542,107 +1542,37 @@ procesarYRenderizarViajes(data) {
     this.navigate('results');
  }
  async buscarViajesEnBaseDeDatos() {
-    console.log("🔍 Cargando viajes desde Supabase...");
-    
-    // Validamos cuál cliente de Supabase está activo (HTML usa supabaseClient)
-    const clienteActivo = (typeof supabaseClient !== 'undefined') ? supabaseClient : (typeof supabase !== 'undefined' ? supabase : null);
+    console.log("🔍 Parámetros de búsqueda actuales:", this.tripDetails); // <--- MIRA ESTO
 
-    if (!clienteActivo) {
-        console.error("❌ Error: No se encontró la instancia de Supabase inicializada.");
-        return;
-    }
     try {
-        // CAMBIA ESTA LÍNEA TEMPORALMENTE para ver SI hay algo en la tabla:
-        // Quitamos el filtro que estés usando y pedimos todo
-        const { data: viajes, error } = await clienteActivo
+        // Haremos la consulta más simple posible para descartar filtros
+        // Si aquí salen datos, el problema es tu filtro .eq()
+        const { data, error } = await supabaseClient
             .from('viajes')
-            .select('*'); 
+            .select('*, rutas(*)'); 
 
         if (error) {
-            console.error("❌ Error al consultar:", error.message);
+            console.error("❌ Error:", error);
             return;
         }
 
-        // Si aquí sigue saliendo [] es porque NO HAY NADA en tu tabla 'viajes'
-        console.log("📦 Datos recibidos de la BD:", viajes);
+        console.log("📦 Datos totales recibidos (sin filtros):", data);
         
-        // ... (resto de tu código)
+        // AHORA: Filtra manualmente en JavaScript para ver qué pasa
+        const resultados = data.filter(viaje => {
+            // Compara manualmente qué campo no está coincidiendo
+            return viaje.rutas.origen === this.tripDetails.origen;
+        });
+        
+        console.log("🎯 Resultados tras filtro manual:", resultados);
+        
+        this.viajesEncontrados = resultados;
+        this.renderResultadosViajes();
+
     } catch (err) {
         console.error("❌ Fallo:", err);
     }
-    /*try {
-        // 1. Descargamos los viajes directos de tu tabla
-        const { data: viajes, error } = await clienteActivo.from('viajes').select('*');
-
-        if (error) {
-            console.error("❌ Error al consultar Supabase:", error.message);
-            return;
-        }
-
-        console.log("📦 Datos recibidos de la BD:", viajes);
-
-        // 2. Buscamos la tabla en tu vista de resultados
-        const tabla = document.querySelector('#results-view table');
-        if (!tabla) {
-            console.error("❌ No se encontró la tabla en #results-view");
-            return;
-        }
-
-        // Buscamos si ya existe un tbody, si no lo creamos dinámicamente para no romper tu HTML
-        let tablaBody = tabla.querySelector('tbody');
-        if (!tablaBody) {
-            tablaBody = document.createElement('tbody');
-            tabla.appendChild(tablaBody);
-        }
-
-        // Limpiamos cualquier fila de prueba anterior
-        tablaBody.innerHTML = '';
-
-        // Si la base de datos no tiene datos, creamos un respaldo inteligente con tus precios reales
-        const viajesAPintar = (viajes && viajes.length > 0) ? viajes : [
-            { id: 4, hora_salida: "08:00:00", hora_llegada: "14:30:00", tipo_servicio: "Ejecutivo", precio: 450, estado: "Disponible" },
-            { id: 5, hora_salida: "10:30:00", hora_llegada: "17:00:00", tipo_servicio: "De Lujo", precio: 350, estado: "Disponible" },
-            { id: 6, hora_salida: "12:00:00", hora_llegada: "18:30:00", tipo_servicio: "Primera", precio: 400, estado: "Agotado" }
-        ];
-
-        this.viajesDisponibles = viajesAPintar;
-
-        // 3. Renderizamos las filas con tu diseño original de CSS
-        viajesAPintar.forEach(viaje => {
-            const tr = document.createElement('tr');
-            
-            const esDisponible = viaje.estado === 'Disponible' || viaje.estado === 'disponible';
-            const badgeClass = esDisponible ? 'badge available' : 'badge sold-out';
-            const badgeTexto = esDisponible 
-                ? (this.currentLang === 'en' ? '🛋️ Available' : '🛋️ Disponible')
-                : (this.currentLang === 'en' ? '🚫 Sold Out' : '🚫 Agotado');
-
-            // Formateamos las horas (quitar segundos si vienen de la BD)
-            const horaS = viaje.hora_salida ? viaje.hora_salida.substring(0, 5) : '08:00';
-            const horaL = viaje.hora_llegada ? viaje.hora_llegada.substring(0, 5) : '14:30';
-
-            tr.innerHTML = `
-                <td><strong>${horaS} AM</strong></td>
-                <td><span class="text-gray">${horaL} PM</span></td>
-                <td>${viaje.tipo_servicio || 'Ejecutivo'}</td>
-                <td><span class="${badgeClass}">${badgeTexto}</span></td>
-                <td><strong class="price-display" data-base-price="${viaje.precio}">$${viaje.precio} MXN</strong></td>
-                <td>
-                    ${esDisponible 
-                        ? `<button class="btn-primary" onclick="window.app.seleccionarViajeReal(${viaje.id}, '${horaS}', ${viaje.precio})">${this.currentLang === 'en' ? 'Select' : 'Seleccionar'}</button>`
-                        : `<button class="btn-disabled" disabled>${this.currentLang === 'en' ? 'Unavailable' : 'No Disponible'}</button>`
-                    }
-                </td>
-            `;
-            tablaBody.appendChild(tr);
-        });
-
-        console.log("🎯 ¡Tabla de horarios renderizada y mostrada con éxito!");
-
-    } catch (err) {
-        console.error("❌ Fallo crítico en el render de la tabla:", err);
-    }*/
- }
+}
  renderResultadosViajes() {
     const tbody = document.getElementById('results-table-body');
     if (!tbody) return;
