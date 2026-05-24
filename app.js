@@ -1552,25 +1552,24 @@ procesarYRenderizarViajes(data) {
         return;
     }
     try {
-        const { data: viajes, error } = await clienteActivo.from('viajes').select('*, rutas(*)');
+        // CAMBIA ESTA LÍNEA TEMPORALMENTE para ver SI hay algo en la tabla:
+        // Quitamos el filtro que estés usando y pedimos todo
+        const { data: viajes, error } = await clienteActivo
+            .from('viajes')
+            .select('*'); 
 
         if (error) {
-            console.error("❌ Error:", error.message);
+            console.error("❌ Error al consultar:", error.message);
             return;
         }
 
+        // Si aquí sigue saliendo [] es porque NO HAY NADA en tu tabla 'viajes'
         console.log("📦 Datos recibidos de la BD:", viajes);
-
-        // ¡AQUÍ ESTÁ EL CAMBIO! Llenamos la variable que usa el renderizador
-        this.viajesEncontrados = viajes; 
-
-        // Llamamos a tu función de diseño profesional
-        this.renderResultadosViajes(); 
-
+        
+        // ... (resto de tu código)
     } catch (err) {
-        console.error("❌ Fallo crítico:", err);
+        console.error("❌ Fallo:", err);
     }
-
     /*try {
         // 1. Descargamos los viajes directos de tu tabla
         const { data: viajes, error } = await clienteActivo.from('viajes').select('*');
