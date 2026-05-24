@@ -247,8 +247,78 @@ class AppState {
         this.navigate('home');
         this.updatePrices();
     }
-
     navigate(viewId, data = null) {
+    if (viewId === 'admin' && !this.isAdmin) {
+        alert(this.currentLang === 'en' ? 'Restricted access: Only authorized administrative personnel can access this section.' : 'Acceso restringido: Solo el personal administrativo autorizado puede acceder a esta sección.');
+        this.navigate('login');
+        return;
+    }
+    if (viewId === 'trips' && !this.isLoggedIn) {
+        alert(this.currentLang === 'en' ? 'Please log in to view your trips.' : 'Por favor inicie sesión para ver sus viajes.');
+        this.navigate('login');
+        return;
+    }
+
+    if (viewId === 'results') {
+        const pasEl = document.getElementById('pasajeros');
+        if (pasEl) {
+            this.tripDetails.pasajeros = parseInt(pasEl.value);
+        }
+    }
+
+    if (data) {
+        if (viewId === 'seats') {
+            this.tripDetails.time = data.time;
+            this.tripDetails.basePrice = data.price;
+            this.selectedSeats = [];
+            document.querySelectorAll('.seat.selected').forEach(el => el.classList.remove('selected'));
+            this.updateSeatSummary();
+        }
+    }
+
+    this.views.forEach(view => {
+        view.classList.remove('active');
+    });
+
+    const targetView = document.getElementById(`${viewId}-view`);
+    if (targetView) {
+        targetView.classList.add('active');
+        this.currentView = viewId;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        // ==========================================
+        // 🛠️ SOLUCIÓN: INYECTAMOS LOS DATOS REALES AL CHECKOUT
+        // ==========================================
+        if (viewId === 'checkout') {
+            // 1. Escribimos el asiento seleccionado en tu ID 'checkout-seat' del JSP
+            const checkoutSeatEl = document.getElementById('checkout-seat');
+            if (checkoutSeatEl) {
+                checkoutSeatEl.textContent = (this.selectedSeats && this.selectedSeats.length > 0) 
+                    ? this.selectedSeats.join(', ') 
+                    : '-';
+            }
+
+            // 2. Extra: Aseguramos el precio total en base a los asientos elegidos
+            const checkoutPriceEl = document.getElementById('checkout price');
+            if (checkoutPriceEl) {
+                // Buscamos el precio base real del viaje o tomamos 450 de respaldo
+                const precioUnidad = parseFloat(this.tripDetails.basePrice) || parseFloat(this.tripDetails.precio) || 450;
+                const total = (this.selectedSeats ? this.selectedSeats.length : 1) * precioUnidad;
+                checkoutPriceEl.textContent = `$${total.toFixed(2)} MXN`;
+            }
+
+            // Ejecutamos tu lógica original de pago
+            this.setupCheckout();
+        } 
+        // ==========================================
+        else if (viewId === 'confirmation') this.setupConfirmation();
+        else if (viewId === 'passenger-info') this.setupPassengerForms();
+        else if (viewId === 'trips') this.renderTrips();
+        else if (viewId === 'results') this.renderResultadosViajes();
+    }
+}
+
+    /*navigate(viewId, data = null) {
         if (viewId === 'admin' && !this.isAdmin) {
             alert(this.currentLang === 'en' ? 'Restricted access: Only authorized administrative personnel can access this section.' : 'Acceso restringido: Solo el personal administrativo autorizado puede acceder a esta sección.');
             this.navigate('login');
@@ -293,7 +363,7 @@ class AppState {
             else if (viewId === 'trips') this.renderTrips();
             else if (viewId === 'results') this.renderResultadosViajes();
         }
-    }
+    }*/
 
     /*generateSeats() {
         const grid = document.getElementById('seats-grid');
