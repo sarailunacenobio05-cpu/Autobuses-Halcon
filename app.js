@@ -235,8 +235,9 @@ class AppState {
         this.init();
     }
     editarRegistro(tbodyId, id) {
-    console.log("Editando registro con ID:", id);
+    console.log("Editando:", tbodyId, "con ID:", id);
     
+    // Pasamos el ID directamente, no el botón
     if(tbodyId.includes('socios')) this.openSocioModal('edit', id);
     if(tbodyId.includes('unidades')) this.openUnidadModal('edit', id);
     if(tbodyId.includes('conductores')) this.openConductorModal('edit', id);
@@ -245,15 +246,14 @@ openSocioModal(mode, id = null) {
     const modal = document.getElementById('modal-socio');
     modal.style.display = 'block';
     
-    if (mode === 'edit') {
+    if (mode === 'edit' && id) {
         document.getElementById('modal-socio-title').innerText = 'Editar Socio';
         document.getElementById('socio-mode').value = 'edit';
-        // Aquí podrías hacer un fetch de los datos del socio por su ID 
-        // para rellenar el formulario automáticamente.
+        
+        // --- AQUÍ CARGAMOS LOS DATOS ---
+        this.cargarDatosParaEdicion('socios', id, ['socio-nombre', 'socio-concesiones', 'socio-participacion']);
     } else {
-        document.getElementById('modal-socio-title').innerText = 'Agregar Socio';
-        document.getElementById('socio-mode').value = 'add';
-        document.getElementById('form-socio').reset();
+        // ... modo 'add' ...
     }
 }
 
@@ -386,6 +386,26 @@ openSocioModal(mode, id = null) {
             for (let i = 0; i < 2; i++) grid.appendChild(this.createSeatElement(seatNum++));
         }
     }*/
+   async cargarDatosParaEdicion(tabla, id, camposIds) {
+    // 1. Traer datos de Supabase
+    const { data, error } = await supabaseClient
+        .from(tabla)
+        .select('*')
+        .eq('id', id) // Asegúrate que tu columna sea 'id'
+        .single();
+
+    if (error) {
+        console.error("Error al cargar datos:", error);
+        return;
+    }
+
+    // 2. Rellenar los inputs (asumiendo que el orden de camposIds coincide con las columnas)
+    // Ejemplo: camposIds = ['nombre', 'concesiones', 'participacion']
+    Object.keys(data).forEach((key, index) => {
+        const input = document.getElementById(camposIds[index]);
+        if (input) input.value = data[key];
+    });
+}
 async generateSeats() {
     const grid = document.getElementById('seats-grid');
     if (!grid) return;
