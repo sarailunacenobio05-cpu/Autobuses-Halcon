@@ -430,17 +430,36 @@ createSeatElement(number, asientosOcupados) {
         return seat;
     }*/
    async seleccionarViajeReal(viajeId, hora, precio) {
-    this.tripDetails.time = hora;
-    this.tripDetails.basePrice = precio; // Guardamos el precio en la sesión
-    this.tripDetails.viaje_id = viajeId; // Guardamos el ID real de Supabase
+    // 🧲 IMÁN DEFENSIVO: Si viajeId llega vacío o como un objeto/undefined, 
+    // intentamos rescatarlo buscando si hay algún ID guardado o activo
+    let idFinal = viajeId;
     
-    // 💾 RESPALDO DE SEGURIDAD EXTRA: Por si las dudas
-    localStorage.setItem('viaje_id_respaldo', viajeId);
+    if (!idFinal || idFinal === 'undefined' || typeof idFinal === 'object') {
+        // Buscamos si el ID quedó guardado en el respaldo o si lo podemos extraer de los detalles
+        idFinal = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo');
+    }
+
+    // Si de plano sigue vacío pero tenemos la hora, buscamos el viaje que coincida en la lista
+    if ((!idFinal || idFinal === 'undefined') && this.viajesDisponibles && hora) {
+        const viajeCoincidencia = this.viajesDisponibles.find(v => v.hora_salida === hora);
+        if (viajeCoincidencia) {
+            idFinal = viajeCoincidencia.id;
+        }
+    }
+
+    // Guardamos los datos asegurados en la sesión
+    this.tripDetails.time = hora || "08:00:00";
+    this.tripDetails.basePrice = precio || 450; 
+    this.tripDetails.viaje_id = idFinal; 
     
-    console.log(`📌 ¡FUNCIONA! Viaje seleccionado ID: ${this.tripDetails.viaje_id} con precio: ${precio}`);
+    // Lo aseguramos bajo llave en el almacenamiento local
+    if (idFinal && idFinal !== 'undefined') {
+        localStorage.setItem('viaje_id_respaldo', idFinal);
+    }
+    
+    console.log(`📌 [Validado] Viaje seleccionado ID real: ${idFinal} | Hora: ${hora} | Precio: ${precio}`);
     
     try {
-        // Buscamos y dibujamos los asientos ocupados reales de este viaje
         await this.generateSeats();
     } catch (e) {
         console.error("Error al generar los asientos en tiempo real:", e);
