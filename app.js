@@ -1384,9 +1384,9 @@ renderResultadosViajes() {
 
         // 2. Pintamos cada tabla en el HTML
         // Nota: Asegúrate de que los IDs coincidan con tu index.html
-        this.renderTablaAdmin('tabla-socios', resSocios.data || [], ['nombre', 'concesiones', 'participacion']);
-        this.renderTablaAdmin('tabla-unidades', resUnidades.data || [], ['numero_eco', 'placa', 'servicio', 'estado']);
-        this.renderTablaAdmin('tabla-conductores', resConductores.data || [], ['nombre', 'licencia', 'vencimiento_licencia', 'estado']);
+        this.renderTablaAdmin('tabla-socios', resSocios.data || [], ['id','nombre', 'concesiones', 'participacion']);
+        this.renderTablaAdmin('tabla-unidades', resUnidades.data || [], ['id','numero_eco', 'placa','capacidad', 'servicio', 'estado','socio_id']);
+        this.renderTablaAdmin('tabla-conductores', resConductores.data || [], ['id','nombre', 'licencia', 'vencimiento_licencia', 'estado']);
 
         console.log("✅ Tablas de administración actualizadas correctamente.");
 
@@ -1660,136 +1660,46 @@ async saveUnidad() {
         }
     }
 
-    saveSocio() {
-        const mode = document.getElementById('socio-mode').value;
-        const id = document.getElementById('socio-id').value.trim();
-        const nombre = document.getElementById('socio-nombre').value.trim();
-        const concesiones = document.getElementById('socio-concesiones').value.trim();
-        const participacion = document.getElementById('socio-participacion').value.trim();
+    // --- GUARDAR SOCIO ---
+async saveSocio() {
+    const nombre = document.getElementById('socio-nombre').value;
+    const concesiones = parseInt(document.getElementById('socio-concesiones').value);
+    const participacion = parseFloat(document.getElementById('socio-participacion').value);
 
-        const tbody = document.getElementById('socios-table-body');
-        if (!tbody) return;
-
-        if (mode === 'add') {
-            const finalId = id || (tbody.rows.length + 1);
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${finalId}</td>
-                <td><strong>${nombre}</strong></td>
-                <td>${concesiones}</td>
-                <td>${participacion}%</td>
-                <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.openSocioModal('edit', this)">Editar</button></td>
-            `;
-            tbody.appendChild(tr);
-        } else {
-            for (let i = 0; i < tbody.rows.length; i++) {
-                const row = tbody.rows[i];
-                if (row.cells[0].textContent.trim() === id) {
-                    row.cells[1].innerHTML = `<strong>${nombre}</strong>`;
-                    row.cells[2].textContent = concesiones;
-                    row.cells[3].textContent = `${participacion}%`;
-                    break;
-                }
-            }
-        }
-        this.closeAdminModal('modal-socio');
+    const { data, error } = await supabaseClient.from('socios').insert([{ nombre, concesiones, participacion }]);
+    
+    if (error) { 
+        console.error("Error Socio:", error); 
+        alert("Error en Socio: " + error.message); 
+        return; 
     }
+    alert("¡Socio guardado!");
+    this.cargarDatosAdmin();
+    this.closeAdminModal('modal-socio');
+}
 
-    openUnidadModal(mode, btn = null) {
-        this.openAdminModal('modal-unidad');
-        const modeInput = document.getElementById('unidad-mode');
-        const originalEcoInput = document.getElementById('original-eco');
-        const ecoInput = document.getElementById('unidad-eco');
-        const placaInput = document.getElementById('unidad-placa');
-        const capacidadInput = document.getElementById('unidad-capacidad');
-        const servicioInput = document.getElementById('unidad-servicio');
-        const estadoInput = document.getElementById('unidad-estado');
-        const socioIdInput = document.getElementById('unidad-socio-id');
-        const titleEl = document.getElementById('modal-unidad-title');
+// --- GUARDAR UNIDAD ---
+async saveUnidad() {
+    const numero_eco = document.getElementById('unidad-eco').value;
+    const placa = document.getElementById('unidad-placa').value;
+    const capacidad = parseInt(document.getElementById('unidad-capacidad').value);
+    const servicio = document.getElementById('unidad-servicio').value;
+    const estado = document.getElementById('unidad-estado').value;
+    const socio_id = parseInt(document.getElementById('unidad-socio-id').value);
 
-        if (modeInput) modeInput.value = mode;
+    const { data, error } = await supabaseClient.from('unidades').insert([{ 
+        numero_eco, placa, capacidad, servicio, estado, socio_id 
+    }]);
 
-        if (mode === 'add') {
-            if (titleEl) titleEl.textContent = this.currentLang === 'en' ? 'Add Unit' : 'Agregar Unidad';
-            if (ecoInput) {
-                ecoInput.value = '';
-                ecoInput.removeAttribute('readonly');
-            }
-            if (placaInput) placaInput.value = '';
-            if (capacidadInput) capacidadInput.value = '';
-            if (servicioInput) servicioInput.value = 'Ejecutivo';
-            if (estadoInput) estadoInput.value = 'Activo';
-            if (socioIdInput) socioIdInput.value = '';
-        } else if (mode === 'edit' && btn) {
-            if (titleEl) titleEl.textContent = this.currentLang === 'en' ? 'Edit Unit' : 'Editar Unidad';
-            const row = btn.closest('tr');
-            if (row) {
-                const eco = row.cells[0].querySelector('strong') ? row.cells[0].querySelector('strong').textContent.trim() : row.cells[0].textContent.trim();
-                const placa = row.cells[1].textContent.trim();
-                const capacidad = row.cells[2].textContent.trim();
-                const servicio = row.cells[3].textContent.trim();
-                const estado = row.cells[4].textContent.trim();
-                const socioId = row.cells[5].textContent.trim();
-
-                if (originalEcoInput) originalEcoInput.value = eco;
-                if (ecoInput) {
-                    ecoInput.value = eco;
-                    ecoInput.setAttribute('readonly', 'true');
-                }
-                if (placaInput) placaInput.value = placa;
-                if (capacidadInput) capacidadInput.value = capacidad;
-                if (servicioInput) servicioInput.value = servicio;
-                if (estadoInput) estadoInput.value = estado;
-                if (socioIdInput) socioIdInput.value = socioId;
-            }
-        }
+    if (error) { 
+        console.error("Error Unidad:", error); 
+        alert("Error en Unidad: " + error.message); 
+        return; 
     }
-
-    saveUnidad() {
-        const mode = document.getElementById('unidad-mode').value;
-        const originalEco = document.getElementById('original-eco').value.trim();
-        const eco = document.getElementById('unidad-eco').value.trim();
-        const placa = document.getElementById('unidad-placa').value.trim();
-        const capacidad = document.getElementById('unidad-capacidad').value.trim();
-        const servicio = document.getElementById('unidad-servicio').value;
-        const estado = document.getElementById('unidad-estado').value;
-        const socioId = document.getElementById('unidad-socio-id').value.trim();
-
-        const tbody = document.getElementById('unidades-table-body');
-        if (!tbody) return;
-
-        const badgeClass = estado === 'Activo' ? 'available' : 'sold-out';
-
-        if (mode === 'add') {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><strong>${eco}</strong></td>
-                <td>${placa}</td>
-                <td>${capacidad}</td>
-                <td>${servicio}</td>
-                <td><span class="badge ${badgeClass}">${estado}</span></td>
-                <td>${socioId}</td>
-                <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.openUnidadModal('edit', this)">Editar</button></td>
-            `;
-            tbody.appendChild(tr);
-        } else {
-            for (let i = 0; i < tbody.rows.length; i++) {
-                const row = tbody.rows[i];
-                const rowEco = row.cells[0].querySelector('strong') ? row.cells[0].querySelector('strong').textContent.trim() : row.cells[0].textContent.trim();
-                if (rowEco === originalEco) {
-                    row.cells[0].innerHTML = `<strong>${eco}</strong>`;
-                    row.cells[1].textContent = placa;
-                    row.cells[2].textContent = capacidad;
-                    row.cells[3].textContent = servicio;
-                    row.cells[4].innerHTML = `<span class="badge ${badgeClass}">${estado}</span>`;
-                    row.cells[5].textContent = socioId;
-                    break;
-                }
-            }
-        }
-        this.closeAdminModal('modal-unidad');
-    }
-
+    alert("¡Unidad guardada!");
+    this.cargarDatosAdmin();
+    this.closeAdminModal('modal-unidad');
+}
     openConductorModal(mode, btn = null) {
         this.openAdminModal('modal-conductor');
         const modeInput = document.getElementById('conductor-mode');
