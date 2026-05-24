@@ -488,26 +488,42 @@ updateSeatsCount() {
         this.selectedSeats = [];
     }
 
-    console.log("🔄 Sincronizando asientos con tu archivo JSP:", this.selectedSeats);
+    console.log("🔄 Sincronizando asientos con la pantalla... Asientos seleccionados:", this.selectedSeats);
 
-    // 1. Jalamos los elementos EXACTOS que vienen en tu plantilla .jsp
-    const listEl = document.getElementById('selected-seats'); // ID Real de tu JSP
-    const priceEl = document.getElementById('total-price');    // ID Real de tu JSP
-    const nextBtn = document.getElementById('next-to-checkout'); // ¡EL BOTÓN CLAVE!
+    // 1. Buscamos los textos de asientos y precios por los IDs del JSP
+    const listEl = document.getElementById('selected-seats'); 
+    const priceEl = document.getElementById('total-price');    
 
-    // 2. Actualizamos la lista de asientos seleccionados (ej: "2")
+    // 2. Buscamos el botón de continuar usando varias estrategias para asegurar el tiro:
+    let nextBtn = document.getElementById('next-to-checkout') || 
+                  document.getElementById('btn-next-seats') || 
+                  document.querySelector('.btn-primary.w-100'); // Estrategia por clases CSS
+
+    // PLAN DE RESPALDO EXTREMO: Si sigue dando null, buscamos CUALQUIER botón en pantalla que diga "Continuar"
+    if (!nextBtn) {
+        const todosLosBotones = document.querySelectorAll('button');
+        for (let boton of todosLosBotones) {
+            if (boton.textContent.includes('Continuar') || boton.textContent.includes('Checkout') || boton.textContent.includes('Pago')) {
+                nextBtn = boton;
+                break;
+            }
+        }
+    }
+
+    // --- ACTUALIZAMOS LOS VALORES EN LA INTERFAZ ---
+
+    // Actualizamos el texto del asiento (ej: "2")
     if (listEl) {
         listEl.textContent = this.selectedSeats.length > 0 
             ? this.selectedSeats.join(', ') 
             : (this.currentLang === 'en' ? 'None' : 'Ninguno');
     }
 
-    // 3. Calculamos el precio total en base al precio del viaje
+    // Calculamos y actualizamos el precio total
     if (priceEl) {
         const basePrice = parseFloat(this.tripDetails.basePrice) || 0;
         const total = this.selectedSeats.length * basePrice;
         
-        // Formateamos el precio de forma limpia
         if (typeof this.formatCurrency === 'function') {
             priceEl.textContent = this.formatCurrency(total);
         } else {
@@ -515,12 +531,13 @@ updateSeatsCount() {
         }
     }
 
-    // 4. ¡DESBLOQUEO REAL! Si el usuario ya eligió un asiento, encendemos tu botón 'next-to-checkout'
+    // --- CONTROL DEL ACCESO (DESBLOQUEO) ---
     if (nextBtn) {
+        // Si seleccionó al menos 1 asiento, el botón se enciende (disabled = false)
         nextBtn.disabled = this.selectedSeats.length === 0;
-        console.log(`🔘 Botón 'next-to-checkout' ahora está: ${nextBtn.disabled ? 'Bloqueado' : '¡HABILITADO LISTO!'}`);
+        console.log(`🎯 ¡BOTÓN ENCONTRADO Y CONTROLADO! Estado disabled: ${nextBtn.disabled}`);
     } else {
-        console.error("❌ Alerta: No se encontró el botón 'next-to-checkout' en la pantalla.");
+        console.error("❌ Definitivamente no se encontró ningún botón de avanzar en esta vista.");
     }
 }
     updateSeatSummary() {
