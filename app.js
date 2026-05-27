@@ -330,8 +330,13 @@ class AppState {
         if (emailInput) emailInput.value = '';
         if (passwordInput) passwordInput.value = '';
 
-        this.navigate(this.pendingSearch ? 'results' : 'admin');
-        if (this.pendingSearch) this.pendingSearch = false;
+        if (this.pendingSearch) {
+            this.pendingSearch = false;
+            await this.buscarViajesEnBaseDeDatos();
+            this.navigate('results');
+        } else {
+            this.navigate('admin');
+        }
     } 
     // Caso B: Es un usuario normal -> Buscamos con los nombres exactos de tus columnas
     else {
@@ -376,8 +381,13 @@ class AppState {
             if (emailInput) emailInput.value = '';
             if (passwordInput) passwordInput.value = '';
             
-            this.navigate(this.pendingSearch ? 'results' : 'home');
-            if (this.pendingSearch) this.pendingSearch = false;
+            if (this.pendingSearch) {
+                this.pendingSearch = false;
+                await this.buscarViajesEnBaseDeDatos();
+                this.navigate('results');
+            } else {
+                this.navigate('home');
+            }
         }
     }
  }
@@ -1839,33 +1849,68 @@ procesarYRenderizarViajes(data) {
     console.log("🔄 Ejecutando cargarDatosAdmin...");
     
     try {
-        // 1. Intentamos traer los datos
         const { data: socios, error: errS } = await supabaseClient.from('socios').select('*');
         const { data: unidades, error: errU } = await supabaseClient.from('unidades').select('*');
         const { data: conductores, error: errC } = await supabaseClient.from('conductores').select('*');
+        const { data: viajes, error: errV } = await supabaseClient
+            .from('viajes')
+            .select('*, rutas(origen, destino)')
+            .order('fecha_salida', { ascending: false });
 
-        // 2. Si hay error, lo veremos en consola
         if (errS) console.error("Error cargando socios:", errS);
         if (errU) console.error("Error cargando unidades:", errU);
         if (errC) console.error("Error cargando conductores:", errC);
+        if (errV) console.error("Error cargando viajes:", errV);
 
-        // 3. Verificamos cuántos datos llegaron
         console.log("Socios recibidos:", socios);
         console.log("Unidades recibidas:", unidades);
         console.log("Conductores recibidos:", conductores);
+        console.log("Viajes recibidos:", viajes);
 
-        // 4. Dibujamos
         this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'], 'socio');
-this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
-this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'], 'conductor');
+        this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
+        this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'], 'conductor');
+        this.renderTablaViajes(viajes || []);
 
-        /*this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'],Socio);
-    this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'],Unidad);
-    this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'],Conductor);
-*/
         } catch (e) {
             console.error("Error crítico en cargarDatosAdmin:", e);
         }
+    }
+
+    renderTablaViajes(viajes) {
+        const tbody = document.getElementById('viajes-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        if (!viajes || viajes.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay viajes registrados.</td></tr>';
+            return;
+        }
+
+        viajes.forEach(v => {
+            const ruta = v.rutas ? `${v.rutas.origen} → ${v.rutas.destino}` : `Ruta ${v.ruta_id}`;
+            const estadoBadge = v.estado === 'Disponible'
+                ? `<span class="badge available">${v.estado}</span>`
+                : v.estado === 'Cancelado'
+                    ? `<span class="badge sold-out">${v.estado}</span>`
+                    : `<span class="badge" style="background:#fff3cd;color:#856404;">${v.estado}</span>`;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${v.id}</td>
+                <td><strong>${ruta}</strong></td>
+                <td>${v.fecha_salida}</td>
+                <td>${v.hora_salida ? v.hora_salida.slice(0,5) : '-'}</td>
+                <td>${v.hora_llegada ? v.hora_llegada.slice(0,5) : '-'}</td>
+                <td>${v.tipo_servicio}</td>
+                <td>$${parseFloat(v.precio).toFixed(2)}</td>
+                <td>${estadoBadge}</td>
+                <td>
+                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="app.openViajeModal('edit', ${v.id})">Editar</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
     }
 
 
@@ -2146,6 +2191,101 @@ async handleConductorSubmit(e) {
     }
     }
 
+    async openViajeModal(mode, viajeId = null) {
+        this.openAdminModal('modal-viaje');
+        const modeInput = document.getElementById('viaje-mode');
+        const idInput = document.getElementById('viaje-id');
+        const titleEl = document.getElementById('modal-viaje-title');
+        if (modeInput) modeInput.value = mode;
+
+        // Cargar selects dinámicos
+        const [rutasRes, unidadesRes, conductoresRes] = await Promise.all([
+            supabaseClient.from('rutas').select('id, origen, destino'),
+            supabaseClient.from('unidades').select('id, numero_eco, placa'),
+            supabaseClient.from('conductores').select('id, nombre')
+        ]);
+
+        const selRuta = document.getElementById('viaje-ruta-id');
+        const selUnidad = document.getElementById('viaje-unidad-id');
+        const selConductor = document.getElementById('viaje-conductor-id');
+
+        if (selRuta && rutasRes.data) {
+            selRuta.innerHTML = '<option value="" disabled>Selecciona una ruta</option>' +
+                rutasRes.data.map(r => `<option value="${r.id}">${r.origen} → ${r.destino}</option>`).join('');
+        }
+        if (selUnidad && unidadesRes.data) {
+            selUnidad.innerHTML = '<option value="" disabled>Selecciona una unidad</option>' +
+                unidadesRes.data.map(u => `<option value="${u.id}">${u.numero_eco} - ${u.placa}</option>`).join('');
+        }
+        if (selConductor && conductoresRes.data) {
+            selConductor.innerHTML = '<option value="" disabled>Selecciona un conductor</option>' +
+                conductoresRes.data.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+        }
+
+        if (mode === 'add') {
+            if (titleEl) titleEl.textContent = 'Agregar Viaje';
+            if (idInput) idInput.value = '';
+            document.getElementById('form-viaje').reset();
+            document.getElementById('viaje-capacidad').value = 40;
+        } else if (mode === 'edit' && viajeId) {
+            if (titleEl) titleEl.textContent = 'Editar Viaje';
+            if (idInput) idInput.value = viajeId;
+            // Cargar datos del viaje desde Supabase
+            const { data: v } = await supabaseClient.from('viajes').select('*').eq('id', viajeId).single();
+            if (v) {
+                if (selRuta) selRuta.value = v.ruta_id;
+                if (selUnidad) selUnidad.value = v.unidad_id;
+                if (selConductor) selConductor.value = v.conductor_id;
+                document.getElementById('viaje-fecha').value = v.fecha_salida;
+                document.getElementById('viaje-hora-salida').value = v.hora_salida ? v.hora_salida.slice(0,5) : '';
+                document.getElementById('viaje-hora-llegada').value = v.hora_llegada ? v.hora_llegada.slice(0,5) : '';
+                document.getElementById('viaje-servicio').value = v.tipo_servicio;
+                document.getElementById('viaje-precio').value = v.precio;
+                document.getElementById('viaje-estado').value = v.estado;
+                document.getElementById('viaje-capacidad').value = v.capacidad;
+            }
+        }
+    }
+
+    async saveViaje() {
+        const mode = document.getElementById('viaje-mode').value;
+        const viajeId = document.getElementById('viaje-id').value;
+
+        const datosViaje = {
+            ruta_id: parseInt(document.getElementById('viaje-ruta-id').value),
+            unidad_id: parseInt(document.getElementById('viaje-unidad-id').value),
+            conductor_id: parseInt(document.getElementById('viaje-conductor-id').value),
+            fecha_salida: document.getElementById('viaje-fecha').value,
+            hora_salida: document.getElementById('viaje-hora-salida').value,
+            hora_llegada: document.getElementById('viaje-hora-llegada').value,
+            tipo_servicio: document.getElementById('viaje-servicio').value,
+            precio: parseFloat(document.getElementById('viaje-precio').value),
+            estado: document.getElementById('viaje-estado').value,
+            capacidad: parseInt(document.getElementById('viaje-capacidad').value)
+        };
+
+        try {
+            let error;
+            if (mode === 'add') {
+                const res = await supabaseClient.from('viajes').insert([datosViaje]);
+                error = res.error;
+            } else {
+                const res = await supabaseClient.from('viajes').update(datosViaje).eq('id', parseInt(viajeId));
+                error = res.error;
+            }
+
+            if (error) throw error;
+
+            alert(mode === 'add' ? '🎉 Viaje agregado exitosamente.' : '✅ Viaje actualizado.');
+            document.getElementById('form-viaje').reset();
+            this.closeAdminModal('modal-viaje');
+            this.cargarDatosAdmin();
+        } catch (err) {
+            console.error('❌ Error al guardar viaje:', err.message);
+            alert('Error: ' + err.message);
+        }
+    }
+
     filterDestinations() {
         const origenEl = document.getElementById('origen');
         const destinoEl = document.getElementById('destino');
@@ -2198,6 +2338,11 @@ document.addEventListener('DOMContentLoaded', () => {
     window.openUnidadModal = (mode, id) => {
         if (app && app.openUnidadModal) app.openUnidadModal(mode, id);
         else console.error("Error: app.openUnidadModal no encontrado");
+    };
+
+    window.openViajeModal = (mode, id) => {
+        if (app && app.openViajeModal) app.openViajeModal(mode, id);
+        else console.error("Error: app.openViajeModal no encontrado");
     };
 
     window.openConductorModal = (mode, id) => {

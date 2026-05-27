@@ -710,6 +710,7 @@
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; border-bottom: 3px solid var(--primary); color: var(--text-color); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('socios', this)">Socios</h3>
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('unidades', this)">Unidades</h3>
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('conductores', this)">Conductores</h3>
+                    <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('viajes', this)">Viajes</h3>
                 </div>
 
                 <!-- SOCIOS TAB -->
@@ -809,6 +810,33 @@
                         </table>
                     </div>
                 </div>
+                <!-- VIAJES TAB -->
+                <div id="admin-viajes" class="admin-tab" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>Gestión de Viajes</h3>
+                        <button class="btn-primary" onclick="app.openViajeModal('add')">+ Nuevo Viaje</button>
+                    </div>
+                    <div class="results-table-container">
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Ruta</th>
+                                    <th>Fecha Salida</th>
+                                    <th>Hora Salida</th>
+                                    <th>Hora Llegada</th>
+                                    <th>Servicio</th>
+                                    <th>Precio</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="viajes-table-body">
+                                <tr><td colspan="9" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando viajes...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -895,6 +923,80 @@
                     <div style="display: flex; gap: 10px; margin-top: 24px;">
                         <button type="submit" class="btn-primary" style="flex: 1;">Guardar</button>
                         <button type="button" class="btn-back" style="flex: 1;" onclick="app.closeAdminModal('modal-unidad')">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- VIAJE MODAL -->
+        <div id="modal-viaje" class="admin-modal">
+            <div class="admin-modal-content">
+                <div class="admin-modal-header">
+                    <h3 id="modal-viaje-title">Agregar Viaje</h3>
+                    <span class="admin-modal-close" onclick="app.closeAdminModal('modal-viaje')">&times;</span>
+                </div>
+                <form id="form-viaje" onsubmit="event.preventDefault(); app.saveViaje();">
+                    <input type="hidden" id="viaje-mode" value="add">
+                    <input type="hidden" id="viaje-id" value="">
+                    <div class="input-group-auth">
+                        <label>Ruta</label>
+                        <select id="viaje-ruta-id" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
+                            <option value="" disabled selected>Selecciona una ruta</option>
+                        </select>
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Unidad (Autobús)</label>
+                        <select id="viaje-unidad-id" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
+                            <option value="" disabled selected>Selecciona una unidad</option>
+                        </select>
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Conductor</label>
+                        <select id="viaje-conductor-id" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
+                            <option value="" disabled selected>Selecciona un conductor</option>
+                        </select>
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Fecha de Salida</label>
+                        <input type="date" id="viaje-fecha" required>
+                    </div>
+                    <div style="display: flex; gap: 10px;" class="mt-3">
+                        <div class="input-group-auth" style="flex: 1;">
+                            <label>Hora de Salida</label>
+                            <input type="time" id="viaje-hora-salida" required>
+                        </div>
+                        <div class="input-group-auth" style="flex: 1;">
+                            <label>Hora de Llegada</label>
+                            <input type="time" id="viaje-hora-llegada" required>
+                        </div>
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Tipo de Servicio</label>
+                        <select id="viaje-servicio" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
+                            <option value="Ejecutivo">Ejecutivo</option>
+                            <option value="Primera Clase">Primera Clase</option>
+                            <option value="Lujo">Lujo</option>
+                        </select>
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Precio ($)</label>
+                        <input type="number" id="viaje-precio" required min="0" step="0.01" placeholder="Ej. 450.00">
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Estado</label>
+                        <select id="viaje-estado" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
+                            <option value="Disponible">Disponible</option>
+                            <option value="Completo">Completo</option>
+                            <option value="Cancelado">Cancelado</option>
+                        </select>
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Capacidad (asientos)</label>
+                        <input type="number" id="viaje-capacidad" required min="1" placeholder="Ej. 40" value="40">
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 24px;">
+                        <button type="submit" class="btn-primary" style="flex: 1;">Guardar</button>
+                        <button type="button" class="btn-back" style="flex: 1;" onclick="app.closeAdminModal('modal-viaje')">Cancelar</button>
                     </div>
                 </form>
             </div>
