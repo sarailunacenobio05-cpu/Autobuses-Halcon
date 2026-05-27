@@ -1573,62 +1573,69 @@ procesarYRenderizarViajes(data) {
  }
 
   async buscarViajesEnBaseDeDatos() {
-     console.log("🔍 Iniciando búsqueda robusta de viajes para:", this.tripDetails.fecha);
- 
-     const normalizar = (str) => {
-         if (!str) return "";
-         return str.toLowerCase()
-             .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // quitar acentos
-             .replace(/, oax\.?$/, "")                        // quitar ", Oax."
-             .replace(/ciudad de mexico/g, "cdmx")            // homologar CDMX
-             .replace(/mexico/g, "cdmx")
-             .trim();
-     };
- 
-     const origenBuscado = normalizar(this.tripDetails.origen);
-     const destinoBuscado = normalizar(this.tripDetails.destino);
- 
-     console.log(`🎯 Buscando coincidencia de ruta: '${origenBuscado}' -> '${destinoBuscado}'`);
- 
-     // Paso 1: Consultar todas las rutas para encontrar el ID
+     console.log("🔍 Iniciando búsqueda de viajes para:", this.tripDetails.fecha);
+
+     const origenDB = this.tripDetails.origen;   // "Oaxaca, Oax." / "Ciudad de México" / etc.
+     const destinoDB = this.tripDetails.destino;
+
+     console.log(`🎯 Buscando ruta: '${origenDB}' -> '${destinoDB}'`);
+
+     // Buscar la ruta directamente por texto exacto con ilike (case-insensitive)
      const { data: rutasData, error: rutasError } = await supabaseClient
          .from('rutas')
-         .select('*');
- 
+         .select('*')
+         .ilike('origen', origenDB)
+         .ilike('destino', destinoDB);
+
      if (rutasError) {
-         console.error("❌ Error al cargar rutas desde Supabase:", rutasError);
-         return;
-     }
- 
-     console.log("📦 Rutas recuperadas de Supabase:", rutasData);
-     if (rutasData && rutasData.length > 0) {
-         rutasData.forEach(r => {
-             console.log(`- Comparando Ruta ID ${r.id}: DB '${r.origen}' [normalizado: '${normalizar(r.origen)}'] vs Buscado '${origenBuscado}' | DB '${r.destino}' [normalizado: '${normalizar(r.destino)}'] vs Buscado '${destinoBuscado}'`);
-         });
-     } else {
-         console.warn("⚠️ La tabla 'rutas' está vacía en la base de datos.");
-     }
- 
-     const matchingRuta = (rutasData || []).find(r => 
-         normalizar(r.origen) === origenBuscado && 
-         normalizar(r.destino) === destinoBuscado
-     );
- 
-     if (!matchingRuta) {
-         console.warn("⚠️ No se encontró ninguna ruta que coincida en la base de datos.");
+         console.error("❌ Error al cargar rutas:", rutasError);
+         // Intentar búsqueda alternativa por ruta_id si falla
          this.viajesEncontrados = [];
          this.renderResultadosViajes();
          return;
      }
- 
-     console.log("✅ Ruta encontrada en la base de datos:", matchingRuta);
- 
-     // Paso 2: Consultar directamente los viajes correspondientes a esa ruta y fecha
+
+     console.log("📦 Rutas encontradas:", rutasData);
+
+     let matchingRuta = rutasData && rutasData.length > 0 ? rutasData[0] : null;
+
+     // Si no coincidió exacto, intentar normalización
+     if (!matchingRuta) {
+         const normalizar = (str) => {
+             if (!str) return "";
+             return str.toLowerCase()
+                 .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                 .replace(/,\s*oax\.?/g, "")
+                 .replace(/ciudad de mexico/g, "cdmx")
+                 .replace(/\bmexico\b/g, "cdmx")
+                 .trim();
+         };
+         const origenN = normalizar(origenDB);
+         const destinoN = normalizar(destinoDB);
+         console.log(`🔄 Búsqueda normalizada: '${origenN}' -> '${destinoN}'`);
+
+         const { data: todasRutas } = await supabaseClient.from('rutas').select('*');
+         matchingRuta = (todasRutas || []).find(r =>
+             normalizar(r.origen) === origenN &&
+             normalizar(r.destino) === destinoN
+         );
+     }
+
+     if (!matchingRuta) {
+         console.warn("⚠️ No se encontró ruta coincidente.");
+         this.viajesEncontrados = [];
+         this.renderResultadosViajes();
+         return;
+     }
+
+     console.log("✅ Ruta encontrada:", matchingRuta);
+
+     // Buscar viajes para esa ruta y fecha
      const { data: viajesData, error: viajesError } = await supabaseClient
          .from('viajes')
          .select('*')
-         .eq('fecha_salida', this.tripDetails.fecha)
-         .eq('ruta_id', matchingRuta.id);
+         .eq('ruta_id', matchingRuta.id)
+         .eq('fecha_salida', this.tripDetails.fecha);
  
      if (viajesError) {
          console.error("❌ Error al buscar viajes en Supabase:", viajesError);
