@@ -1571,68 +1571,84 @@ procesarYRenderizarViajes(data) {
     await this.buscarViajesEnBaseDeDatos();
     this.navigate('results');
  }
- async buscarViajesEnBaseDeDatos() {
-    console.log("🔍 Buscando viajes para:", this.tripDetails.fecha);
 
-    // Consulta directa a la tabla viajes con el filtro de fecha
-    const { data, error } = await supabaseClient
-        .from('viajes')
-        .select(`
-            *,
-            rutas (origen, destino)
-        `)
-        .eq('fecha_salida', this.tripDetails.fecha); // Ahora sí, DATE contra DATE
-
-    if (error) {
-        console.error("❌ Error en Supabase:", error);
-        return;
-    }
-
-    console.log("📦 Datos recibidos:", data);
-    
-    // Filtrado robusto y normalizado de ciudades
-    let viajesFiltrados = data || [];
-    
-    const normalizar = (str) => {
-        if (!str) return "";
-        return str.toLowerCase()
-            .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // quitar acentos
-            .replace(/, oax\.?$/, "")                        // quitar ", Oax."
-            .replace(/ciudad de mexico/g, "cdmx")            // homologar CDMX
-            .replace(/mexico/g, "cdmx")
-            .trim();
-    };
-
-    const origenBuscado = normalizar(this.tripDetails.origen);
-    const destinoBuscado = normalizar(this.tripDetails.destino);
-
-    console.log(`🎯 Buscando coincidencias normalizadas: '${origenBuscado}' -> '${destinoBuscado}'`);
-
-    if (origenBuscado && destinoBuscado) {
-        viajesFiltrados = viajesFiltrados.filter(viaje => {
-            if (!viaje.rutas) return false;
-            const origenViaje = normalizar(viaje.rutas.origen);
-            const destinoViaje = normalizar(viaje.rutas.destino);
-            return origenViaje === origenBuscado && destinoViaje === destinoBuscado;
-        });
-    }
-    
-    console.log("📦 Viajes después del filtro por ruta:", viajesFiltrados);
-    
-    // Guardamos en la variable que tu render espera
-    this.viajesEncontrados = viajesFiltrados;
-    
-    // Actualizamos dinámicamente el título del encabezado de la vista de resultados
-    const headerTitle = document.querySelector('#results-view .view-title');
-    if (headerTitle) {
-        headerTitle.textContent = this.currentLang === 'en' 
-            ? `Search Results and Schedules: ${this.tripDetails.origen} ➔ ${this.tripDetails.destino}` 
-            : `Resultados de Búsqueda y Horarios: ${this.tripDetails.origen} ➔ ${this.tripDetails.destino}`;
-    }
-    
-    // Llamamos a renderizar
-    this.renderResultadosViajes();
-}
+  async buscarViajesEnBaseDeDatos() {
+     console.log("🔍 Iniciando búsqueda robusta de viajes para:", this.tripDetails.fecha);
+ 
+     const normalizar = (str) => {
+         if (!str) return "";
+         return str.toLowerCase()
+             .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // quitar acentos
+             .replace(/, oax\.?$/, "")                        // quitar ", Oax."
+             .replace(/ciudad de mexico/g, "cdmx")            // homologar CDMX
+             .replace(/mexico/g, "cdmx")
+             .trim();
+     };
+ 
+     const origenBuscado = normalizar(this.tripDetails.origen);
+     const destinoBuscado = normalizar(this.tripDetails.destino);
+ 
+     console.log(`🎯 Buscando coincidencia de ruta: '${origenBuscado}' -> '${destinoBuscado}'`);
+ 
+     // Paso 1: Consultar todas las rutas para encontrar el ID
+     const { data: rutasData, error: rutasError } = await supabaseClient
+         .from('rutas')
+         .select('*');
+ 
+     if (rutasError) {
+         console.error("❌ Error al cargar rutas desde Supabase:", rutasError);
+         return;
+     }
+ 
+     const matchingRuta = (rutasData || []).find(r => 
+         normalizar(r.origen) === origenBuscado && 
+         normalizar(r.destino) === destinoBuscado
+     );
+ 
+     if (!matchingRuta) {
+         console.warn("⚠️ No se encontró ninguna ruta que coincida en la base de datos.");
+         this.viajesEncontrados = [];
+         this.renderResultadosViajes();
+         return;
+     }
+ 
+     console.log("✅ Ruta encontrada en la base de datos:", matchingRuta);
+ 
+     // Paso 2: Consultar directamente los viajes correspondientes a esa ruta y fecha
+     const { data: viajesData, error: viajesError } = await supabaseClient
+         .from('viajes')
+         .select('*')
+         .eq('fecha_salida', this.tripDetails.fecha)
+         .eq('ruta_id', matchingRuta.id);
+ 
+     if (viajesError) {
+         console.error("❌ Error al buscar viajes en Supabase:", viajesError);
+         return;
+     }
+ 
+     console.log("📦 Viajes recuperados directamente:", viajesData);
+ 
+     // Añadimos el objeto de la ruta a los viajes para que el renderizador tenga los nombres de origen y destino
+     const viajesConRuta = (viajesData || []).map(viaje => {
+         return {
+             ...viaje,
+             rutas: matchingRuta
+         };
+     });
+ 
+     this.viajesEncontrados = viajesConRuta;
+ 
+     // Actualizamos dinámicamente el título del encabezado de la vista de resultados
+     const headerTitle = document.querySelector('#results-view .view-title');
+     if (headerTitle) {
+         headerTitle.textContent = this.currentLang === 'en' 
+             ? `Search Results and Schedules: ${this.tripDetails.origen} ➔ ${this.tripDetails.destino}` 
+             : `Resultados de Búsqueda y Horarios: ${this.tripDetails.origen} ➔ ${this.tripDetails.destino}`;
+     }
+ 
+     // Llamamos a renderizar
+     this.renderResultadosViajes();
+ }
 
  renderResultadosViajes() {
     const tbody = document.getElementById('results-table-body');
