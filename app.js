@@ -235,15 +235,19 @@ class AppState {
         this.init();
     }
     async handleRegister() {
-    const email = document.getElementById('reg-email').value.trim().toLowerCase();
-    const password = document.getElementById('reg-password').value;
+    const emailEl = document.getElementById('reg-email');
+    const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+    const passwordEl = document.getElementById('reg-password');
+    const password = passwordEl ? passwordEl.value : '';
+    const nameEl = document.getElementById('reg-name');
+    const name = nameEl ? nameEl.value : '';
 
     // Esto crea al usuario en el sistema de Auth de Supabase
     const { data, error } = await supabaseClient.auth.signUp({
         email: email,
         password: password,
         options: {
-            data: { nombre: document.getElementById('reg-name').value } // guardas el nombre extra
+            data: { nombre: name } // guardas el nombre extra
         }
     });
 
@@ -251,6 +255,16 @@ class AppState {
         alert("Error al registrar: " + error.message);
         return;
     }
+
+    // Limpiamos los campos tras registrarse con éxito
+    if (nameEl) nameEl.value = '';
+    if (emailEl) emailEl.value = '';
+    const phoneEl = document.getElementById('reg-phone');
+    if (phoneEl) phoneEl.value = '';
+    const birthdateEl = document.getElementById('reg-birthdate');
+    if (birthdateEl) birthdateEl.value = '';
+    if (passwordEl) passwordEl.value = '';
+
     alert("Cuenta creada. Revisa tu correo o inicia sesión.");
 }
      /*async handleRegister() {
@@ -311,6 +325,11 @@ class AppState {
         if (adminLink) adminLink.style.display = 'inline-block';
         this.toggleNavForLogin(true);
         alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
+        
+        // Limpiamos los campos tras iniciar sesión con éxito
+        if (emailInput) emailInput.value = '';
+        if (passwordInput) passwordInput.value = '';
+
         this.navigate(this.pendingSearch ? 'results' : 'admin');
         if (this.pendingSearch) this.pendingSearch = false;
     } 
@@ -352,6 +371,11 @@ class AppState {
             
             this.toggleNavForLogin(true);
             alert(this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!');
+            
+            // Limpiamos los campos tras iniciar sesión con éxito
+            if (emailInput) emailInput.value = '';
+            if (passwordInput) passwordInput.value = '';
+            
             this.navigate(this.pendingSearch ? 'results' : 'home');
             if (this.pendingSearch) this.pendingSearch = false;
         }
@@ -1566,8 +1590,45 @@ procesarYRenderizarViajes(data) {
 
     console.log("📦 Datos recibidos:", data);
     
+    // Filtrado robusto y normalizado de ciudades
+    let viajesFiltrados = data || [];
+    
+    const normalizar = (str) => {
+        if (!str) return "";
+        return str.toLowerCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // quitar acentos
+            .replace(/, oax\.?$/, "")                        // quitar ", Oax."
+            .replace(/ciudad de mexico/g, "cdmx")            // homologar CDMX
+            .replace(/mexico/g, "cdmx")
+            .trim();
+    };
+
+    const origenBuscado = normalizar(this.tripDetails.origen);
+    const destinoBuscado = normalizar(this.tripDetails.destino);
+
+    console.log(`🎯 Buscando coincidencias normalizadas: '${origenBuscado}' -> '${destinoBuscado}'`);
+
+    if (origenBuscado && destinoBuscado) {
+        viajesFiltrados = viajesFiltrados.filter(viaje => {
+            if (!viaje.rutas) return false;
+            const origenViaje = normalizar(viaje.rutas.origen);
+            const destinoViaje = normalizar(viaje.rutas.destino);
+            return origenViaje === origenBuscado && destinoViaje === destinoBuscado;
+        });
+    }
+    
+    console.log("📦 Viajes después del filtro por ruta:", viajesFiltrados);
+    
     // Guardamos en la variable que tu render espera
-    this.viajesEncontrados = data || [];
+    this.viajesEncontrados = viajesFiltrados;
+    
+    // Actualizamos dinámicamente el título del encabezado de la vista de resultados
+    const headerTitle = document.querySelector('#results-view .view-title');
+    if (headerTitle) {
+        headerTitle.textContent = this.currentLang === 'en' 
+            ? `Search Results and Schedules: ${this.tripDetails.origen} ➔ ${this.tripDetails.destino}` 
+            : `Resultados de Búsqueda y Horarios: ${this.tripDetails.origen} ➔ ${this.tripDetails.destino}`;
+    }
     
     // Llamamos a renderizar
     this.renderResultadosViajes();

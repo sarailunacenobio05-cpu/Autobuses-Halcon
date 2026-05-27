@@ -206,7 +206,7 @@
                                 <th>Acción</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="results-table-body">
                             <tr>
                                 <td><strong>08:00 AM</strong></td>
                                 <td class="text-gray">02:30 PM</td>
@@ -627,15 +627,15 @@
                 <div class="login-box" id="register-form" style="display: none;">
                     <div class="input-group-auth">
                         <label>Nombre Completo</label>
-                        <input type="text" placeholder="Ej. Juan Pérez">
+                        <input type="text" id="reg-name" placeholder="Ej. Juan Pérez">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Correo Electrónico</label>
-                        <input type="email" placeholder="tu@correo.com">
+                        <input type="email" id="reg-email" placeholder="tu@correo.com">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Teléfono</label>
-                        <input type="tel" placeholder="10 dígitos">
+                        <input type="tel" id="reg-phone" placeholder="10 dígitos">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Fecha de Nacimiento</label>
@@ -643,7 +643,7 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Contraseña</label>
-                        <input type="password" placeholder="Crea una contraseña">
+                        <input type="password" id="reg-password" placeholder="Crea una contraseña">
                     </div>
                     <button class="btn-primary full-width mt-4" onclick="app.handleRegister()">Crear Cuenta</button>
                 </div>
