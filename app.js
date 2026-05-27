@@ -987,6 +987,11 @@ class AppState {
             console.error("❌ El ID 'checkout-seat' no se encontró en el DOM.");
         }
 
+        const rutaEl = document.getElementById('checkout-ruta');
+        if (rutaEl) {
+            rutaEl.textContent = `${this.tripDetails.origen || 'Oaxaca'} ---> ${this.tripDetails.destino || 'CDMX'}`;
+        }
+
         if (typeof this.updateCheckoutPrice === 'function') {
             this.updateCheckoutPrice();
         }
@@ -1236,19 +1241,20 @@ async cargarMisViajes() {
     // Aquí tu consulta real a Supabase
     const { data, error } = await supabaseClient
         .from('boletos')
-        .select('*') // O un join si necesitas más datos
+        .select(`
+            *,
+            viajes (
+                fecha_salida,
+                rutas (
+                    origen,
+                    destino
+                )
+            )
+        `)
         .eq('usuario_id', userId);
 
     if (!error && data) {
-        // Mapea los datos de Supabase al formato que renderTrips espera
-        this.trips = data.map(b => ({
-            route: b.ruta || 'Ruta', 
-            date: b.fecha || '2026-05-24',
-            seats: b.asiento,
-            status: b.estado
-        }));
-        // Ahora sí, pinta la tabla con los datos reales
-        this.renderTrips();
+        this.procesarYRenderizarViajes(data);
     }
 }
 procesarYRenderizarViajes(data) {
@@ -1259,7 +1265,7 @@ procesarYRenderizarViajes(data) {
         
         return {
             // Concatenamos origen y destino para formar la ruta
-            route: `${ruta.origen || 'N/A'} → ${ruta.destino || 'N/A'}`,
+            route: `${ruta.origen || 'N/A'} ---> ${ruta.destino || 'N/A'}`,
             date: viaje.fecha_salida || "2026-05-24",
             seats: boleto.asiento,
             status: boleto.estado // 'Pagado' en tu tabla boletos, renderTrips espera 'Activo'
@@ -1296,7 +1302,7 @@ procesarYRenderizarViajes(data) {
     console.log("🛋️ Arreglo de asientos seleccionados actual:", this.selectedSeats);
 
     // Llamamos a la función que creamos en el paso anterior para actualizar la pantalla
-    this.updateSeatsCount();
+    this.updateSeatSummary();
     //this.updateSeatsCount();
 
     // 💾 GUARDADO SEGURO: Guardamos una copia en el navegador para que nadie lo borre
