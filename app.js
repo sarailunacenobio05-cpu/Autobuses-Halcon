@@ -1600,6 +1600,15 @@ procesarYRenderizarViajes(data) {
          return;
      }
  
+     console.log("📦 Rutas recuperadas de Supabase:", rutasData);
+     if (rutasData && rutasData.length > 0) {
+         rutasData.forEach(r => {
+             console.log(`- Comparando Ruta ID ${r.id}: DB '${r.origen}' [normalizado: '${normalizar(r.origen)}'] vs Buscado '${origenBuscado}' | DB '${r.destino}' [normalizado: '${normalizar(r.destino)}'] vs Buscado '${destinoBuscado}'`);
+         });
+     } else {
+         console.warn("⚠️ La tabla 'rutas' está vacía en la base de datos.");
+     }
+ 
      const matchingRuta = (rutasData || []).find(r => 
          normalizar(r.origen) === origenBuscado && 
          normalizar(r.destino) === destinoBuscado
