@@ -1309,8 +1309,10 @@ input[type="radio"]:checked + .radio-custom::after {
     backdrop-filter: blur(4px);
     z-index: 1000;
     display: none;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
+    overflow-y: auto;
+    padding: 40px 16px;
     animation: modalFadeIn 0.3s ease-out;
 }
 
@@ -1319,9 +1321,10 @@ input[type="radio"]:checked + .radio-custom::after {
     border-radius: var(--radius-lg);
     padding: 30px;
     width: 90%;
-    max-width: 450px;
+    max-width: 480px;
     box-shadow: var(--shadow-lg);
     border: 1px solid var(--border);
+    margin: auto;
 }
 
 .admin-modal-header {
