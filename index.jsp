@@ -883,8 +883,12 @@
                 </form>
             </div>
         </div>
-    </main>
-
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        const SUPABASE_URL = 'https://agbwxxhhtoalkeinssax.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    </script>
     <script src="app.js?v=4"></script>
 </body>
 </html>
