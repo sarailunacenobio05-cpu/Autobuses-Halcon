@@ -1474,8 +1474,8 @@ procesarYRenderizarViajes(data) {
         const formattedToday = `${yyyy}-${mm}-${dd}`;
 
         this.trips.forEach(trip => {
-            // Un viaje pasa a pasados si su fecha es menor a la actual o si su estado no es 'Activo'
-            const isPast = (trip.date < formattedToday) || (trip.status !== 'Activo');
+            // Un viaje es pasado SOLO si su fecha es anterior a hoy (comparación de strings YYYY-MM-DD)
+            const isPast = trip.date < formattedToday;
             
             const tr = document.createElement('tr');
             const formattedDate = this.formatTripDate(trip.date, this.currentLang);
