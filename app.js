@@ -1236,34 +1236,50 @@ class AppState {
     }
 }*/
 async guardarCompraEnBaseDeDatos() {
-    // 1. Obtenemos el ID desde el localStorage que guardamos al loguear
     const userId = localStorage.getItem('usuario_id_activo');
-
     if (!userId) {
         alert("Tu sesión no está activa. Por favor, inicia sesión de nuevo.");
         return false;
     }
 
     const viajeId = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo') || 1;
-    
-    // Obtenemos TODOS los asientos seleccionados (puede ser 1, 2, 3 o 4)
     const asientos = (this.selectedSeats && this.selectedSeats.length > 0)
         ? this.selectedSeats
         : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]);
     
-    const precioPorAsiento = parseFloat(this.tripDetails.basePrice) || 450.00;
-    
-    try {
-        // Creamos un registro de boleto por cada asiento seleccionado
-        const boletos = asientos.map(asiento => ({
-            viaje_id: parseInt(viajeId, 10),
-            usuario_id: userId,
-            asiento: parseInt(asiento, 10),
-            estado: 'Pagado',
-            precio_pagado: precioPorAsiento
-        }));
+    const precioBase = parseFloat(this.tripDetails.basePrice) || 450.00;
+    const pasajeros = this.tripDetails.passengerInfo || [];
 
-        console.log(`💾 Guardando ${boletos.length} boleto(s) para asientos:`, asientos);
+    // Función para calcular precio con descuento según tipo
+    const calcularPrecio = (tipo) => {
+        if (['Niño', 'INAPAM', 'Estudiante', 'Child', 'Student'].includes(tipo)) {
+            return precioBase * 0.5; // 50% descuento
+        } else if (tipo === 'Maestro' || tipo === 'Teacher') {
+            return precioBase * 0.7; // 30% descuento
+        }
+        return precioBase; // Adulto, sin descuento
+    };
+
+    try {
+        // Un boleto por cada asiento
+        const boletos = asientos.map((asiento, idx) => {
+            const pasajero = pasajeros[idx] || {};
+            const tipo = pasajero.type || 'Adulto';
+            const nombre = pasajero.name || 'Pasajero Principal';
+            const precio = calcularPrecio(tipo);
+
+            return {
+                viaje_id: parseInt(viajeId, 10),
+                usuario_id: userId,
+                asiento: parseInt(asiento, 10),
+                estado: 'Pagado',
+                precio_pagado: precio,
+                nombre_pasajero: nombre,
+                tipo_pasajero: tipo
+            };
+        });
+
+        console.log(`💾 Guardando ${boletos.length} boleto(s):`, boletos);
 
         const { data, error } = await supabaseClient
             .from('boletos')
@@ -1271,10 +1287,48 @@ async guardarCompraEnBaseDeDatos() {
 
         if (error) throw error;
         
-        console.log(`🎉 ¡${boletos.length} boleto(s) registrado(s) exitosamente!`);
+        // Guardamos el precio del primer boleto para mostrarlo en el ticket
+        this.tripDetails.precioPagado = boletos[0]?.precio_pagado || precioBase;
+
+        console.log(`🎉 ¡${boletos.length} boleto(s) registrado(s)!`);
         return true;
     } catch (err) {
-        console.error("❌ Error al guardar:", err);
+        console.error('❌ Error al guardar:', err);
+        // Si el error es por columnas que no existen, intentamos sin esos campos
+        if (err.message && (err.message.includes('nombre_pasajero') || err.message.includes('tipo_pasajero'))) {
+            console.warn('⚠️ Columnas nombre_pasajero/tipo_pasajero no existen en BD. Guardando sin ellas...');
+            return await this.guardarCompraSimple(viajeId, asientos, precioBase, pasajeros);
+        }
+        return false;
+    }
+}
+
+async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
+    const userId = localStorage.getItem('usuario_id_activo');
+    const calcularPrecio = (tipo) => {
+        if (['Niño', 'INAPAM', 'Estudiante', 'Child', 'Student'].includes(tipo)) return precioBase * 0.5;
+        if (tipo === 'Maestro' || tipo === 'Teacher') return precioBase * 0.7;
+        return precioBase;
+    };
+    try {
+        const boletos = asientos.map((asiento, idx) => {
+            const tipo = (pasajeros[idx] || {}).type || 'Adulto';
+            return {
+                viaje_id: parseInt(viajeId, 10),
+                usuario_id: userId,
+                asiento: parseInt(asiento, 10),
+                estado: 'Pagado',
+                precio_pagado: calcularPrecio(tipo)
+            };
+        });
+        const { error } = await supabaseClient.from('boletos').insert(boletos);
+        if (error) throw error;
+        this.tripDetails.precioPagado = boletos[0]?.precio_pagado || precioBase;
+        console.log(`✅ Boletos guardados (sin nombre/tipo en BD).`);
+        return true;
+    } catch (err) {
+        console.error('❌ Error al guardar (simple):', err);
+        alert('Error al registrar: ' + err.message);
         return false;
     }
 }
@@ -1578,7 +1632,9 @@ procesarYRenderizarViajes(data) {
         this.tripDetails.precioPagado = precio || 0;
         this.selectedSeats = String(seats).split(', ');
         this.tripDetails.passengerInfo = null;
-        this.tripDetails.pasajeroNombre = null; // se resetea, sin info de pasajero en historial
+        this.tripDetails.pasajeroNombre = null;
+        // MUY IMPORTANTE: marcar como ya guardado para que NO inserte de nuevo
+        this.compraGuardada = true;
 
         this.navigate('confirmation');
     }
