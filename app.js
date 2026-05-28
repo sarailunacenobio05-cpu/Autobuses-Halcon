@@ -755,54 +755,80 @@ class AppState {
     });
  }
   async generateSeats() {
-     const grid = document.getElementById('seats-grid');
-     if (!grid) return;
-     grid.innerHTML = '';
+      const grid = document.getElementById('seats-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
 
-     const viajeId = this.tripDetails.viaje_id;
-     let asientosOcupados = [];
-     let viajeCapacity = 40; // Default fallback
+      const viajeId = this.tripDetails.viaje_id;
+      let asientosOcupados = [];
+      let viajeCapacity = 40; // Default fallback
 
-     if (viajeId) {
-         console.log(`🔍 Consultando asientos ocupados para el viaje ID: ${viajeId}`);
-         const [boletosRes, viajeRes] = await Promise.all([
-             supabaseClient.from('boletos').select('asiento').eq('viaje_id', viajeId),
-             supabaseClient.from('viajes').select('unidad_id, capacidad').eq('id', viajeId).maybeSingle()
-         ]);
+      console.log(`[Seats Grid] Iniciando generación de asientos para viaje ID: ${viajeId}`);
 
-         if (boletosRes.error) {
-             console.error("Error al traer asientos ocupados:", boletosRes.error.message);
-         } else if (boletosRes.data && Array.isArray(boletosRes.data)) {
-             asientosOcupados = boletosRes.data.map(b => b.asiento ? parseInt(b.asiento, 10) : null).filter(n => n !== null);
-             console.log("🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
-         }
+      if (viajeId) {
+          try {
+              const [boletosRes, viajeRes] = await Promise.all([
+                  supabaseClient.from('boletos').select('asiento').eq('viaje_id', viajeId),
+                  supabaseClient.from('viajes').select('unidad_id, capacidad').eq('id', viajeId).maybeSingle()
+              ]);
 
-         if (viajeRes.data && viajeRes.data.unidad_id) {
-             try {
-                 const { data: unidadRes } = await supabaseClient
-                     .from('unidades')
-                     .select('capacidad')
-                     .eq('id', viajeRes.data.unidad_id)
-                     .maybeSingle();
-                     
-                 if (unidadRes && unidadRes.capacidad) {
-                     viajeCapacity = parseInt(unidadRes.capacidad, 10);
-                     console.log(`🚌 Capacidad de la unidad asignada (${viajeRes.data.unidad_id}) recuperada de la BD:`, viajeCapacity);
-                 } else if (viajeRes.data.capacidad) {
-                     viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
-                 }
-             } catch (e) {
-                 console.error("Error al consultar capacidad de unidad:", e);
-                 if (viajeRes.data.capacidad) {
-                     viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
-                 }
-             }
-         } else if (viajeRes.data && viajeRes.data.capacidad) {
-             viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
-         }
-     }
+              if (boletosRes.error) {
+                  console.error("[Seats Grid] Error al traer asientos ocupados:", boletosRes.error.message);
+              } else if (boletosRes.data && Array.isArray(boletosRes.data)) {
+                  asientosOcupados = boletosRes.data.map(b => b.asiento ? parseInt(b.asiento, 10) : null).filter(n => n !== null);
+                  console.log("[Seats Grid] 🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
+              }
 
-     const totalSeats = viajeCapacity;
+              if (viajeRes.error) {
+                  console.error("[Seats Grid] Error al traer información del viaje:", viajeRes.error.message);
+              }
+
+              if (viajeRes.data) {
+                  console.log("[Seats Grid] Datos del viaje recuperados:", viajeRes.data);
+                  
+                  // Intentamos consultar la capacidad real de la unidad asignada
+                  if (viajeRes.data.unidad_id) {
+                      try {
+                          const { data: unidadRes, error: unidadErr } = await supabaseClient
+                              .from('unidades')
+                              .select('capacidad')
+                              .eq('id', viajeRes.data.unidad_id)
+                              .maybeSingle();
+                              
+                          if (unidadErr) {
+                              console.error("[Seats Grid] Error al traer unidad:", unidadErr.message);
+                          }
+                          
+                          if (unidadRes && unidadRes.capacidad !== undefined && unidadRes.capacidad !== null) {
+                              viajeCapacity = parseInt(unidadRes.capacidad, 10);
+                              console.log(`[Seats Grid] 🚌 Capacidad de la unidad (${viajeRes.data.unidad_id}) recuperada de la tabla unidades: ${viajeCapacity}`);
+                          } else if (viajeRes.data.capacidad !== undefined && viajeRes.data.capacidad !== null) {
+                              viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
+                              console.log(`[Seats Grid] 🚌 Usando capacidad del viaje como respaldo: ${viajeCapacity}`);
+                          }
+                      } catch (e) {
+                          console.error("[Seats Grid] Excepción al consultar capacidad de unidad:", e);
+                          if (viajeRes.data.capacidad !== undefined && viajeRes.data.capacidad !== null) {
+                              viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
+                          }
+                      }
+                  } else if (viajeRes.data.capacidad !== undefined && viajeRes.data.capacidad !== null) {
+                      viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
+                      console.log(`[Seats Grid] 🚌 No hay unidad_id, usando capacidad del viaje: ${viajeCapacity}`);
+                  }
+              }
+          } catch (err) {
+              console.error("[Seats Grid] Error crítico en generateSeats:", err);
+          }
+      }
+
+      // Asegurarse de que viajeCapacity sea un número válido y mayor que 0
+      if (isNaN(viajeCapacity) || viajeCapacity <= 0) {
+          viajeCapacity = 40;
+      }
+
+      console.log(`[Seats Grid] Renderizando un total de ${viajeCapacity} asientos.`);
+      const totalSeats = viajeCapacity;
      const totalRows = Math.ceil(totalSeats / 4);
      let seatNum = 1;
 
@@ -2107,6 +2133,12 @@ procesarYRenderizarViajes(data) {
             const { data: unidades, error: errU } = await supabaseClient.from('unidades').select('*');
             const { data: conductores, error: errC } = await supabaseClient.from('conductores').select('*');
             
+            // Consultar viajes con información de rutas
+            const { data: viajes, error: errV } = await supabaseClient
+                .from('viajes')
+                .select('*, rutas(origen, destino)')
+                .order('fecha_salida', { ascending: false });
+            
             // 1. Consultar quejas con información de usuario
             const { data: quejas, error: errQ } = await supabaseClient
                 .from('quejas')
@@ -2122,12 +2154,16 @@ procesarYRenderizarViajes(data) {
             if (errS) console.error("Error cargando socios:", errS);
             if (errU) console.error("Error cargando unidades:", errU);
             if (errC) console.error("Error cargando conductores:", errC);
+            if (errV) console.error("Error cargando viajes:", errV);
             if (errQ) console.error("Error cargando quejas:", errQ);
             if (errCan) console.error("Error cargando cancelaciones:", errCan);
 
             this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'], 'socio');
             this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
             this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'], 'conductor');
+            
+            // Renderizar la tabla de viajes
+            this.renderTablaViajes(viajes || []);
             
             // 3. Renderizar las quejas y solicitudes de cancelación
             this.renderTablaQuejas(quejas || []);

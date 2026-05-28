@@ -702,6 +702,7 @@
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; border-bottom: 3px solid var(--primary); color: var(--text-color); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('socios', this)">Socios</h3>
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('unidades', this)">Unidades</h3>
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('conductores', this)">Conductores</h3>
+                    <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('viajes', this)">Viajes</h3>
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center; display: flex; align-items: center; justify-content: center; gap: 5px;" onclick="app.switchAdminTab('quejas', this)">
                         Quejas
                         <span id="quejas-badge" class="badge-dot" style="display: none; background-color: #ef4444; width: 8px; height: 8px; border-radius: 50%;"></span>
@@ -801,6 +802,33 @@
                                     <td><span class="badge available">Activo</span></td>
                                     <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.openConductorModal('edit', this)">Editar</button></td>
                                 </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- VIAJES TAB -->
+                <div id="admin-viajes" class="admin-tab" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>Gestión de Viajes</h3>
+                        <button class="btn-primary" onclick="app.openViajeModal('add')">+ Nuevo Viaje</button>
+                    </div>
+                    <div class="results-table-container">
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Ruta</th>
+                                    <th>Fecha Salida</th>
+                                    <th>Hora Salida</th>
+                                    <th>Hora Llegada</th>
+                                    <th>Servicio</th>
+                                    <th>Precio</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="viajes-table-body">
+                                <tr><td colspan="9" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando viajes...</td></tr>
                             </tbody>
                         </table>
                     </div>
