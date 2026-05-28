@@ -767,7 +767,7 @@ class AppState {
          console.log(`🔍 Consultando asientos ocupados para el viaje ID: ${viajeId}`);
          const [boletosRes, viajeRes] = await Promise.all([
              supabaseClient.from('boletos').select('asiento').eq('viaje_id', viajeId),
-             supabaseClient.from('viajes').select('capacidad').eq('id', viajeId).maybeSingle()
+             supabaseClient.from('viajes').select('unidad_id, capacidad').eq('id', viajeId).maybeSingle()
          ]);
 
          if (boletosRes.error) {
@@ -777,7 +777,27 @@ class AppState {
              console.log("🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
          }
 
-         if (viajeRes.data && viajeRes.data.capacidad) {
+         if (viajeRes.data && viajeRes.data.unidad_id) {
+             try {
+                 const { data: unidadRes } = await supabaseClient
+                     .from('unidades')
+                     .select('capacidad')
+                     .eq('id', viajeRes.data.unidad_id)
+                     .maybeSingle();
+                     
+                 if (unidadRes && unidadRes.capacidad) {
+                     viajeCapacity = parseInt(unidadRes.capacidad, 10);
+                     console.log(`🚌 Capacidad de la unidad asignada (${viajeRes.data.unidad_id}) recuperada de la BD:`, viajeCapacity);
+                 } else if (viajeRes.data.capacidad) {
+                     viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
+                 }
+             } catch (e) {
+                 console.error("Error al consultar capacidad de unidad:", e);
+                 if (viajeRes.data.capacidad) {
+                     viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
+                 }
+             }
+         } else if (viajeRes.data && viajeRes.data.capacidad) {
              viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
          }
      }
