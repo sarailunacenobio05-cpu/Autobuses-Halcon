@@ -63,6 +63,14 @@ class AppState {
                 "Disfruta de nuestro servicio de atención al cliente disponible las 24 horas del día en taquilla y redes sociales para asistirte.": "Enjoy our 24/7 customer service available at the ticket office and social media to assist you.",
                 "Flexibilidad en tu Boleto": "Ticket Flexibility",
                 "Cancela o cambia de horario tu viaje fácilmente desde nuestro portal web. Mostramos la disponibilidad en tiempo real.": "Easily cancel or reschedule your trip from our web portal. We show real-time availability.",
+                "en App Store": "on App Store",
+                "en Play Store": "on Play Store",
+                "2.4 k reseñas": "2.4 k reviews",
+                "1.4 k reseñas": "1.4 k reviews",
+                "2.5 k reseñas": "2.5 k reviews",
+                "1.5 k reseñas": "1.5 k reviews",
+                "2.4 k reviews": "2.4 k reviews",
+                "1.4 k reviews": "1.4 k reviews",
                 "2. Diseño de Interfaz: Resultados de Búsqueda y Horarios": "2. Interface Design: Search Results and Schedules",
                 "Hora Salida": "Departure Time",
                 "Llegada Estimada": "Estimated Arrival",
@@ -107,7 +115,7 @@ class AppState {
                 "🔒 Confirmar y Pagar": "🔒 Confirm and Pay",
                 "4. Pantalla de Confirmación de Compra (Boleto)": "4. Purchase Confirmation Screen (Ticket)",
                 "¡Pago Exitoso!": "Successful Payment!",
-                "Tu viaje ha sido confirmado y tu boleto generado.": "Your trip has been confirmed and your ticket generated. <div class=\"ticket-details\">\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">PASAJERO (TIPO)</span>\n                                <span class=\"block-value text-blue\" id=\"ticket-passenger\">Pasajero (Adulto)</span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">FECHA DE COMPRA</span>\n                                <span class=\"block-value text-blue\" id=\"ticket-date\">28 May 2026</span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">HORA SALIDA</span>\n                                <span class=\"block-value text-blue\" id=\"ticket-time\">08:00 AM</span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">ASIENTO</span>\n                                <span class=\"block-value highlight-bg text-blue\">#<span id=\"ticket-seat\">15</span></span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">PRECIO</span>\n                                <span class=\"block-value text-blue\" id=\"ticket-price\">$0.00</span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">ESTADO</span>\n                                <span class=\"block-value text-blue\">Pagado</span>\n                            </div>\n                        </div>",
+                "Tu viaje ha sido confirmado y tu boleto generado.": "Your trip has been confirmed and your ticket generated.",
                 "Viaje Directo": "Direct Trip",
                 "PASAJERO (TIPO)": "PASSENGER (TYPE)",
                 "Magali Sarai (Adulto)": "Magali Sarai (Adult)",
@@ -1285,7 +1293,11 @@ class AppState {
         const precioEl = document.getElementById('ticket-price');
         if (precioEl) {
             const p = this.tripDetails.precioPagado || this.tripDetails.basePrice || 0;
-            precioEl.textContent = '$' + parseFloat(p).toFixed(2);
+            if (typeof this.formatCurrency === 'function') {
+                precioEl.textContent = this.formatCurrency(p);
+            } else {
+                precioEl.textContent = '$' + parseFloat(p).toFixed(2);
+            }
         }
 
         // Historial local
@@ -1671,7 +1683,21 @@ procesarYRenderizarViajes(data) {
 
         if (this.currentView === 'trips') {
             this.renderTrips();
+        } else if (this.currentView === 'results') {
+            this.renderResultadosViajes();
+        } else if (this.currentView === 'confirmation') {
+            this.setupConfirmation();
+        } else if (this.currentView === 'ayuda') {
+            this.cargarAyudaView();
         }
+    }
+
+    formatCurrency(amount) {
+        const rate = this.currentCurrency === 'USD' ? 0.0588 : 1;
+        const symbol = this.currentCurrency === 'USD' ? '$' : '$';
+        const suffix = this.currentCurrency === 'USD' ? ' USD' : ' MXN';
+        const converted = (amount * rate).toFixed(2);
+        return `${symbol}${converted}${suffix}`;
     }
 
     setCurrency(curr) {
@@ -1703,6 +1729,14 @@ procesarYRenderizarViajes(data) {
 
         if (this.currentView === 'checkout') {
             this.updateCheckoutPrice();
+        } else if (this.currentView === 'confirmation') {
+            const precioEl = document.getElementById('ticket-price');
+            if (precioEl) {
+                const p = this.tripDetails.precioPagado || this.tripDetails.basePrice || 0;
+                precioEl.textContent = this.formatCurrency(p);
+            }
+        } else if (this.currentView === 'results') {
+            this.renderResultadosViajes();
         }
     }
 
