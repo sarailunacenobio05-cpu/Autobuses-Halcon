@@ -107,7 +107,7 @@ class AppState {
                 "🔒 Confirmar y Pagar": "🔒 Confirm and Pay",
                 "4. Pantalla de Confirmación de Compra (Boleto)": "4. Purchase Confirmation Screen (Ticket)",
                 "¡Pago Exitoso!": "Successful Payment!",
-                "Tu viaje ha sido confirmado y tu boleto generado.": "Your trip has been confirmed and your ticket generated.",
+                "Tu viaje ha sido confirmado y tu boleto generado.": "Your trip has been confirmed and your ticket generated. <div class=\"ticket-details\">\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">PASAJERO (TIPO)</span>\n                                <span class=\"block-value text-blue\" id=\"ticket-passenger\">Pasajero (Adulto)</span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">FECHA DE COMPRA</span>\n                                <span class=\"block-value text-blue\" id=\"ticket-date\">28 May 2026</span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">HORA SALIDA</span>\n                                <span class=\"block-value text-blue\" id=\"ticket-time\">08:00 AM</span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">ASIENTO</span>\n                                <span class=\"block-value highlight-bg text-blue\">#<span id=\"ticket-seat\">15</span></span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">PRECIO</span>\n                                <span class=\"block-value text-blue\" id=\"ticket-price\">$0.00</span>\n                            </div>\n                            <div class=\"detail-block\">\n                                <span class=\"block-label\">ESTADO</span>\n                                <span class=\"block-value text-blue\">Pagado</span>\n                            </div>\n                        </div>",
                 "Viaje Directo": "Direct Trip",
                 "PASAJERO (TIPO)": "PASSENGER (TYPE)",
                 "Magali Sarai (Adulto)": "Magali Sarai (Adult)",
@@ -174,7 +174,7 @@ class AppState {
                 "Conductores": "Drivers",
                 "Gestión de Socios": "Partner Management",
                 "+ Nuevo Socio": "+ New Partner",
-                "Concesiones": "Concessions",
+                "Concesiones": "Concesiones",
                 "Participación (%)": "Participation (%)",
                 "Acciones": "Actions",
                 "Editar": "Edit",
@@ -976,9 +976,10 @@ class AppState {
                         <label>Tipo de Pasajero</label>
                         <select id="pass-type-${i}" style="width: 100%; padding: 0.8rem; border: 1px solid var(--border); border-radius: 8px; font-family: inherit;" onchange="if(window.app && window.app.currentView === 'checkout') window.app.updateCheckoutPrice()">
                             <option value="Adulto">Adulto</option>
-                            <option value="Niño">Niño</option>
-                            <option value="INAPAM">INAPAM</option>
-                            <option value="Estudiante">Estudiante</option>
+                            <option value="Niño">Niño (50% desc.)</option>
+                            <option value="INAPAM">INAPAM (50% desc.)</option>
+                            <option value="Estudiante">Estudiante (50% desc.)</option>
+                            <option value="Maestro">Maestro (30% desc.)</option>
                         </select>
                     </div>
                 </div>
@@ -1044,12 +1045,13 @@ class AppState {
                 const pInfo = this.tripDetails.passengerInfo[i];
                 if (pInfo) {
                     const type = pInfo.type;
-                    if (['Niño', 'INAPAM', 'Estudiante'].includes(type) || ['Child', 'Student'].includes(type)) {
-                        if (this.tripDetails.basePrice === 450) {
-                            finalBasePrice = 225;
-                        } else if (this.tripDetails.basePrice === 380) {
-                            finalBasePrice = 190;
-                        }
+                    // 50% descuento: Niño, INAPAM, Estudiante
+                    if (['Niño', 'INAPAM', 'Estudiante', 'Child', 'Student'].includes(type)) {
+                        finalBasePrice = this.tripDetails.basePrice * 0.5;
+                    }
+                    // 30% descuento: Maestro
+                    else if (type === 'Maestro' || type === 'Teacher') {
+                        finalBasePrice = this.tripDetails.basePrice * 0.7;
                     }
                 }
                 total += finalBasePrice;
@@ -1073,10 +1075,10 @@ class AppState {
         // 1. Registramos la compra real en Supabase UNA SOLA VEZ por compra
         if (!this.compraGuardada) {
             await this.guardarCompraEnBaseDeDatos();
-            this.compraGuardada = true; // Marcar como guardada para evitar duplicados
+            this.compraGuardada = true;
         }
         
-        // 2. Recuperamos los asientos del arreglo activo o del respaldo seguro en disco
+        // 2. Asientos a mostrar
         const asientosPintar = (this.selectedSeats && this.selectedSeats.length > 0)
             ? this.selectedSeats.join(', ')
             : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]).join(', ');
@@ -1084,31 +1086,49 @@ class AppState {
         document.getElementById('ticket-seat').textContent = asientosPintar;
         document.getElementById('ticket-time').textContent = this.tripDetails.time || '08:00 AM';
         
-        // 3. Procesar y mostrar la fecha del viaje de forma elegante
-        const travelDate = this.tripDetails.fecha;
-        let dateToShow;
-        if (travelDate) {
-            const parts = travelDate.split('-');
-            if (parts.length === 3) {
-                dateToShow = new Date(parts[0], parts[1] - 1, parts[2]);
-            }
-        }
-        if (!dateToShow) {
-            dateToShow = new Date();
-        }
-        
+        // 3. FECHA DE COMPRA = HOY (no la fecha del viaje)
+        const hoy = new Date();
         const options = { day: 'numeric', month: 'short', year: 'numeric' };
-        document.getElementById('ticket-date').textContent = dateToShow.toLocaleDateString(this.currentLang === 'en' ? 'en-US' : 'es-MX', options);
+        document.getElementById('ticket-date').textContent = hoy.toLocaleDateString(
+            this.currentLang === 'en' ? 'en-US' : 'es-MX', options
+        );
 
-        // 4. Validar y renderizar los nombres de los pasajeros en el boleto
+        // 4. ORIGEN y DESTINO dinámicos
+        const origenAbrev = (this.tripDetails.origen || '').split(',')[0].trim().toUpperCase().slice(0,4);
+        const destinoAbrev = (this.tripDetails.destino || '').split(',')[0].trim().toUpperCase().slice(0,4);
+        const origenNombre = this.tripDetails.origen || 'Origen';
+        const destinoNombre = this.tripDetails.destino || 'Destino';
+
+        const origenCodeEl = document.querySelector('#confirmation-view .route-point:first-child .point-code');
+        const origenNameEl = document.querySelector('#confirmation-view .route-point:first-child .point-name');
+        const destinoCodeEl = document.querySelector('#confirmation-view .route-point.text-right .point-code');
+        const destinoNameEl = document.querySelector('#confirmation-view .route-point.text-right .point-name');
+        if (origenCodeEl) origenCodeEl.textContent = origenAbrev;
+        if (origenNameEl) origenNameEl.textContent = origenNombre;
+        if (destinoCodeEl) destinoCodeEl.textContent = destinoAbrev;
+        if (destinoNameEl) destinoNameEl.textContent = destinoNombre;
+
+        // 5. PASAJERO(S) — nombre e info real
         if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo) && this.tripDetails.passengerInfo.length > 0) {
             const namesAndTypes = this.tripDetails.passengerInfo.map(p => `${p.name} (${p.type})`).join(', ');
             document.getElementById('ticket-passenger').textContent = namesAndTypes;
+        } else if (this.tripDetails.pasajeroNombre) {
+            // Viene de "Ver Boleto" en Mis Viajes
+            document.getElementById('ticket-passenger').textContent = this.tripDetails.pasajeroNombre;
         } else {
             document.getElementById('ticket-passenger').textContent = this.currentLang === 'en' ? 'Main Passenger (Adult)' : 'Pasajero Principal (Adulto)';
         }
 
-        // 5. Agregar el viaje al historial local de viajes de la cuenta del usuario
+        // 6. PRECIO en el boleto
+        const precioEl = document.getElementById('ticket-price');
+        if (precioEl) {
+            const precioMostrar = this.tripDetails.precioPagado
+                ? `$${parseFloat(this.tripDetails.precioPagado).toFixed(2)}`
+                : (this.tripDetails.basePrice ? `$${parseFloat(this.tripDetails.basePrice).toFixed(2)}` : '$0.00');
+            precioEl.textContent = precioMostrar;
+        }
+
+        // 7. Agregar al historial local (solo si no existe)
         if (this.tripDetails.origen && this.tripDetails.destino && this.tripDetails.fecha) {
             const newTrip = {
                 route: `${this.tripDetails.origen} ➔ ${this.tripDetails.destino}`,
@@ -1116,13 +1136,11 @@ class AppState {
                 seats: asientosPintar,
                 status: 'Activo'
             };
-            
-            const alreadyExists = this.trips.some(t => 
-                t.route === newTrip.route && 
-                t.date === newTrip.date && 
+            const alreadyExists = this.trips.some(t =>
+                t.route === newTrip.route &&
+                t.date === newTrip.date &&
                 t.seats === newTrip.seats
             );
-            
             if (!alreadyExists) {
                 this.trips.push(newTrip);
             }
@@ -1307,16 +1325,18 @@ async cargarMisViajes() {
 }
 procesarYRenderizarViajes(data) {
     this.trips = data.map(boleto => {
-        // Accedemos a los datos anidados del JOIN
         const viaje = boleto.viajes || {};
         const ruta = viaje.rutas || {};
         
         return {
-            // Concatenamos origen y destino para formar la ruta
-            route: `${ruta.origen || 'N/A'} ---> ${ruta.destino || 'N/A'}`,
-            date: viaje.fecha_salida || "2026-05-24",
+            route: `${ruta.origen || 'N/A'} ➔ ${ruta.destino || 'N/A'}`,
+            date: viaje.fecha_salida || '',
             seats: boleto.asiento,
-            status: boleto.estado // 'Pagado' en tu tabla boletos, renderTrips espera 'Activo'
+            status: boleto.estado,
+            precio: boleto.precio_pagado || 0,
+            // Guardamos origen/destino por separado para viewTicketDetails
+            origen: ruta.origen || 'N/A',
+            destino: ruta.destino || 'N/A'
         };
     });
 
@@ -1519,7 +1539,7 @@ procesarYRenderizarViajes(data) {
                     <td>${formattedDate}</td>
                     <td>${trip.seats}</td>
                     <td><span class="badge available">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span></td>
-                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
+                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
                 `;
                 activosBody.appendChild(tr);
             }
@@ -1544,13 +1564,21 @@ procesarYRenderizarViajes(data) {
         return dateObj.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', options);
     }
 
-    viewTicketDetails(route, date, seats) {
-        const parts = route.split(' ➔ ');
-        this.tripDetails.origen = parts[0] || 'Oaxaca';
-        this.tripDetails.destino = parts[1] || 'CDMX';
+    viewTicketDetails(route, date, seats, precio, origen, destino) {
+        // Usamos origen/destino directamente si vienen, si no parseamos el route
+        if (origen && destino) {
+            this.tripDetails.origen = origen;
+            this.tripDetails.destino = destino;
+        } else {
+            const parts = route.split(' ➔ ');
+            this.tripDetails.origen = parts[0] || 'Origen';
+            this.tripDetails.destino = parts[1] || 'Destino';
+        }
         this.tripDetails.fecha = date;
-        this.selectedSeats = seats.split(', ');
-        this.tripDetails.passengerInfo = null; // reset to show default passenger on history ticket
+        this.tripDetails.precioPagado = precio || 0;
+        this.selectedSeats = String(seats).split(', ');
+        this.tripDetails.passengerInfo = null;
+        this.tripDetails.pasajeroNombre = null; // se resetea, sin info de pasajero en historial
 
         this.navigate('confirmation');
     }
