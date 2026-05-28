@@ -3366,21 +3366,7 @@ async handleConductorSubmit(e) {
         });
     }
 
-    // ─── Helper: send email via EmailJS with PDF attachment ──────────────────
-    async _sendViaEmailJS(templateId, toEmail, templateParams, pdfBase64, pdfFilename) {
-        if (typeof emailjs === 'undefined') {
-            throw new Error('EmailJS library not loaded');
-        }
-        const params = {
-            ...templateParams,
-            to_email: toEmail,
-            pdf_attachment: pdfBase64,   // requires "Attachments" configured in EmailJS template
-            pdf_filename: pdfFilename
-        };
-        const response = await emailjs.send(EMAILJS_SERVICE_ID, templateId, params);
-        console.log('📧 EmailJS response:', response);
-        return response;
-    }
+
 
     async sendEmail() {
         const en = this.currentLang === 'en';
