@@ -3008,7 +3008,7 @@ procesarYRenderizarViajes(data) {
         const origen  = ruta.origen  || '';
         const destino = ruta.destino || '';
         const fecha   = viaje.fecha_salida || '';
-        const precio  = parseFloat(boleto.precio || 0).toFixed(2);
+        const precio  = parseFloat(boleto.precio_pagado || 0).toFixed(2);
         const folio   = `HAL-REF-${boleto.id}-${Math.floor(1000 + Math.random() * 9000)}`;
         const passengerName = [boleto.nombre_pasajero, boleto.ApellidoP, boleto.ApellidoM]
             .filter(Boolean).join(' ') || 'Pasajero';
@@ -3746,7 +3746,7 @@ async handleConductorSubmit(e) {
 
         const viaje = boleto.viajes || {};
         const ruta = viaje.rutas || {};
-        const precioOriginal = parseFloat(boleto.precio || 0).toFixed(2);
+        const precioOriginal = parseFloat(boleto.precio_pagado || 0).toFixed(2);
         const folio = `HAL-REF-${boleto.id}-${Math.floor(1000 + Math.random() * 9000)}`;
 
         const isEn = this.currentLang === 'en';
