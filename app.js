@@ -3044,8 +3044,7 @@ procesarYRenderizarViajes(data) {
             jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
         };
         try {
-            const pdfBlob   = await html2pdf().set(opt).from(receiptEl).output('blob');
-            const pdfBase64 = await this._blobToBase64(pdfBlob);
+            const pdfBlob = await html2pdf().set(opt).from(receiptEl).output('blob');
             document.body.removeChild(receiptEl);
 
             await this._sendViaEmailJS(
@@ -3058,7 +3057,7 @@ procesarYRenderizarViajes(data) {
                     precio: `$${precio} MXN`,
                     folio
                 },
-                pdfBase64,
+                pdfBlob,
                 `Cancelacion_Boleto_${boleto.id}.pdf`
             );
         } catch (err) {
@@ -3295,6 +3294,41 @@ async handleConductorSubmit(e) {
         }
     }
 
+    // Upload PDF blob to Supabase Storage and return public URL
+    async _uploadPDFToStorage(pdfBlob, filename) {
+        if (typeof supabaseClient === 'undefined') throw new Error('Supabase not loaded');
+        const path = `tickets/${Date.now()}_${filename}`;
+        const { error: uploadErr } = await supabaseClient.storage
+            .from('boletos')
+            .upload(path, pdfBlob, { contentType: 'application/pdf', upsert: true });
+        if (uploadErr) throw new Error('Storage upload failed: ' + uploadErr.message);
+        const { data: urlData } = supabaseClient.storage.from('boletos').getPublicUrl(path);
+        return urlData.publicUrl;
+    }
+
+    async _sendViaEmailJS(templateId, toEmail, templateParams, pdfBlob, pdfFilename) {
+        if (typeof emailjs === 'undefined') throw new Error('EmailJS library not loaded');
+
+        // Upload PDF to Supabase Storage → get public download URL
+        let pdfUrl = '';
+        try {
+            pdfUrl = await this._uploadPDFToStorage(pdfBlob, pdfFilename);
+            console.log('📦 PDF uploaded to Storage:', pdfUrl);
+        } catch (storageErr) {
+            console.warn('Storage upload failed, sending without PDF link:', storageErr);
+        }
+
+        const params = {
+            ...templateParams,
+            to_email: toEmail,
+            pdf_url: pdfUrl,          // download link in email template
+            pdf_filename: pdfFilename
+        };
+        const response = await emailjs.send(EMAILJS_SERVICE_ID, templateId, params);
+        console.log('📧 EmailJS response:', response);
+        return response;
+    }
+
     downloadPDF() {
         const ticketElement = document.querySelector('.ticket-container');
         if (!ticketElement) return;
@@ -3418,11 +3452,10 @@ async handleConductorSubmit(e) {
                 jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
             };
 
-            const pdfBlob   = await html2pdf().set(opt).from(ticketElement).output('blob');
-            const pdfBase64 = await this._blobToBase64(pdfBlob);
+            const pdfBlob = await html2pdf().set(opt).from(ticketElement).output('blob');
             console.log('📄 PDF generado, tamaño:', pdfBlob.size, 'bytes');
 
-            // ── 5. Send via EmailJS ──────────────────────────────────────────
+            // ── 5. Upload to Storage & send via EmailJS ──────────────────────
             await this._sendViaEmailJS(
                 EMAILJS_TICKET_TPL,
                 emailClean,
@@ -3434,7 +3467,7 @@ async handleConductorSubmit(e) {
                     precio,
                     folio
                 },
-                pdfBase64,
+                pdfBlob,
                 'boleto-halcon.pdf'
             );
 
