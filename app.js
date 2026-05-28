@@ -627,6 +627,9 @@ class AppState {
     if (viewId === 'admin') {
         this.cargarDatosAdmin(); // Ahora sí se llamará correctamente
     }
+    if (viewId === 'ayuda') {
+        this.cargarAyudaView();
+    }
     
     if (viewId === 'results') {
         const pasEl = document.getElementById('pasajeros');
@@ -1946,35 +1949,334 @@ procesarYRenderizarViajes(data) {
         alert(this.currentLang === 'en' ? 'You have successfully logged out.' : 'Ha cerrado sesión exitosamente.');
         this.navigate('home');
     }*/
+
     async cargarDatosAdmin() {
-    console.log("🔄 Ejecutando cargarDatosAdmin...");
-    
-    try {
-        const { data: socios, error: errS } = await supabaseClient.from('socios').select('*');
-        const { data: unidades, error: errU } = await supabaseClient.from('unidades').select('*');
-        const { data: conductores, error: errC } = await supabaseClient.from('conductores').select('*');
-        const { data: viajes, error: errV } = await supabaseClient
-            .from('viajes')
-            .select('*, rutas(origen, destino)')
-            .order('fecha_salida', { ascending: false });
+        console.log("🔄 Ejecutando cargarDatosAdmin...");
+        
+        try {
+            const { data: socios, error: errS } = await supabaseClient.from('socios').select('*');
+            const { data: unidades, error: errU } = await supabaseClient.from('unidades').select('*');
+            const { data: conductores, error: errC } = await supabaseClient.from('conductores').select('*');
+            
+            // 1. Consultar quejas con información de usuario
+            const { data: quejas, error: errQ } = await supabaseClient
+                .from('quejas')
+                .select('*, usuarios(nombre, email)')
+                .order('fecha_creacion', { ascending: false });
 
-        if (errS) console.error("Error cargando socios:", errS);
-        if (errU) console.error("Error cargando unidades:", errU);
-        if (errC) console.error("Error cargando conductores:", errC);
-        if (errV) console.error("Error cargando viajes:", errV);
+            // 2. Consultar boletos con solicitud de cancelación
+            const { data: cancelaciones, error: errCan } = await supabaseClient
+                .from('boletos')
+                .select('*, viajes(fecha_salida, rutas(origen, destino))')
+                .eq('estado', 'Solicitado Cancelar');
 
-        console.log("Socios recibidos:", socios);
-        console.log("Unidades recibidas:", unidades);
-        console.log("Conductores recibidos:", conductores);
-        console.log("Viajes recibidos:", viajes);
+            if (errS) console.error("Error cargando socios:", errS);
+            if (errU) console.error("Error cargando unidades:", errU);
+            if (errC) console.error("Error cargando conductores:", errC);
+            if (errQ) console.error("Error cargando quejas:", errQ);
+            if (errCan) console.error("Error cargando cancelaciones:", errCan);
 
-        this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'], 'socio');
-        this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
-        this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'], 'conductor');
-        this.renderTablaViajes(viajes || []);
+            this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'], 'socio');
+            this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
+            this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'], 'conductor');
+            
+            // 3. Renderizar las quejas y solicitudes de cancelación
+            this.renderTablaQuejas(quejas || []);
+            this.renderTablaCancelaciones(cancelaciones || []);
+
+            // 4. Mostrar insignia de notificación (punto rojo) si hay quejas no leídas
+            const unreadCount = quejas ? quejas.filter(q => !q.leido).length : 0;
+            const badgeEl = document.getElementById('quejas-badge');
+            if (badgeEl) {
+                badgeEl.style.display = unreadCount > 0 ? 'inline-block' : 'none';
+            }
 
         } catch (e) {
             console.error("Error crítico en cargarDatosAdmin:", e);
+        }
+    }
+
+    async enviarQueja() {
+        const tipoEl = document.getElementById('queja-tipo');
+        const descEl = document.getElementById('queja-descripcion');
+        if (!tipoEl || !descEl) return;
+        
+        const tipo = tipoEl.value;
+        const descripcion = descEl.value.trim();
+        
+        if (!descripcion) {
+            alert(this.currentLang === 'en' ? "Please describe the incident." : "Por favor, describa detalladamente la situación.");
+            return;
+        }
+        
+        const userId = localStorage.getItem('usuario_id_activo');
+        
+        console.log("🚀 Enviando queja...", { tipo, descripcion, userId });
+        
+        const { error } = await supabaseClient
+            .from('quejas')
+            .insert([{
+                usuario_id: userId ? parseInt(userId, 10) : null,
+                tipo_reporte: tipo,
+                descripcion: descripcion,
+                leido: false
+            }]);
+            
+        if (error) {
+            console.error("Error al enviar queja:", error);
+            alert(this.currentLang === 'en' ? "Error sending complaint: " + error.message : "Error al enviar la queja: " + error.message);
+            return;
+        }
+        
+        alert(this.currentLang === 'en' ? "Complaint registered successfully. We will follow up shortly." : "Queja registrada exitosamente. Le daremos seguimiento pronto.");
+        descEl.value = ''; // Limpiar campo
+        
+        if (this.isAdmin) {
+            await this.cargarDatosAdmin();
+        }
+    }
+
+    async cargarAyudaView() {
+        const userId = localStorage.getItem('usuario_id_activo');
+        const container = document.getElementById('cancelacion-boletos-container');
+        if (!container) return;
+        
+        if (!userId) {
+            container.innerHTML = `<p style="color: var(--gray-dark); margin-top: 10px;">${this.currentLang === 'en' ? 'Please log in to request ticket cancellations.' : 'Por favor inicia sesión para solicitar la cancelación de un boleto.'}</p>`;
+            return;
+        }
+        
+        container.innerHTML = `<p style="color: var(--gray-dark); margin-top: 10px;">${this.currentLang === 'en' ? 'Loading active tickets...' : 'Cargando boletos activos...'}</p>`;
+        
+        const { data, error } = await supabaseClient
+            .from('boletos')
+            .select(`
+                *,
+                viajes (
+                    fecha_salida,
+                    rutas (
+                        origen,
+                        destino
+                    )
+                )
+            `)
+            .eq('usuario_id', parseInt(userId, 10))
+            .in('estado', ['Pagado', 'Solicitado Cancelar']);
+            
+        if (error) {
+            console.error("Error al cargar boletos cancelables:", error);
+            container.innerHTML = `<p style="color: var(--error); margin-top: 10px;">${this.currentLang === 'en' ? 'Error loading tickets.' : 'Error al cargar los boletos.'}</p>`;
+            return;
+        }
+        
+        if (!data || data.length === 0) {
+            container.innerHTML = `<p style="color: var(--gray-dark); margin-top: 10px;">${this.currentLang === 'en' ? 'You do not have any active tickets.' : 'No tienes boletos activos para cancelar.'}</p>`;
+            return;
+        }
+        
+        let html = `<div style="display: grid; gap: 10px; margin-top: 15px;">`;
+        data.forEach(boleto => {
+            const viaje = boleto.viajes || {};
+            const ruta = viaje.rutas || {};
+            const isRequested = boleto.estado === 'Solicitado Cancelar';
+            
+            const statusLabel = isRequested 
+                ? `<span class="badge" style="background:#fff3cd;color:#856404;font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Cancellation Requested' : 'Cancelación Solicitada'}</span>`
+                : `<span class="badge available" style="font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span>`;
+            
+            const buttonHtml = isRequested
+                ? `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 11px;">${this.currentLang === 'en' ? 'Requested' : 'Solicitado'}</button>`
+                : `<button class="btn-secondary" style="padding: 5px 10px; font-size: 11px; background-color: var(--error, #ef4444); color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.solicitarCancelacionBoleto(${boleto.id})">${this.currentLang === 'en' ? 'Request Cancellation' : 'Solicitar Cancelación'}</button>`;
+            
+            html += `
+                <div style="background: var(--bg-card, #f8f9fa); border: 1px solid var(--gray-medium); border-radius: 8px; padding: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-sm);">
+                    <div>
+                        <div style="font-weight: bold; font-size: 0.95rem; color: var(--text-color);">${ruta.origen || 'N/A'} ➔ ${ruta.destino || 'N/A'}</div>
+                        <div style="font-size: 0.85rem; color: var(--gray-dark); margin: 3px 0;">
+                            <strong>${this.currentLang === 'en' ? 'Date' : 'Fecha'}:</strong> ${this.formatTripDate(viaje.fecha_salida, this.currentLang)} | 
+                            <strong>${this.currentLang === 'en' ? 'Seat' : 'Asiento'}:</strong> ${boleto.asiento} | 
+                            <strong>${this.currentLang === 'en' ? 'Passenger' : 'Pasajero'}:</strong> ${boleto.nombre_pasajero || 'Principal'}
+                        </div>
+                        <div>${statusLabel}</div>
+                    </div>
+                    <div>
+                        ${buttonHtml}
+                    </div>
+                </div>
+            `;
+        });
+        html += `</div>`;
+        container.innerHTML = html;
+    }
+
+    async solicitarCancelacionBoleto(id) {
+        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to request cancellation for this ticket?" : "¿Está seguro de que desea solicitar la cancelación de este boleto?")) return;
+        
+        console.log("🚀 Enviando solicitud de cancelación para boleto ID:", id);
+        
+        const { error } = await supabaseClient
+            .from('boletos')
+            .update({ estado: 'Solicitado Cancelar' })
+            .eq('id', id);
+            
+        if (error) {
+            console.error("Error al solicitar cancelación:", error);
+            alert("Error: " + error.message);
+        } else {
+            alert(this.currentLang === 'en' ? "Cancellation requested successfully! The administrator will review it shortly." : "¡Solicitud de cancelación enviada con éxito! El administrador la revisará a la brevedad.");
+            await this.cargarAyudaView();
+        }
+    }
+
+    renderTablaQuejas(quejas) {
+        const tbody = document.getElementById('quejas-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        
+        if (!quejas || quejas.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay quejas o sugerencias registradas.</td></tr>';
+            return;
+        }
+        
+        quejas.forEach(q => {
+            const usuarioInfo = q.usuarios ? `${q.usuarios.nombre} (${q.usuarios.email})` : 'Invitado';
+            const estadoBadge = q.leido 
+                ? `<span class="badge available">${this.currentLang === 'en' ? 'Read' : 'Leído'}</span>`
+                : `<span class="badge sold-out" style="background-color: #ef4444; color: white;">${this.currentLang === 'en' ? 'New' : 'Nuevo'}</span>`;
+            
+            const actionBtn = q.leido 
+                ? '' 
+                : `<button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; margin-right: 5px;" onclick="app.marcarQuejaLeida(${q.id})">${this.currentLang === 'en' ? 'Mark as Read' : 'Leído'}</button>`;
+            
+            const fechaStr = q.fecha_creacion ? new Date(q.fecha_creacion).toLocaleString(this.currentLang === 'en' ? 'en-US' : 'es-MX') : '-';
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${q.id}</td>
+                <td><strong>${usuarioInfo}</strong></td>
+                <td>${q.tipo_reporte}</td>
+                <td style="max-width: 250px; white-space: normal; word-wrap: break-word;">${q.descripcion}</td>
+                <td>${fechaStr}</td>
+                <td>${estadoBadge}</td>
+                <td>
+                    ${actionBtn}
+                    <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; background-color: #ef4444; color: white; border: none;" onclick="app.eliminarQueja(${q.id})">${this.currentLang === 'en' ? 'Delete' : 'Eliminar'}</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    renderTablaCancelaciones(cancelaciones) {
+        const tbody = document.getElementById('cancelaciones-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        
+        if (!cancelaciones || cancelaciones.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay solicitudes de cancelación pendientes.</td></tr>';
+            return;
+        }
+        
+        cancelaciones.forEach(c => {
+            const viaje = c.viajes || {};
+            const ruta = viaje.rutas ? `${viaje.rutas.origen} ➔ ${viaje.rutas.destino}` : 'Desconocida';
+            const pasajero = `${c.nombre_pasajero || 'Principal'} (${c.tipo_pasajero || 'Adulto'})`;
+            const fechaViaje = viaje.fecha_salida ? this.formatTripDate(viaje.fecha_salida, this.currentLang) : '-';
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${c.id}</td>
+                <td><strong>${pasajero}</strong></td>
+                <td>${ruta}</td>
+                <td>${fechaViaje}</td>
+                <td>${c.asiento}</td>
+                <td>$${parseFloat(c.precio_pagado || 0).toFixed(2)}</td>
+                <td>
+                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #ef4444; border: none;" onclick="app.procesarCancelacionAdmin(${c.id})">${this.currentLang === 'en' ? 'Approve & Delete' : 'Aprobar y Eliminar'}</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async marcarQuejaLeida(id) {
+        console.log("🚀 Marcando queja como leída ID:", id);
+        const { error } = await supabaseClient
+            .from('quejas')
+            .update({ leido: true })
+            .eq('id', id);
+            
+        if (error) {
+            console.error("Error al marcar queja como leída:", error);
+            alert("Error: " + error.message);
+        } else {
+            await this.cargarDatosAdmin();
+        }
+    }
+
+    async eliminarQueja(id) {
+        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to delete this complaint?" : "¿Está seguro de que desea eliminar esta queja?")) return;
+        
+        console.log("🚀 Eliminando queja ID:", id);
+        const { error } = await supabaseClient
+            .from('quejas')
+            .delete()
+            .eq('id', id);
+            
+        if (error) {
+            console.error("Error al eliminar queja:", error);
+            alert("Error: " + error.message);
+        } else {
+            await this.cargarDatosAdmin();
+        }
+    }
+
+    async procesarCancelacionAdmin(id) {
+        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to approve this cancellation? This will permanently delete the ticket and free up the seat." : "¿Está seguro de que desea aprobar esta cancelación? Esto eliminará el boleto permanentemente de la base de datos y liberará el asiento.")) return;
+        
+        console.log("🚀 Eliminando boleto cancelado ID:", id);
+        const { error } = await supabaseClient
+            .from('boletos')
+            .delete()
+            .eq('id', id);
+            
+        if (error) {
+            console.error("Error al eliminar boleto:", error);
+            alert("Error: " + error.message);
+        } else {
+            alert(this.currentLang === 'en' ? "Cancellation approved and seat freed up successfully!" : "¡Cancelación aprobada y asiento liberado con éxito!");
+            await this.cargarDatosAdmin();
+        }
+    }
+
+    switchQuejasSubTab(subTabId) {
+        const quejasBtn = document.getElementById('subtab-quejas-btn');
+        const cancelBtn = document.getElementById('subtab-cancelaciones-btn');
+        const quejasContent = document.getElementById('quejas-subtab-content');
+        const cancelContent = document.getElementById('cancelaciones-subtab-content');
+        
+        if (subTabId === 'quejas') {
+            if (quejasContent) quejasContent.style.display = 'block';
+            if (cancelContent) cancelContent.style.display = 'none';
+            if (quejasBtn) {
+                quejasBtn.style.borderBottom = '2px solid var(--primary)';
+                quejasBtn.style.color = 'var(--text-color)';
+            }
+            if (cancelBtn) {
+                cancelBtn.style.borderBottom = 'none';
+                cancelBtn.style.color = 'var(--gray-dark)';
+            }
+        } else {
+            if (quejasContent) quejasContent.style.display = 'none';
+            if (cancelContent) cancelContent.style.display = 'block';
+            if (quejasBtn) {
+                quejasBtn.style.borderBottom = 'none';
+                quejasBtn.style.color = 'var(--gray-dark)';
+            }
+            if (cancelBtn) {
+                cancelBtn.style.borderBottom = '2px solid var(--primary)';
+                cancelBtn.style.color = 'var(--text-color)';
+            }
         }
     }
 

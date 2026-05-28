@@ -516,7 +516,10 @@
                 </div>
                 <div class="help-box mb-4">
                     <h3>¿Cómo puedo cancelar mi boleto?</h3>
-                    <p>Puedes cancelarlo desde nuestro portal web o app con 2 horas de anticipación.</p>
+                    <p class="mb-2">Puedes solicitar la cancelación de tus boletos activos aquí. El administrador revisará y procesará la eliminación del boleto para liberar tu asiento.</p>
+                    <div id="cancelacion-boletos-container">
+                        <!-- Dynamic active tickets will be loaded here -->
+                    </div>
                 </div>
                 
                 <div class="login-box">
@@ -525,7 +528,7 @@
                     
                     <div class="input-group-auth">
                         <label>Tipo de Reporte</label>
-                        <select style="width: 100%; padding: 0.8rem; border: 1px solid var(--gray-medium); border-radius: 8px; font-family: inherit;">
+                        <select id="queja-tipo" style="width: 100%; padding: 0.8rem; border: 1px solid var(--gray-medium); border-radius: 8px; font-family: inherit;">
                             <option value="Servicio">Servicio al Cliente</option>
                             <option value="Retraso">Retraso de Unidad</option>
                             <option value="Limpieza">Limpieza</option>
@@ -536,10 +539,10 @@
                     
                     <div class="input-group-auth mt-3">
                         <label>Descripción del incidente</label>
-                        <textarea placeholder="Describe detalladamente la situación..." style="width: 100%; padding: 0.8rem; border: 1px solid var(--gray-medium); border-radius: 8px; font-family: inherit; min-height: 100px; resize: vertical;"></textarea>
+                        <textarea id="queja-descripcion" placeholder="Describe detalladamente la situación..." style="width: 100%; padding: 0.8rem; border: 1px solid var(--gray-medium); border-radius: 8px; font-family: inherit; min-height: 100px; resize: vertical;"></textarea>
                     </div>
                     
-                    <button class="btn-primary full-width mt-4" onclick="alert('Queja registrada exitosamente. Le daremos seguimiento pronto.')">Enviar Reporte</button>
+                    <button class="btn-primary full-width mt-4" onclick="app.enviarQueja()">Enviar Reporte</button>
                 </div>
             </div>
         </div>
@@ -662,6 +665,10 @@
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; border-bottom: 3px solid var(--primary); color: var(--text-color); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('socios', this)">Socios</h3>
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('unidades', this)">Unidades</h3>
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('conductores', this)">Conductores</h3>
+                    <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center; display: flex; align-items: center; justify-content: center; gap: 5px;" onclick="app.switchAdminTab('quejas', this)">
+                        Quejas
+                        <span id="quejas-badge" class="badge-dot" style="display: none; background-color: #ef4444; width: 8px; height: 8px; border-radius: 50%;"></span>
+                    </h3>
                 </div>
 
                 <!-- SOCIOS TAB -->
@@ -757,6 +764,57 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+                <!-- QUEJAS Y CANCELACIONES TAB -->
+                <div id="admin-quejas" class="admin-tab" style="display: none;">
+                    <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--gray-light);">
+                        <h4 id="subtab-quejas-btn" style="margin-bottom: 0; padding-bottom: 0.5rem; border-bottom: 2px solid var(--primary); color: var(--text-color); cursor: pointer; font-size: 1rem;" onclick="app.switchQuejasSubTab('quejas')">Quejas y Sugerencias</h4>
+                        <h4 id="subtab-cancelaciones-btn" style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; font-size: 1rem;" onclick="app.switchQuejasSubTab('cancelaciones')">Solicitudes de Cancelación</h4>
+                    </div>
+
+                    <!-- SUB-TAB QUEJAS -->
+                    <div id="quejas-subtab-content">
+                        <div class="results-table-container">
+                            <table class="results-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Usuario</th>
+                                        <th>Tipo Reporte</th>
+                                        <th>Descripción</th>
+                                        <th>Fecha</th>
+                                        <th>Estado</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="quejas-table-body">
+                                    <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando quejas...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB CANCELACIONES -->
+                    <div id="cancelaciones-subtab-content" style="display: none;">
+                        <div class="results-table-container">
+                            <table class="results-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID Boleto</th>
+                                        <th>Pasajero</th>
+                                        <th>Ruta</th>
+                                        <th>Fecha Viaje</th>
+                                        <th>Asiento</th>
+                                        <th>Precio</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cancelaciones-table-body">
+                                    <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando solicitudes de cancelación...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
