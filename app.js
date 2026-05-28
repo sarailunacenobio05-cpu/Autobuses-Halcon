@@ -236,75 +236,75 @@ class AppState {
         this.init();
     }
     async handleRegister() {
-    const emailEl = document.getElementById('reg-email');
-    const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
-    const passwordEl = document.getElementById('reg-password');
-    const password = passwordEl ? passwordEl.value : '';
-    const nameEl = document.getElementById('reg-name');
-    const name = nameEl ? nameEl.value : '';
+        const nameEl = document.getElementById('reg-name');
+        const nombre = nameEl ? nameEl.value.trim() : '';
+        const emailEl = document.getElementById('reg-email');
+        const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+        const phoneEl = document.getElementById('reg-phone');
+        const telefono = phoneEl ? phoneEl.value.trim() : '';
+        const birthdateEl = document.getElementById('reg-birthdate');
+        const fecha_nacimiento = birthdateEl ? birthdateEl.value : null;
+        const passwordEl = document.getElementById('reg-password');
+        const password = passwordEl ? passwordEl.value : '';
 
-    // Esto crea al usuario en el sistema de Auth de Supabase
-    const { data, error } = await supabaseClient.auth.signUp({
-        email: email,
-        password: password,
-        options: {
-            data: { nombre: name } // guardas el nombre extra
+        if (!nombre || !email || !password) {
+            alert(this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.');
+            return;
         }
-    });
 
-    if (error) {
-        alert("Error al registrar: " + error.message);
-        return;
+        console.log("🚀 Registrando usuario en la tabla 'usuarios'...", { nombre, email });
+
+        // Insertamos usando exactamente los nombres de tu tabla SQL
+        const { data, error } = await supabaseClient
+            .from('usuarios')
+            .insert([
+                { 
+                    nombre: nombre, 
+                    email: email, 
+                    telefono: telefono ? telefono : null, 
+                    fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null, // Evita errores si va vacío
+                    password: password,
+                    rol: 'user' // Coincide con tu DEFAULT 'user' de la tabla
+                }
+            ])
+            .select();
+
+        if (error) {
+            console.error("❌ Error al registrar en Supabase:", error);
+            alert(this.currentLang === 'en' ? 'Error creating account: ' + error.message : 'Error al crear la cuenta: ' + error.message);
+            return;
+        }
+
+        console.log("🎉 Usuario registrado exitosamente:", data);
+
+        // Limpiamos los campos tras registrarse con éxito
+        if (nameEl) nameEl.value = '';
+        if (emailEl) emailEl.value = '';
+        if (phoneEl) phoneEl.value = '';
+        if (birthdateEl) birthdateEl.value = '';
+        if (passwordEl) passwordEl.value = '';
+
+        // Auto login
+        const usuarioRegistrado = (data && data.length > 0) ? data[0] : null;
+        if (usuarioRegistrado) {
+            localStorage.setItem('usuario_id_activo', usuarioRegistrado.id);
+            localStorage.setItem('usuario_nombre_activo', usuarioRegistrado.nombre);
+        }
+
+        this.isAdmin = false;
+        this.isLoggedIn = true;
+        this.toggleNavForLogin(true);
+
+        alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
+        
+        if (this.pendingSearch) {
+            this.pendingSearch = false;
+            await this.buscarViajesEnBaseDeDatos();
+            this.navigate('results');
+        } else {
+            this.navigate('home');
+        }
     }
-
-    // Limpiamos los campos tras registrarse con éxito
-    if (nameEl) nameEl.value = '';
-    if (emailEl) emailEl.value = '';
-    const phoneEl = document.getElementById('reg-phone');
-    if (phoneEl) phoneEl.value = '';
-    const birthdateEl = document.getElementById('reg-birthdate');
-    if (birthdateEl) birthdateEl.value = '';
-    if (passwordEl) passwordEl.value = '';
-
-    alert("Cuenta creada. Revisa tu correo o inicia sesión.");
-}
-     /*async handleRegister() {
-    const nombre = document.getElementById('reg-name')?.value;
-    const email = document.getElementById('reg-email')?.value.trim().toLowerCase();
-    const telefono = document.getElementById('reg-phone')?.value;
-    const fecha_nacimiento = document.getElementById('reg-birthdate')?.value;
-    const password = document.getElementById('reg-password')?.value;
-
-    if (!nombre || !email || !password) {
-        alert(this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.');
-        return;
-    }
-
-    // Insertamos usando exactamente los nombres de tu tabla SQL
-    const { data, error } = await supabaseClient
-        .from('usuarios')
-        .insert([
-            { 
-                nombre: nombre, 
-                email: email, 
-                telefono: telefono, 
-                fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null, // Evita errores si va vacío
-                password: password,
-                rol: 'user' // Coincide con tu DEFAULT 'user' de la tabla
-            }
-        ]);
-
-    if (error) {
-        alert('Error al registrar en Supabase: ' + error.message);
-        return;
-    }
-
-    this.isLoggedIn = true;
-    this.toggleNavForLogin(true);
-    alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
-    this.navigate(this.pendingSearch ? 'results' : 'home');
-    if (this.pendingSearch) this.pendingSearch = false;
- }*/
  async handleLogin() {
     const emailInput = document.getElementById('login-email');
     const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
@@ -1384,7 +1384,9 @@ procesarYRenderizarViajes(data) {
             precio: boleto.precio_pagado || 0,
             // Guardamos origen/destino por separado para viewTicketDetails
             origen: ruta.origen || 'N/A',
-            destino: ruta.destino || 'N/A'
+            destino: ruta.destino || 'N/A',
+            nombre_pasajero: boleto.nombre_pasajero || 'Pasajero Principal',
+            tipo_pasajero: boleto.tipo_pasajero || 'Adulto'
         };
     });
 
@@ -1587,7 +1589,7 @@ procesarYRenderizarViajes(data) {
                     <td>${formattedDate}</td>
                     <td>${trip.seats}</td>
                     <td><span class="badge available">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span></td>
-                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
+                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}', '${(trip.nombre_pasajero || '').replace(/'/g, "&#39;")}', '${(trip.tipo_pasajero || '').replace(/'/g, "&#39;")}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
                 `;
                 activosBody.appendChild(tr);
             }
@@ -1612,7 +1614,7 @@ procesarYRenderizarViajes(data) {
         return dateObj.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', options);
     }
 
-    viewTicketDetails(route, date, seats, precio, origen, destino) {
+    viewTicketDetails(route, date, seats, precio, origen, destino, nombre_pasajero, tipo_pasajero) {
         // Usamos origen/destino directamente si vienen, si no parseamos el route
         if (origen && destino) {
             this.tripDetails.origen = origen;
@@ -1625,8 +1627,15 @@ procesarYRenderizarViajes(data) {
         this.tripDetails.fecha = date;
         this.tripDetails.precioPagado = precio || 0;
         this.selectedSeats = String(seats).split(', ');
-        this.tripDetails.passengerInfo = null;
-        this.tripDetails.pasajeroNombre = null;
+        
+        if (nombre_pasajero) {
+            this.tripDetails.pasajeroNombre = nombre_pasajero + ' (' + (tipo_pasajero || 'Adulto') + ')';
+            this.tripDetails.passengerInfo = [{ name: nombre_pasajero, type: tipo_pasajero || 'Adulto' }];
+        } else {
+            this.tripDetails.passengerInfo = null;
+            this.tripDetails.pasajeroNombre = null;
+        }
+        
         // MUY IMPORTANTE: marcar como ya guardado para que NO inserte de nuevo
         this.compraGuardada = true;
 
