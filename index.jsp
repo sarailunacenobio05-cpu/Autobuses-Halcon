@@ -44,10 +44,8 @@
 <body>
     <header class="navbar">
         <div class="nav-container">
-            <div class="logo" onclick="app.navigate('home')">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2B3B70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21.5 4c0 0-2 .5-3.5 2L14.5 9.5 6.3 7.7 4 10l6 2-3 3-4-1-2 2 4.5 1.5L11 22l2-2-1-4 3-3 2 6 2.3-2.3z"/>
-                </svg>
+            <div class="logo" onclick="app.navigate('home')" style="display: flex; align-items: center; gap: 10px;">
+                <img src="logo-halcon.png" alt="Halcón Logo" style="height: 40px; width: 40px; border-radius: 50%; object-fit: cover;">
                 <span>Halcón</span>
             </div>
             
@@ -142,10 +140,7 @@
                     <label>FECHA</label>
                     <input type="date" id="fecha" value="2026-04-14">
                 </div>
-                <div class="search-field">
-                    <label>FECHA DE REGRESO</label>
-                    <input type="date" id="fecha-regreso" placeholder="Opcional">
-                </div>
+
                 <div class="search-field">
                     <label>PASAJEROS</label>
                     <select id="pasajeros">
@@ -343,7 +338,7 @@
                     
                     <div class="trip-summary">
                         <div class="summary-logo">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B3B70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21.5 4c0 0-2 .5-3.5 2L14.5 9.5 6.3 7.7 4 10l6 2-3 3-4-1-2 2 4.5 1.5L11 22l2-2-1-4 3-3 2 6 2.3-2.3z"/></svg>
+                            <img src="logo-halcon.png" alt="Halcón Logo" style="height: 32px; width: 32px; border-radius: 50%; object-fit: cover;">
                         </div>
                         <h2>Resumen del Viaje</h2>
                         
@@ -385,7 +380,7 @@
                                 <p class="success-subtitle">Tu viaje ha sido confirmado y tu boleto generado.</p>
                             </div>
                             <div class="ticket-logo">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B3B70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21.5 4c0 0-2 .5-3.5 2L14.5 9.5 6.3 7.7 4 10l6 2-3 3-4-1-2 2 4.5 1.5L11 22l2-2-1-4 3-3 2 6 2.3-2.3z"/></svg>
+                                <img src="logo-halcon.png" alt="Halcón Logo" style="height: 32px; width: 32px; border-radius: 50%; object-fit: cover;">
                             </div>
                         </div>
                         
