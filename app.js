@@ -3770,11 +3770,6 @@ async handleConductorSubmit(e) {
         })();
 
         const receiptElement = document.createElement('div');
-        receiptElement.style.position = 'absolute';
-        receiptElement.style.top = '0';
-        receiptElement.style.left = '50%';
-        receiptElement.style.transform = 'translateX(-50%)';
-        receiptElement.style.zIndex = '99999';
         receiptElement.style.padding = '12px 18px';
         receiptElement.style.fontFamily = "'Inter', 'Helvetica Neue', Arial, sans-serif";
         receiptElement.style.color = '#334155';
@@ -3943,7 +3938,7 @@ async handleConductorSubmit(e) {
         };
 
         if (typeof html2pdf !== 'undefined') {
-            document.body.appendChild(receiptElement);
+            document.body.insertBefore(receiptElement, document.body.firstChild);
             try {
                 await html2pdf().set(opt).from(receiptElement).save();
                 document.body.removeChild(receiptElement);
