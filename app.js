@@ -3084,128 +3084,126 @@ async handleConductorSubmit(e) {
         const isEn = this.currentLang === 'en';
 
         const receiptElement = document.createElement('div');
-        receiptElement.style.padding = '40px';
+        receiptElement.style.padding = '24px 30px';
         receiptElement.style.fontFamily = "'Inter', 'Helvetica Neue', Arial, sans-serif";
         receiptElement.style.color = '#334155';
         receiptElement.style.backgroundColor = '#FFFFFF';
-        receiptElement.style.maxWidth = '750px';
+        receiptElement.style.maxWidth = '720px';
         receiptElement.style.margin = '0 auto';
         receiptElement.style.border = '1px solid #e2e8f0';
-        receiptElement.style.borderRadius = '16px';
-        receiptElement.style.boxShadow = '0 10px 25px rgba(0,0,0,0.05)';
+        receiptElement.style.borderRadius = '12px';
+        receiptElement.style.boxShadow = '0 8px 20px rgba(0,0,0,0.03)';
 
         receiptElement.innerHTML = `
             <!-- Encabezado / Header -->
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2B3B70; padding-bottom: 20px; margin-bottom: 25px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2B3B70; padding-bottom: 12px; margin-bottom: 15px;">
                 <div>
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <!-- Logo CSS Premium -->
-                        <div style="width: 45px; height: 45px; background: linear-gradient(135deg, #2B3B70, #1e2a52); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(43,59,112,0.3);">
-                            <span style="color: #FFFFFF; font-size: 20px; font-weight: 800; font-family: 'Outfit', sans-serif;">H</span>
-                        </div>
+                        <!-- Logo Oficial -->
+                        <img src="logo-halcon.png" alt="Autobuses Halcón" style="width: 45px; height: 45px; border-radius: 50%; object-fit: cover; box-shadow: 0 3px 8px rgba(0,0,0,0.1);">
                         <div>
-                            <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: #2B3B70; letter-spacing: 0.5px; font-family: 'Outfit', sans-serif;">AUTOBUSES HALCÓN</h1>
-                            <p style="margin: 2px 0 0 0; font-size: 11px; color: #7B8794; font-weight: 600; text-transform: uppercase;">${isEn ? 'Official Refund Receipt' : 'Comprobante Oficial de Reembolso'}</p>
+                            <h1 style="margin: 0; font-size: 20px; font-weight: 800; color: #2B3B70; letter-spacing: 0.5px; font-family: 'Outfit', sans-serif;">AUTOBUSES HALCÓN</h1>
+                            <p style="margin: 1px 0 0 0; font-size: 10px; color: #7B8794; font-weight: 600; text-transform: uppercase;">${isEn ? 'Official Refund Receipt' : 'Comprobante Oficial de Reembolso'}</p>
                         </div>
                     </div>
                 </div>
                 <div style="text-align: right;">
-                    <span style="display: inline-block; background-color: #d1fae5; color: #065f46; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 9999px; text-transform: uppercase; border: 1px solid #a7f3d0; letter-spacing: 0.5px;">
+                    <span style="display: inline-block; background-color: #d1fae5; color: #065f46; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 9999px; text-transform: uppercase; border: 1px solid #a7f3d0; letter-spacing: 0.5px;">
                         ${isEn ? 'Refunded & Canceled' : 'Reembolsado y Cancelado'}
                     </span>
                 </div>
             </div>
 
             <!-- Información General / General Metadata -->
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background-color: #f8fafc; border-radius: 12px; padding: 20px; margin-bottom: 30px; border: 1px solid #f1f5f9;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background-color: #f8fafc; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; border: 1px solid #f1f5f9;">
                 <div>
-                    <p style="margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">${isEn ? 'REFUND FOLIO' : 'FOLIO DE DEVOLUCIÓN'}</p>
-                    <p style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; font-family: 'Courier New', Courier, monospace;">${folio}</p>
+                    <p style="margin: 0 0 2px 0; font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">${isEn ? 'REFUND FOLIO' : 'FOLIO DE DEVOLUCIÓN'}</p>
+                    <p style="margin: 0; font-size: 14px; font-weight: 700; color: #0f172a; font-family: 'Courier New', Courier, monospace;">${folio}</p>
                 </div>
                 <div style="text-align: right;">
-                    <p style="margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">${isEn ? 'DATE OF EMISSION' : 'FECHA DE EMISIÓN'}</p>
-                    <p style="margin: 0; font-size: 14px; font-weight: 600; color: #334155;">${formattedDate}</p>
+                    <p style="margin: 0 0 2px 0; font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">${isEn ? 'DATE OF EMISSION' : 'FECHA DE EMISIÓN'}</p>
+                    <p style="margin: 0; font-size: 12px; font-weight: 600; color: #334155;">${formattedDate}</p>
                 </div>
-                <div style="margin-top: 10px;">
-                    <p style="margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">${isEn ? 'ORIGINAL TICKET ID' : 'ID DE BOLETO ORIGINAL'}</p>
-                    <p style="margin: 0; font-size: 14px; font-weight: 600; color: #334155;">#${boleto.id}</p>
+                <div style="margin-top: 6px;">
+                    <p style="margin: 0 0 2px 0; font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">${isEn ? 'ORIGINAL TICKET ID' : 'ID DE BOLETO ORIGINAL'}</p>
+                    <p style="margin: 0; font-size: 12px; font-weight: 600; color: #334155;">#${boleto.id}</p>
                 </div>
-                <div style="text-align: right; margin-top: 10px;">
-                    <p style="margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">${isEn ? 'PASSENGER' : 'PASAJERO'}</p>
-                    <p style="margin: 0; font-size: 14px; font-weight: 700; color: #2B3B70;">${boleto.nombre_pasajero || (isEn ? 'Main Account Holder' : 'Titular de la Cuenta')}</p>
+                <div style="text-align: right; margin-top: 6px;">
+                    <p style="margin: 0 0 2px 0; font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">${isEn ? 'PASSENGER' : 'PASAJERO'}</p>
+                    <p style="margin: 0; font-size: 12px; font-weight: 700; color: #2B3B70;">${boleto.nombre_pasajero || (isEn ? 'Main Account Holder' : 'Titular de la Cuenta')}</p>
                 </div>
             </div>
 
             <!-- Detalles del Viaje / Trip Details -->
-            <div style="margin-bottom: 30px;">
-                <h3 style="font-size: 14px; font-weight: 700; color: #1e293b; margin: 0 0 15px 0; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
+            <div style="margin-bottom: 18px;">
+                <h3 style="font-size: 12px; font-weight: 700; color: #1e293b; margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
                     ${isEn ? 'Cancelled Trip Details' : 'Detalles del Viaje Cancelado'}
                 </h3>
-                <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; background-color: #ffffff; box-shadow: 0 4px 6px rgba(0,0,0,0.01);">
-                    <div style="font-size: 18px; font-weight: 800; color: #2B3B70; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; background-color: #ffffff;">
+                    <div style="font-size: 16px; font-weight: 800; color: #2B3B70; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
                         <span>${ruta.origen || 'N/A'}</span>
-                        <span style="color: #64748b; font-weight: 400; font-size: 16px;">➔</span>
+                        <span style="color: #64748b; font-weight: 400; font-size: 14px;">➔</span>
                         <span>${ruta.destino || 'N/A'}</span>
                     </div>
                     
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; border-top: 1px solid #f1f5f9; padding-top: 15px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
                         <div>
-                            <span style="display: block; font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">${isEn ? 'Departure Date' : 'Fecha de Salida'}</span>
-                            <span style="font-size: 13.5px; font-weight: 700; color: #334155;">${viaje.fecha_salida || 'N/A'}</span>
+                            <span style="display: block; font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 1px;">${isEn ? 'Departure Date' : 'Fecha de Salida'}</span>
+                            <span style="font-size: 12px; font-weight: 700; color: #334155;">${viaje.fecha_salida || 'N/A'}</span>
                         </div>
                         <div>
-                            <span style="display: block; font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">${isEn ? 'Departure Time' : 'Hora de Salida'}</span>
-                            <span style="font-size: 13.5px; font-weight: 700; color: #334155;">${viaje.hora_salida ? viaje.hora_salida.slice(0,5) : 'N/A'} hrs</span>
+                            <span style="display: block; font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 1px;">${isEn ? 'Departure Time' : 'Hora de Salida'}</span>
+                            <span style="font-size: 12px; font-weight: 700; color: #334155;">${viaje.hora_salida ? viaje.hora_salida.slice(0,5) : 'N/A'} hrs</span>
                         </div>
                         <div>
-                            <span style="display: block; font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">${isEn ? 'Seat Number' : 'Número de Asiento'}</span>
-                            <span style="font-size: 15px; font-weight: 800; color: #0f766e; background-color: #f0fdf4; padding: 2px 8px; border-radius: 4px; border: 1px dashed #bbf7d0; display: inline-block;">
+                            <span style="display: block; font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 1px;">${isEn ? 'Seat Number' : 'Número de Asiento'}</span>
+                            <span style="font-size: 13px; font-weight: 800; color: #0f766e; background-color: #f0fdf4; padding: 1px 6px; border-radius: 4px; border: 1px dashed #bbf7d0; display: inline-block;">
                                 ${boleto.asiento || 'N/A'}
                             </span>
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-top: 15px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 8px;">
                         <div>
-                            <span style="display: block; font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">${isEn ? 'Service Type' : 'Tipo de Servicio'}</span>
-                            <span style="font-size: 13px; font-weight: 700; color: #334155;">${viaje.tipo_servicio || 'Local'}</span>
+                            <span style="display: block; font-size: 10px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 1px;">${isEn ? 'Service Type' : 'Tipo de Servicio'}</span>
+                            <span style="font-size: 12px; font-weight: 700; color: #334155;">${viaje.tipo_servicio || 'Local'}</span>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Desglose Financiero / Financial breakdown -->
-            <div style="margin-bottom: 30px;">
-                <h3 style="font-size: 14px; font-weight: 700; color: #1e293b; margin: 0 0 15px 0; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
+            <div style="margin-bottom: 18px;">
+                <h3 style="font-size: 12px; font-weight: 700; color: #1e293b; margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
                     ${isEn ? 'Refund Breakdown' : 'Desglose del Reembolso'}
                 </h3>
-                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
                     <thead>
                         <tr style="border-bottom: 1px solid #cbd5e1; color: #64748b; font-weight: 700;">
-                            <th style="padding: 10px 0;">${isEn ? 'Concept' : 'Concepto'}</th>
-                            <th style="padding: 10px 0; text-align: right;">${isEn ? 'Amount' : 'Monto'}</th>
+                            <th style="padding: 6px 0;">${isEn ? 'Concept' : 'Concepto'}</th>
+                            <th style="padding: 6px 0; text-align: right;">${isEn ? 'Amount' : 'Monto'}</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr style="border-bottom: 1px solid #f1f5f9;">
-                            <td style="padding: 12px 0; color: #334155;">
+                            <td style="padding: 8px 0; color: #334155;">
                                 <strong>${isEn ? 'Original Ticket Price' : 'Precio Original del Boleto'}</strong>
-                                <span style="display: block; font-size: 11px; color: #64748b; margin-top: 2px;">${isEn ? 'Original payment reference' : 'Referencia de pago original'} #${boleto.id}</span>
+                                <span style="display: block; font-size: 10px; color: #64748b; margin-top: 1px;">${isEn ? 'Original payment reference' : 'Referencia de pago original'} #${boleto.id}</span>
                             </td>
-                            <td style="padding: 12px 0; text-align: right; font-weight: 600; color: #334155;">$${precioOriginal} MXN</td>
+                            <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #334155;">$${precioOriginal} MXN</td>
                         </tr>
                         <tr style="border-bottom: 1px solid #f1f5f9;">
-                            <td style="padding: 12px 0; color: #ef4444;">
+                            <td style="padding: 8px 0; color: #ef4444;">
                                 <strong>${isEn ? 'Cancellation Fee' : 'Cargo por Cancelación'}</strong>
-                                <span style="display: block; font-size: 11px; color: #fca5a5; margin-top: 2px;">${isEn ? '0% cancellation charge promotion' : 'Promoción del 0% de cargo administrativo'}</span>
+                                <span style="display: block; font-size: 10px; color: #fca5a5; margin-top: 1px;">${isEn ? '0% cancellation charge promotion' : 'Promoción del 0% de cargo administrativo'}</span>
                             </td>
-                            <td style="padding: 12px 0; text-align: right; font-weight: 600; color: #ef4444;">$0.00 MXN</td>
+                            <td style="padding: 8px 0; text-align: right; font-weight: 600; color: #ef4444;">$0.00 MXN</td>
                         </tr>
                         <tr style="background-color: #f0fdf4; border-top: 2px solid #28C76F; border-bottom: 2px solid #28C76F;">
-                            <td style="padding: 16px 10px; color: #14532d; font-size: 15px;">
+                            <td style="padding: 10px 8px; color: #14532d; font-size: 13px;">
                                 <strong>${isEn ? 'Total Refund Amount' : 'Monto Total a Reembolsar'}</strong>
                             </td>
-                            <td style="padding: 16px 10px; text-align: right; font-size: 20px; font-weight: 900; color: #166534;">
+                            <td style="padding: 10px 8px; text-align: right; font-size: 16px; font-weight: 900; color: #166534;">
                                 $${precioOriginal} MXN
                             </td>
                         </tr>
@@ -3214,8 +3212,8 @@ async handleConductorSubmit(e) {
             </div>
 
             <!-- Instrucciones de Reembolso / Refund Instructions -->
-            <div style="background-color: #eff6ff; border-left: 5px solid #2B3B70; padding: 15px; border-radius: 8px; margin-bottom: 30px; font-size: 12.5px; line-height: 1.5; border-top: 1px solid #dbeafe; border-right: 1px solid #dbeafe; border-bottom: 1px solid #dbeafe;">
-                <h4 style="margin: 0 0 5px 0; font-weight: 800; color: #1e3a8a; text-transform: uppercase;">
+            <div style="background-color: #eff6ff; border-left: 4px solid #2B3B70; padding: 10px 14px; border-radius: 6px; margin-bottom: 18px; font-size: 11px; line-height: 1.4; border-top: 1px solid #dbeafe; border-right: 1px solid #dbeafe; border-bottom: 1px solid #dbeafe;">
+                <h4 style="margin: 0 0 3px 0; font-weight: 800; color: #1e3a8a; text-transform: uppercase;">
                     ℹ️ ${isEn ? 'Reimbursement Instructions' : 'Instrucciones para el Reembolso'}
                 </h4>
                 <p style="margin: 0; color: #1e40af;">
@@ -3225,25 +3223,25 @@ async handleConductorSubmit(e) {
             </div>
 
             <!-- Pie de Recibo / Security Stamp & Legal -->
-            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 40px; font-size: 11px; color: #64748b;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #e2e8f0; padding-top: 12px; margin-top: 15px; font-size: 10px; color: #64748b;">
                 <div>
-                    <p style="margin: 0 0 4px 0; font-weight: 700; color: #475569;">Autobuses Halcón S.A. de C.V.</p>
-                    <p style="margin: 0 0 2px 0;">Av. Oaxaca #104, Centro, Oaxaca, México</p>
+                    <p style="margin: 0 0 2px 0; font-weight: 700; color: #475569;">Autobuses Halcón S.A. de C.V.</p>
+                    <p style="margin: 0 0 1px 0;">Av. Oaxaca #104, Centro, Oaxaca, México</p>
                     <p style="margin: 0;">${isEn ? 'Support Email: support@autobuseshalcon.com | Tel: 951 123 4567' : 'Contacto: soporte@autobuseshalcon.com | Tel: 951 123 4567'}</p>
                 </div>
                 <div style="text-align: right; display: flex; flex-direction: column; align-items: flex-end;">
                     <!-- Sello de seguridad digital -->
-                    <div style="border: 1px solid #cbd5e1; padding: 5px; border-radius: 6px; background-color: #fafafa; font-family: monospace; font-size: 8px; max-width: 180px; word-break: break-all; margin-bottom: 5px; text-align: left; line-height: 1.2;">
+                    <div style="border: 1px solid #cbd5e1; padding: 4px; border-radius: 4px; background-color: #fafafa; font-family: monospace; font-size: 7.5px; max-width: 180px; word-break: break-all; margin-bottom: 3px; text-align: left; line-height: 1.1;">
                         <strong>DIGITAL STAMP / SELLO DIGITAL:</strong><br/>
                         ${btoa(folio + '-' + boleto.id + '-' + precioOriginal).slice(0, 32)}...
                     </div>
-                    <span style="font-size: 9px; color: #94a3b8;">${isEn ? 'This is a system-generated document. No signature required.' : 'Documento emitido de forma automatizada por el sistema de Autobuses Halcón.'}</span>
+                    <span style="font-size: 8px; color: #94a3b8;">${isEn ? 'This is a system-generated document. No signature required.' : 'Documento emitido de forma automatizada por el sistema de Autobuses Halcón.'}</span>
                 </div>
             </div>
         `;
 
         const opt = {
-            margin:       0.4,
+            margin:       0.3,
             filename:     `Recibo_Devolucion_Boleto_${boleto.id}.pdf`,
             image:        { type: 'jpeg', quality: 0.98 },
             html2canvas:  { scale: 2, useCORS: true },
