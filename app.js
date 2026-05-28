@@ -754,45 +754,67 @@ class AppState {
         }
     });
  }
- async generateSeats() {
-    const grid = document.getElementById('seats-grid');
-    if (!grid) return;
-    grid.innerHTML = '';
+  async generateSeats() {
+     const grid = document.getElementById('seats-grid');
+     if (!grid) return;
+     grid.innerHTML = '';
 
-    const viajeId = this.tripDetails.viaje_id;
-    let asientosOcupados = [];
+     const viajeId = this.tripDetails.viaje_id;
+     let asientosOcupados = [];
+     let viajeCapacity = 40; // Default fallback
 
-    if (viajeId) {
-        console.log(`🔍 Consultando asientos ocupados para el viaje ID: ${viajeId}`);
-        const { data, error } = await supabaseClient
-            .from('boletos')
-            .select('asiento') // Columna exacta de tu BD
-            .eq('viaje_id', viajeId);
+     if (viajeId) {
+         console.log(`🔍 Consultando asientos ocupados para el viaje ID: ${viajeId}`);
+         const [boletosRes, viajeRes] = await Promise.all([
+             supabaseClient.from('boletos').select('asiento').eq('viaje_id', viajeId),
+             supabaseClient.from('viajes').select('capacidad').eq('id', viajeId).maybeSingle()
+         ]);
 
-        if (error) {
-            console.error("Error al traer asientos ocupados:", error.message);
-        } else if (data && Array.isArray(data)) {
-            // Convertimos de forma segura a números enteros
-            asientosOcupados = data.map(b => b.asiento ? parseInt(b.asiento, 10) : null).filter(n => n !== null);
-            console.log("🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
-        }
-    }
+         if (boletosRes.error) {
+             console.error("Error al traer asientos ocupados:", boletosRes.error.message);
+         } else if (boletosRes.data && Array.isArray(boletosRes.data)) {
+             asientosOcupados = boletosRes.data.map(b => b.asiento ? parseInt(b.asiento, 10) : null).filter(n => n !== null);
+             console.log("🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
+         }
 
-    const totalRows = 10;
-    let seatNum = 1;
+         if (viajeRes.data && viajeRes.data.capacidad) {
+             viajeCapacity = parseInt(viajeRes.data.capacidad, 10);
+         }
+     }
 
-    for (let row = 0; row < totalRows; row++) {
-        for (let i = 0; i < 2; i++) {
-            grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
-        }
-        const aisle = document.createElement('div');
-        aisle.className = 'aisle';
-        grid.appendChild(aisle);
-        for (let i = 0; i < 2; i++) {
-            grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
-        }
-    }
- } 
+     const totalSeats = viajeCapacity;
+     const totalRows = Math.ceil(totalSeats / 4);
+     let seatNum = 1;
+
+     for (let row = 0; row < totalRows; row++) {
+         // Lado izquierdo del pasillo (2 asientos)
+         for (let i = 0; i < 2; i++) {
+             if (seatNum <= totalSeats) {
+                 grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
+             } else {
+                 const spacer = document.createElement('div');
+                 spacer.className = 'seat spacer';
+                 spacer.style.visibility = 'hidden';
+                 grid.appendChild(spacer);
+             }
+         }
+         // Pasillo
+         const aisle = document.createElement('div');
+         aisle.className = 'aisle';
+         grid.appendChild(aisle);
+         // Lado derecho del pasillo (2 asientos)
+         for (let i = 0; i < 2; i++) {
+             if (seatNum <= totalSeats) {
+                 grid.appendChild(this.createSeatElement(seatNum++, asientosOcupados));
+             } else {
+                 const spacer = document.createElement('div');
+                 spacer.className = 'seat spacer';
+                 spacer.style.visibility = 'hidden';
+                 grid.appendChild(spacer);
+             }
+         }
+     }
+  }
 
  createSeatElement(number, asientosOcupados) {
     const seat = document.createElement('div');
@@ -1411,6 +1433,7 @@ async cargarMisViajes() {
             *,
             viajes (
                 fecha_salida,
+                hora_salida,
                 rutas (
                     origen,
                     destino
@@ -1431,6 +1454,7 @@ procesarYRenderizarViajes(data) {
         return {
             route: `${ruta.origen || 'N/A'} ➔ ${ruta.destino || 'N/A'}`,
             date: viaje.fecha_salida || '',
+            time: viaje.hora_salida || '00:00:00',
             seats: boleto.asiento,
             status: boleto.estado,
             precio: boleto.precio_pagado || 0,
@@ -1620,8 +1644,17 @@ procesarYRenderizarViajes(data) {
         const formattedToday = `${yyyy}-${mm}-${dd}`;
 
         this.trips.forEach(trip => {
-            // Un viaje es pasado SOLO si su fecha es anterior a hoy (comparación de strings YYYY-MM-DD)
-            const isPast = trip.date < formattedToday;
+            // Un viaje es pasado si su fecha y hora ya pasaron con respecto a la hora actual
+            let isPast = false;
+            if (trip.date && trip.time) {
+                const [yyyyTrip, mmTrip, ddTrip] = trip.date.split('-');
+                const [hourTrip, minTrip] = trip.time.split(':');
+                const tripDate = new Date(parseInt(yyyyTrip, 10), parseInt(mmTrip, 10) - 1, parseInt(ddTrip, 10), parseInt(hourTrip, 10), parseInt(minTrip, 10), 0);
+                const now = new Date();
+                isPast = tripDate < now;
+            } else if (trip.date) {
+                isPast = trip.date < formattedToday;
+            }
             
             const tr = document.createElement('tr');
             const formattedDate = this.formatTripDate(trip.date, this.currentLang);
@@ -1806,9 +1839,41 @@ procesarYRenderizarViajes(data) {
      }
  
      console.log("📦 Viajes recuperados directamente:", viajesData);
+      
+      const { data: allBoletos } = await supabaseClient.from('boletos').select('viaje_id');
+      const boletosPorViaje = {};
+      if (allBoletos) {
+          allBoletos.forEach(b => {
+              if (b.viaje_id) {
+                  boletosPorViaje[b.viaje_id] = (boletosPorViaje[b.viaje_id] || 0) + 1;
+              }
+          });
+      }
  
      // Añadimos el objeto de la ruta a los viajes para que el renderizador tenga los nombres de origen y destino
      const viajesConRuta = (viajesData || []).map(viaje => {
+          let haPasadoHora = false;
+          if (viaje.fecha_salida && viaje.hora_salida) {
+              const [yyyy, mm, dd] = viaje.fecha_salida.split('-');
+              const [hour, min] = viaje.hora_salida.split(':');
+              const tripDate = new Date(parseInt(yyyy, 10), parseInt(mm, 10) - 1, parseInt(dd, 10), parseInt(hour, 10), parseInt(min, 10), 0);
+              const now = new Date();
+              haPasadoHora = tripDate < now;
+          }
+           const boletosVendidos = boletosPorViaje[viaje.id] || 0;
+           const estaLleno = boletosVendidos >= (viaje.capacidad || 40);
+
+           if ((haPasadoHora || estaLleno) && viaje.estado !== 'No Disponible') {
+              viaje.estado = 'No Disponible';
+              supabaseClient
+                  .from('viajes')
+                  .update({ estado: 'No Disponible' })
+                  .eq('id', viaje.id)
+                  .then(({ error }) => {
+                      if (error) console.error("Error updating trip status:", error);
+                      else console.log("Trip status updated to 'No Disponible' in database.");
+                  });
+          }
          return {
              ...viaje,
              rutas: matchingRuta
@@ -2118,6 +2183,7 @@ procesarYRenderizarViajes(data) {
                 *,
                 viajes (
                     fecha_salida,
+                    hora_salida,
                     rutas (
                         origen,
                         destino
@@ -2141,6 +2207,13 @@ procesarYRenderizarViajes(data) {
 
         const activeTickets = data ? data.filter(boleto => {
             const viaje = boleto.viajes || {};
+            if (viaje.fecha_salida && viaje.hora_salida) {
+                const [yyyyTrip, mmTrip, ddTrip] = viaje.fecha_salida.split('-');
+                const [hourTrip, minTrip] = viaje.hora_salida.split(':');
+                const tripDate = new Date(parseInt(yyyyTrip, 10), parseInt(mmTrip, 10) - 1, parseInt(ddTrip, 10), parseInt(hourTrip, 10), parseInt(minTrip, 10), 0);
+                const now = new Date();
+                return tripDate >= now;
+            }
             return viaje.fecha_salida >= formattedToday;
         }) : [];
         
