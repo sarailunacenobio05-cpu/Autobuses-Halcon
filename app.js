@@ -1072,77 +1072,71 @@ class AppState {
     }
 
     async setupConfirmation() {
-        // 1. Registramos la compra real en Supabase UNA SOLA VEZ por compra
-        if (!this.compraGuardada) {
-            await this.guardarCompraEnBaseDeDatos();
-            this.compraGuardada = true;
-        }
-        
-        // 2. Asientos a mostrar
+        // Asientos
         const asientosPintar = (this.selectedSeats && this.selectedSeats.length > 0)
             ? this.selectedSeats.join(', ')
             : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]).join(', ');
-
         document.getElementById('ticket-seat').textContent = asientosPintar;
         document.getElementById('ticket-time').textContent = this.tripDetails.time || '08:00 AM';
-        
-        // 3. FECHA DE COMPRA = HOY (no la fecha del viaje)
+
+        // Fecha de compra = HOY
         const hoy = new Date();
         const options = { day: 'numeric', month: 'short', year: 'numeric' };
         document.getElementById('ticket-date').textContent = hoy.toLocaleDateString(
             this.currentLang === 'en' ? 'en-US' : 'es-MX', options
         );
 
-        // 4. ORIGEN y DESTINO dinámicos
-        const origenAbrev = (this.tripDetails.origen || '').split(',')[0].trim().toUpperCase().slice(0,4);
-        const destinoAbrev = (this.tripDetails.destino || '').split(',')[0].trim().toUpperCase().slice(0,4);
-        const origenNombre = this.tripDetails.origen || 'Origen';
-        const destinoNombre = this.tripDetails.destino || 'Destino';
-
+        // Origen y Destino dinamicos
+        const origenAbrev = (this.tripDetails.origen || '').split(',')[0].trim().toUpperCase().slice(0, 4);
+        const destinoAbrev = (this.tripDetails.destino || '').split(',')[0].trim().toUpperCase().slice(0, 4);
         const origenCodeEl = document.querySelector('#confirmation-view .route-point:first-child .point-code');
         const origenNameEl = document.querySelector('#confirmation-view .route-point:first-child .point-name');
         const destinoCodeEl = document.querySelector('#confirmation-view .route-point.text-right .point-code');
         const destinoNameEl = document.querySelector('#confirmation-view .route-point.text-right .point-name');
         if (origenCodeEl) origenCodeEl.textContent = origenAbrev;
-        if (origenNameEl) origenNameEl.textContent = origenNombre;
+        if (origenNameEl) origenNameEl.textContent = this.tripDetails.origen || 'Origen';
         if (destinoCodeEl) destinoCodeEl.textContent = destinoAbrev;
-        if (destinoNameEl) destinoNameEl.textContent = destinoNombre;
+        if (destinoNameEl) destinoNameEl.textContent = this.tripDetails.destino || 'Destino';
 
-        // 5. PASAJERO(S) — nombre e info real
-        if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo) && this.tripDetails.passengerInfo.length > 0) {
-            const namesAndTypes = this.tripDetails.passengerInfo.map(p => `${p.name} (${p.type})`).join(', ');
-            document.getElementById('ticket-passenger').textContent = namesAndTypes;
-        } else if (this.tripDetails.pasajeroNombre) {
-            // Viene de "Ver Boleto" en Mis Viajes
-            document.getElementById('ticket-passenger').textContent = this.tripDetails.pasajeroNombre;
-        } else {
-            document.getElementById('ticket-passenger').textContent = this.currentLang === 'en' ? 'Main Passenger (Adult)' : 'Pasajero Principal (Adulto)';
+        // Pasajero(s) - mostrar ANTES del await para no perder el dato
+        const passengerEl = document.getElementById('ticket-passenger');
+        if (passengerEl) {
+            if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo) && this.tripDetails.passengerInfo.length > 0) {
+                passengerEl.textContent = this.tripDetails.passengerInfo.map(p => p.name + ' (' + p.type + ')').join(', ');
+            } else if (this.tripDetails.pasajeroNombre) {
+                passengerEl.textContent = this.tripDetails.pasajeroNombre;
+            } else {
+                passengerEl.textContent = this.currentLang === 'en' ? 'Main Passenger (Adult)' : 'Pasajero Principal (Adulto)';
+            }
         }
 
-        // 6. PRECIO en el boleto
+        // Precio provisional
         const precioEl = document.getElementById('ticket-price');
         if (precioEl) {
-            const precioMostrar = this.tripDetails.precioPagado
-                ? `$${parseFloat(this.tripDetails.precioPagado).toFixed(2)}`
-                : (this.tripDetails.basePrice ? `$${parseFloat(this.tripDetails.basePrice).toFixed(2)}` : '$0.00');
-            precioEl.textContent = precioMostrar;
+            const p = this.tripDetails.precioPagado || this.tripDetails.basePrice || 0;
+            precioEl.textContent = '$' + parseFloat(p).toFixed(2);
         }
 
-        // 7. Agregar al historial local (solo si no existe)
+        // Historial local
         if (this.tripDetails.origen && this.tripDetails.destino && this.tripDetails.fecha) {
             const newTrip = {
-                route: `${this.tripDetails.origen} ➔ ${this.tripDetails.destino}`,
+                route: this.tripDetails.origen + ' -> ' + this.tripDetails.destino,
                 date: this.tripDetails.fecha,
                 seats: asientosPintar,
                 status: 'Activo'
             };
-            const alreadyExists = this.trips.some(t =>
-                t.route === newTrip.route &&
-                t.date === newTrip.date &&
-                t.seats === newTrip.seats
-            );
-            if (!alreadyExists) {
+            if (!this.trips.some(t => t.route === newTrip.route && t.date === newTrip.date && t.seats === newTrip.seats)) {
                 this.trips.push(newTrip);
+            }
+        }
+
+        // Guardar en BD una sola vez (despues de pintar el DOM)
+        if (!this.compraGuardada) {
+            await this.guardarCompraEnBaseDeDatos();
+            this.compraGuardada = true;
+            // Actualizar precio con el valor real (con descuento)
+            if (precioEl && this.tripDetails.precioPagado) {
+                precioEl.textContent = '$' + parseFloat(this.tripDetails.precioPagado).toFixed(2);
             }
         }
     }
