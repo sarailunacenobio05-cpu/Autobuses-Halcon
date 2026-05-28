@@ -2342,7 +2342,6 @@ procesarYRenderizarViajes(data) {
         html += `</div>`;
         container.innerHTML = html;
     }
-    }
 
     async solicitarCancelacionBoleto(id) {
         if (!confirm(this.currentLang === 'en' ? "Are you sure you want to request cancellation for this ticket?" : "¿Está seguro de que desea solicitar la cancelación de este boleto?")) return;
