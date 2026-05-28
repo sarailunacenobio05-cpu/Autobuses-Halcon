@@ -70,8 +70,8 @@ class AppState {
                 "Estado": "Status",
                 "Precio (MXN)": "Price (MXN)",
                 "Acción": "Action",
-                "Ejecutivo": "Executive",
-                "Económico": "Economy",
+                "División México": "Mexico Division",
+                "Local": "Local",
                 "🛋️ Disponible": "🛋️ Available",
                 "🚫 Agotado": "🚫 Sold Out",
                 "Seleccionar": "Select",
@@ -125,10 +125,10 @@ class AppState {
                 "Volver al inicio": "Back to Home",
                 "← Volver al inicio": "← Back to Home",
                 "Nuestra Flota": "Our Fleet",
-                "🚌 Ejecutivo": "🚌 Executive",
-                "Asientos reclinables tipo cama, pantallas individuales y refrigerio incluido.": "Reclining bed-type seats, individual screens, and snacks included.",
-                "🚐 Económico": "🚐 Economy",
-                "Asientos cómodos, aire acondicionado y la mejor tarifa para tu viaje.": "Comfortable seats, AC, and the best rate for your trip.",
+                "🚌 División México": "🚌 Mexico Division",
+                "Asientos reclinables de lujo, pantallas individuales y refrigerio incluido para viajes de larga distancia.": "Luxury reclining seats, individual screens, and snacks included for long-distance trips.",
+                "🚐 Local": "Local",
+                "Conexiones rápidas locales, asientos cómodos, aire acondicionado y la mejor tarifa para tu viaje.": "Fast local connections, comfortable seats, AC, and the best rate for your trip.",
                 "Rutas Populares": "Popular Routes",
                 "Destinos Destacados": "Featured Destinations",
                 "Ciudad de México": "Mexico City",
@@ -1990,7 +1990,7 @@ procesarYRenderizarViajes(data) {
         // Traducción de servicio
         let servicio = viaje.tipo_servicio;
         if (this.currentLang === 'en') {
-            servicio = viaje.tipo_servicio === 'Ejecutivo' ? 'Executive' : 'Economy';
+            servicio = viaje.tipo_servicio === 'División México' ? 'Mexico Division' : viaje.tipo_servicio;
         }
 
         // Formateo de horas (slice 0,5 quita los segundos)
@@ -2513,11 +2513,32 @@ procesarYRenderizarViajes(data) {
                 <td>$${parseFloat(v.precio).toFixed(2)}</td>
                 <td>${estadoBadge}</td>
                 <td>
-                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="app.openViajeModal('edit', ${v.id})">Editar</button>
+                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;margin-right:5px;" onclick="app.openViajeModal('edit', ${v.id})">Editar</button>
+                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;background-color:#ef4444;color:white;border:none;" onclick="app.eliminarViaje(${v.id})">Eliminar</button>
                 </td>
             `;
             tbody.appendChild(tr);
         });
+    }
+
+    async eliminarViaje(id) {
+        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to delete this trip?" : "¿Está seguro de que desea eliminar este viaje?")) return;
+        
+        console.log("🚀 Eliminando viaje ID:", id);
+        try {
+            const { error } = await supabaseClient
+                .from('viajes')
+                .delete()
+                .eq('id', id);
+                
+            if (error) throw error;
+            
+            alert(this.currentLang === 'en' ? "Trip deleted successfully!" : "¡Viaje eliminado con éxito!");
+            await this.cargarDatosAdmin();
+        } catch (err) {
+            console.error("Error al eliminar viaje:", err);
+            alert("Error: " + err.message);
+        }
     }
 
 
@@ -3003,10 +3024,8 @@ async handleConductorSubmit(e) {
         if (!precioEl) return;
         if (servicio === 'Local') {
             precioEl.value = '40.00';
-        } else if (servicio === 'Económico') {
-            precioEl.value = '300.00';
-        } else if (servicio === 'Ejecutivo') {
-            precioEl.value = '450.00';
+        } else if (servicio === 'División México') {
+            precioEl.value = '480.00';
         }
     }
 

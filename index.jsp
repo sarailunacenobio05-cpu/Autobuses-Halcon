@@ -205,25 +205,25 @@
                             <tr>
                                 <td><strong>08:00 AM</strong></td>
                                 <td class="text-gray">02:30 PM</td>
-                                <td><strong>Ejecutivo</strong></td>
+                                <td><strong>División México</strong></td>
                                 <td><span class="badge available">🛋️ Disponible</span></td>
-                                <td><strong class="price-display" data-base-price="450">$450.00</strong></td>
-                                <td><button class="btn-secondary" onclick="app.navigate('seats', { time: '08:00 AM', price: 450 })">Seleccionar</button></td>
+                                <td><strong class="price-display" data-base-price="480">$480.00</strong></td>
+                                <td><button class="btn-secondary" onclick="app.navigate('seats', { time: '08:00 AM', price: 480 })">Seleccionar</button></td>
                             </tr>
                             <tr>
                                 <td><strong>10:30 AM</strong></td>
                                 <td class="text-gray">05:00 PM</td>
-                                <td><strong>Económico</strong></td>
+                                <td><strong>Local</strong></td>
                                 <td><span class="badge available">🛋️ Disponible</span></td>
-                                <td><strong class="price-display" data-base-price="380">$380.00</strong></td>
-                                <td><button class="btn-secondary" onclick="app.navigate('seats', { time: '10:30 AM', price: 380 })">Seleccionar</button></td>
+                                <td><strong class="price-display" data-base-price="40">$40.00</strong></td>
+                                <td><button class="btn-secondary" onclick="app.navigate('seats', { time: '10:30 AM', price: 40 })">Seleccionar</button></td>
                             </tr>
                             <tr class="disabled-row">
                                 <td class="text-gray"><strong>12:00 PM</strong></td>
                                 <td class="text-gray">02:30 PM</td>
-                                <td class="text-gray"><strong>Ejecutivo</strong></td>
+                                <td class="text-gray"><strong>División México</strong></td>
                                 <td><span class="badge sold-out">🚫 Agotado</span></td>
-                                <td class="text-gray"><strong class="price-display" data-base-price="450">$450.00</strong></td>
+                                <td class="text-gray"><strong class="price-display" data-base-price="480">$480.00</strong></td>
                                 <td><button class="btn-disabled" disabled>No Disponible</button></td>
                             </tr>
                         </tbody>
@@ -456,14 +456,14 @@
                 </div>
                 <div class="grid-cards">
                     <div class="fleet-card">
-                        <div class="fleet-img exec-bg">🚌 Ejecutivo</div>
-                        <h3>Servicio Ejecutivo</h3>
-                        <p>Asientos reclinables tipo cama, pantallas individuales y refrigerio incluido.</p>
+                        <div class="fleet-img exec-bg">🚌 División México</div>
+                        <h3>Servicio División México</h3>
+                        <p>Asientos reclinables de lujo, pantallas individuales y refrigerio incluido para viajes de larga distancia.</p>
                     </div>
                     <div class="fleet-card">
-                        <div class="fleet-img econ-bg">🚐 Económico</div>
-                        <h3>Servicio Económico</h3>
-                        <p>Asientos cómodos, aire acondicionado y la mejor tarifa para tu viaje.</p>
+                        <div class="fleet-img econ-bg">🚐 Local</div>
+                        <h3>Servicio Local</h3>
+                        <p>Conexiones rápidas locales, asientos cómodos, aire acondicionado y la mejor tarifa para tu viaje.</p>
                     </div>
                 </div>
             </div>
@@ -899,8 +899,8 @@
                     <div class="input-group-auth mt-3">
                         <label>Servicio</label>
                         <select id="unidad-servicio" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
-                            <option value="Ejecutivo">Ejecutivo</option>
-                            <option value="Económico">Económico</option>
+                            <option value="Local">Local</option>
+                            <option value="División México">División México</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
@@ -968,8 +968,7 @@
                         <label>Tipo de Servicio</label>
                         <select id="viaje-servicio" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;" onchange="app.onViajeServicioChange(this.value)">
                             <option value="Local">Local</option>
-                            <option value="Económico">Económico</option>
-                            <option value="Ejecutivo">Ejecutivo</option>
+                            <option value="División México">División México</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
