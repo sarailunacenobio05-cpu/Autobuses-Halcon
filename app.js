@@ -768,14 +768,17 @@ class AppState {
       if (viajeId) {
           try {
               const [boletosRes, viajeRes] = await Promise.all([
-                  supabaseClient.from('boletos').select('asiento').eq('viaje_id', viajeId),
+                  supabaseClient.from('boletos').select('asiento, estado').eq('viaje_id', viajeId),
                   supabaseClient.from('viajes').select('unidad_id, capacidad').eq('id', viajeId).maybeSingle()
               ]);
 
               if (boletosRes.error) {
                   console.error("[Seats Grid] Error al traer asientos ocupados:", boletosRes.error.message);
               } else if (boletosRes.data && Array.isArray(boletosRes.data)) {
-                  asientosOcupados = boletosRes.data.map(b => b.asiento ? parseInt(b.asiento, 10) : null).filter(n => n !== null);
+                  asientosOcupados = boletosRes.data
+                      .filter(b => b.estado !== 'Cancelado')
+                      .map(b => b.asiento ? parseInt(b.asiento, 10) : null)
+                      .filter(n => n !== null);
                   console.log("[Seats Grid] 🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
               }
 
@@ -2247,7 +2250,7 @@ procesarYRenderizarViajes(data) {
                 )
             `)
             .eq('usuario_id', parseInt(userId, 10))
-            .in('estado', ['Pagado', 'Solicitado Cancelar']);
+            .in('estado', ['Pagado', 'Solicitado Cancelar', 'Cancelado']);
             
         if (error) {
             console.error("Error al cargar boletos cancelables:", error);
@@ -2262,6 +2265,7 @@ procesarYRenderizarViajes(data) {
         const formattedToday = `${yyyy}-${mm}-${dd}`;
 
         const activeTickets = data ? data.filter(boleto => {
+            if (boleto.estado === 'Cancelado') return true; // Canceled tickets are always active for refunds
             const viaje = boleto.viajes || {};
             if (viaje.fecha_salida && viaje.hora_salida) {
                 const [yyyyTrip, mmTrip, ddTrip] = viaje.fecha_salida.split('-');
@@ -2274,23 +2278,49 @@ procesarYRenderizarViajes(data) {
         }) : [];
         
         if (activeTickets.length === 0) {
-            container.innerHTML = `<p style="color: var(--gray-dark); margin-top: 10px;">${this.currentLang === 'en' ? 'You do not have any active tickets.' : 'No tienes boletos activos para cancelar.'}</p>`;
+            container.innerHTML = `<p style="color: var(--gray-dark); margin-top: 10px;">${this.currentLang === 'en' ? 'You do not have any active tickets.' : 'No tienes boletos activos para cancelar o reembolsar.'}</p>`;
             return;
         }
         
-        let html = `<div style="display: grid; gap: 10px; margin-top: 15px;">`;
+        // Banner de notificación premium para cancelaciones aceptadas
+        const hasCanceled = activeTickets.some(b => b.estado === 'Cancelado');
+        let notificationHtml = '';
+        if (hasCanceled) {
+            notificationHtml = `
+                <div class="alert alert-success" style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 0.95rem; line-height: 1.4; box-shadow: var(--shadow-sm);">
+                    <span style="font-size: 1.3rem;">🎉</span>
+                    <div>
+                        <strong>${this.currentLang === 'en' ? 'Cancellation Approved!' : '¡Cancelación Aprobada!'}</strong><br/>
+                        ${this.currentLang === 'en' ? 'Your ticket cancellation request has been approved. Please download the refund receipt below and present it at the box office for your refund.' : 'Se ha aprobado la cancelación de tu boleto. Descarga tu comprobante de devolución abajo para tramitar tu reembolso en ventanilla.'}
+                    </div>
+                </div>
+            `;
+        }
+        
+        let html = notificationHtml + `<div style="display: grid; gap: 10px; margin-top: 15px;">`;
         activeTickets.forEach(boleto => {
             const viaje = boleto.viajes || {};
             const ruta = viaje.rutas || {};
             const isRequested = boleto.estado === 'Solicitado Cancelar';
+            const isCanceled = boleto.estado === 'Cancelado';
             
-            const statusLabel = isRequested 
-                ? `<span class="badge" style="background:#fff3cd;color:#856404;font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Cancellation Requested' : 'Cancelación Solicitada'}</span>`
-                : `<span class="badge available" style="font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span>`;
+            let statusLabel = '';
+            if (isCanceled) {
+                statusLabel = `<span class="badge" style="background:#d1fae5;color:#065f46;font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Cancellation Approved' : 'Cancelación Aprobada'}</span>`;
+            } else if (isRequested) {
+                statusLabel = `<span class="badge" style="background:#fff3cd;color:#856404;font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Cancellation Requested' : 'Cancelación Solicitada'}</span>`;
+            } else {
+                statusLabel = `<span class="badge available" style="font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span>`;
+            }
             
-            const buttonHtml = isRequested
-                ? `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 11px;">${this.currentLang === 'en' ? 'Requested' : 'Solicitado'}</button>`
-                : `<button class="btn-secondary" style="padding: 5px 10px; font-size: 11px; background-color: var(--error, #ef4444); color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.solicitarCancelacionBoleto(${boleto.id})">${this.currentLang === 'en' ? 'Request Cancellation' : 'Solicitar Cancelación'}</button>`;
+            let buttonHtml = '';
+            if (isCanceled) {
+                buttonHtml = `<button class="btn-primary" style="padding: 5px 10px; font-size: 11px; background-color: #0f766e; color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.descargarReciboDevolucion(${boleto.id})">📥 ${this.currentLang === 'en' ? 'Receipt' : 'Comprobante'}</button>`;
+            } else if (isRequested) {
+                buttonHtml = `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 11px;">${this.currentLang === 'en' ? 'Requested' : 'Solicitado'}</button>`;
+            } else {
+                buttonHtml = `<button class="btn-secondary" style="padding: 5px 10px; font-size: 11px; background-color: var(--error, #ef4444); color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.solicitarCancelacionBoleto(${boleto.id})">${this.currentLang === 'en' ? 'Request Cancellation' : 'Solicitar Cancelación'}</button>`;
+            }
             
             html += `
                 <div style="background: var(--bg-card, #f8f9fa); border: 1px solid var(--gray-medium); border-radius: 8px; padding: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-sm);">
@@ -2311,6 +2341,7 @@ procesarYRenderizarViajes(data) {
         });
         html += `</div>`;
         container.innerHTML = html;
+    }
     }
 
     async solicitarCancelacionBoleto(id) {
@@ -2436,20 +2467,35 @@ procesarYRenderizarViajes(data) {
     }
 
     async procesarCancelacionAdmin(id) {
-        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to approve this cancellation? This will permanently delete the ticket and free up the seat." : "¿Está seguro de que desea aprobar esta cancelación? Esto eliminará el boleto permanentemente de la base de datos y liberará el asiento.")) return;
+        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to approve this cancellation? This will free up the seat and mark the ticket as canceled." : "¿Está seguro de que desea aprobar esta cancelación? Esto liberará el asiento y marcará el boleto como cancelado.")) return;
         
-        console.log("🚀 Eliminando boleto cancelado ID:", id);
-        const { error } = await supabaseClient
-            .from('boletos')
-            .delete()
-            .eq('id', id);
+        console.log("🚀 Procesando cancelación de boleto ID:", id);
+        try {
+            // 1. Obtener datos completos para generar el PDF
+            const { data: boleto, error: fetchErr } = await supabaseClient
+                .from('boletos')
+                .select('*, viajes(fecha_salida, hora_salida, rutas(origen, destino))')
+                .eq('id', id)
+                .single();
+                
+            if (fetchErr) throw fetchErr;
+
+            // 2. Actualizar el estado a 'Cancelado'
+            const { error: updateErr } = await supabaseClient
+                .from('boletos')
+                .update({ estado: 'Cancelado' })
+                .eq('id', id);
+                
+            if (updateErr) throw updateErr;
             
-        if (error) {
-            console.error("Error al eliminar boleto:", error);
-            alert("Error: " + error.message);
-        } else {
-            alert(this.currentLang === 'en' ? "Cancellation approved and seat freed up successfully!" : "¡Cancelación aprobada y asiento liberado con éxito!");
+            // 3. Descargar comprobante para el admin
+            await this.descargarReciboDevolucionConDatos(boleto);
+            
+            alert(this.currentLang === 'en' ? "Cancellation approved successfully! Refund receipt downloaded." : "¡Cancelación aprobada con éxito! Se ha descargado el recibo de devolución.");
             await this.cargarDatosAdmin();
+        } catch (err) {
+            console.error("Error al procesar cancelación:", err);
+            alert("Error: " + err.message);
         }
     }
 
@@ -2513,32 +2559,11 @@ procesarYRenderizarViajes(data) {
                 <td>$${parseFloat(v.precio).toFixed(2)}</td>
                 <td>${estadoBadge}</td>
                 <td>
-                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;margin-right:5px;" onclick="app.openViajeModal('edit', ${v.id})">Editar</button>
-                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;background-color:#ef4444;color:white;border:none;" onclick="app.eliminarViaje(${v.id})">Eliminar</button>
+                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="app.openViajeModal('edit', ${v.id})">Editar</button>
                 </td>
             `;
             tbody.appendChild(tr);
         });
-    }
-
-    async eliminarViaje(id) {
-        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to delete this trip?" : "¿Está seguro de que desea eliminar este viaje?")) return;
-        
-        console.log("🚀 Eliminando viaje ID:", id);
-        try {
-            const { error } = await supabaseClient
-                .from('viajes')
-                .delete()
-                .eq('id', id);
-                
-            if (error) throw error;
-            
-            alert(this.currentLang === 'en' ? "Trip deleted successfully!" : "¡Viaje eliminado con éxito!");
-            await this.cargarDatosAdmin();
-        } catch (err) {
-            console.error("Error al eliminar viaje:", err);
-            alert("Error: " + err.message);
-        }
     }
 
 
@@ -3026,6 +3051,222 @@ async handleConductorSubmit(e) {
             precioEl.value = '40.00';
         } else if (servicio === 'División México') {
             precioEl.value = '480.00';
+        }
+    }
+
+    async descargarReciboDevolucion(id) {
+        console.log("📥 Solicitando descarga de recibo de devolución para boleto ID:", id);
+        try {
+            const { data: boleto, error: fetchErr } = await supabaseClient
+                .from('boletos')
+                .select('*, viajes(fecha_salida, hora_salida, rutas(origen, destino))')
+                .eq('id', id)
+                .single();
+                
+            if (fetchErr) throw fetchErr;
+            if (!boleto) throw new Error("Boleto no encontrado.");
+
+            await this.descargarReciboDevolucionConDatos(boleto);
+        } catch (err) {
+            console.error("Error al descargar recibo de devolución:", err);
+            alert("Error al descargar recibo: " + err.message);
+        }
+    }
+
+    async descargarReciboDevolucionConDatos(boleto) {
+        const dateNow = new Date();
+        const formattedDate = dateNow.toLocaleString(this.currentLang === 'en' ? 'en-US' : 'es-MX', {
+            year: 'numeric', month: 'long', day: 'numeric',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+
+        const viaje = boleto.viajes || {};
+        const ruta = viaje.rutas || {};
+        const precioOriginal = parseFloat(boleto.precio || 0).toFixed(2);
+        const folio = `HAL-REF-${boleto.id}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        const isEn = this.currentLang === 'en';
+
+        const receiptElement = document.createElement('div');
+        receiptElement.style.padding = '40px';
+        receiptElement.style.fontFamily = "'Inter', 'Helvetica Neue', Arial, sans-serif";
+        receiptElement.style.color = '#334155';
+        receiptElement.style.backgroundColor = '#FFFFFF';
+        receiptElement.style.maxWidth = '750px';
+        receiptElement.style.margin = '0 auto';
+        receiptElement.style.border = '1px solid #e2e8f0';
+        receiptElement.style.borderRadius = '16px';
+        receiptElement.style.boxShadow = '0 10px 25px rgba(0,0,0,0.05)';
+
+        receiptElement.innerHTML = `
+            <!-- Encabezado / Header -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2B3B70; padding-bottom: 20px; margin-bottom: 25px;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <!-- Logo CSS Premium -->
+                        <div style="width: 45px; height: 45px; background: linear-gradient(135deg, #2B3B70, #1e2a52); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(43,59,112,0.3);">
+                            <span style="color: #FFFFFF; font-size: 20px; font-weight: 800; font-family: 'Outfit', sans-serif;">H</span>
+                        </div>
+                        <div>
+                            <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: #2B3B70; letter-spacing: 0.5px; font-family: 'Outfit', sans-serif;">AUTOBUSES HALCÓN</h1>
+                            <p style="margin: 2px 0 0 0; font-size: 11px; color: #7B8794; font-weight: 600; text-transform: uppercase;">\${isEn ? 'Official Refund Receipt' : 'Comprobante Oficial de Reembolso'}</p>
+                        </div>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <span style="display: inline-block; background-color: #d1fae5; color: #065f46; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 9999px; text-transform: uppercase; border: 1px solid #a7f3d0; letter-spacing: 0.5px;">
+                        \${isEn ? 'Refunded & Canceled' : 'Reembolsado y Cancelado'}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Información General / General Metadata -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background-color: #f8fafc; border-radius: 12px; padding: 20px; margin-bottom: 30px; border: 1px solid #f1f5f9;">
+                <div>
+                    <p style="margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">\${isEn ? 'REFUND FOLIO' : 'FOLIO DE DEVOLUCIÓN'}</p>
+                    <p style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; font-family: 'Courier New', Courier, monospace;">\${folio}</p>
+                </div>
+                <div style="text-align: right;">
+                    <p style="margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">\${isEn ? 'DATE OF EMISSION' : 'FECHA DE EMISIÓN'}</p>
+                    <p style="margin: 0; font-size: 14px; font-weight: 600; color: #334155;">\${formattedDate}</p>
+                </div>
+                <div style="margin-top: 10px;">
+                    <p style="margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">\${isEn ? 'ORIGINAL TICKET ID' : 'ID DE BOLETO ORIGINAL'}</p>
+                    <p style="margin: 0; font-size: 14px; font-weight: 600; color: #334155;">#\${boleto.id}</p>
+                </div>
+                <div style="text-align: right; margin-top: 10px;">
+                    <p style="margin: 0 0 4px 0; font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.5px;">\${isEn ? 'PASSENGER' : 'PASAJERO'}</p>
+                    <p style="margin: 0; font-size: 14px; font-weight: 700; color: #2B3B70;">\${boleto.nombre_pasajero || (isEn ? 'Main Account Holder' : 'Titular de la Cuenta')}</p>
+                </div>
+            </div>
+
+            <!-- Detalles del Viaje / Trip Details -->
+            <div style="margin-bottom: 30px;">
+                <h3 style="font-size: 14px; font-weight: 700; color: #1e293b; margin: 0 0 15px 0; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
+                    \${isEn ? 'Cancelled Trip Details' : 'Detalles del Viaje Cancelado'}
+                </h3>
+                <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; background-color: #ffffff; box-shadow: 0 4px 6px rgba(0,0,0,0.01);">
+                    <div style="font-size: 18px; font-weight: 800; color: #2B3B70; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                        <span>\${ruta.origen || 'N/A'}</span>
+                        <span style="color: #64748b; font-weight: 400; font-size: 16px;">➔</span>
+                        <span>\${ruta.destino || 'N/A'}</span>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; border-top: 1px solid #f1f5f9; padding-top: 15px;">
+                        <div>
+                            <span style="display: block; font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">\${isEn ? 'Departure Date' : 'Fecha de Salida'}</span>
+                            <span style="font-size: 13.5px; font-weight: 700; color: #334155;">\${viaje.fecha_salida || 'N/A'}</span>
+                        </div>
+                        <div>
+                            <span style="display: block; font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">\${isEn ? 'Departure Time' : 'Hora de Salida'}</span>
+                            <span style="font-size: 13.5px; font-weight: 700; color: #334155;">\${viaje.hora_salida ? viaje.hora_salida.slice(0,5) : 'N/A'} hrs</span>
+                        </div>
+                        <div>
+                            <span style="display: block; font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">\${isEn ? 'Seat Number' : 'Número de Asiento'}</span>
+                            <span style="font-size: 15px; font-weight: 800; color: #0f766e; background-color: #f0fdf4; padding: 2px 8px; border-radius: 4px; border: 1px dashed #bbf7d0; display: inline-block;">
+                                \${boleto.asiento || 'N/A'}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-top: 15px;">
+                        <div>
+                            <span style="display: block; font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;">\${isEn ? 'Service Type' : 'Tipo de Servicio'}</span>
+                            <span style="font-size: 13px; font-weight: 700; color: #334155;">\${viaje.tipo_servicio || 'Local'}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Desglose Financiero / Financial breakdown -->
+            <div style="margin-bottom: 30px;">
+                <h3 style="font-size: 14px; font-weight: 700; color: #1e293b; margin: 0 0 15px 0; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">
+                    \${isEn ? 'Refund Breakdown' : 'Desglose del Reembolso'}
+                </h3>
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid #cbd5e1; color: #64748b; font-weight: 700;">
+                            <th style="padding: 10px 0;">\${isEn ? 'Concept' : 'Concepto'}</th>
+                            <th style="padding: 10px 0; text-align: right;">\${isEn ? 'Amount' : 'Monto'}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 12px 0; color: #334155;">
+                                <strong>\${isEn ? 'Original Ticket Price' : 'Precio Original del Boleto'}</strong>
+                                <span style="display: block; font-size: 11px; color: #64748b; margin-top: 2px;">\${isEn ? 'Original payment reference' : 'Referencia de pago original'} #\${boleto.id}</span>
+                            </td>
+                            <td style="padding: 12px 0; text-align: right; font-weight: 600; color: #334155;">$\${precioOriginal} MXN</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 12px 0; color: #ef4444;">
+                                <strong>\${isEn ? 'Cancellation Fee' : 'Cargo por Cancelación'}</strong>
+                                <span style="display: block; font-size: 11px; color: #fca5a5; margin-top: 2px;">\${isEn ? '0% cancellation charge promotion' : 'Promoción del 0% de cargo administrativo'}</span>
+                            </td>
+                            <td style="padding: 12px 0; text-align: right; font-weight: 600; color: #ef4444;">$0.00 MXN</td>
+                        </tr>
+                        <tr style="background-color: #f0fdf4; border-top: 2px solid #28C76F; border-bottom: 2px solid #28C76F;">
+                            <td style="padding: 16px 10px; color: #14532d; font-size: 15px;">
+                                <strong>\${isEn ? 'Total Refund Amount' : 'Monto Total a Reembolsar'}</strong>
+                            </td>
+                            <td style="padding: 16px 10px; text-align: right; font-size: 20px; font-weight: 900; color: #166534;">
+                                $\${precioOriginal} MXN
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Instrucciones de Reembolso / Refund Instructions -->
+            <div style="background-color: #eff6ff; border-left: 5px solid #2B3B70; padding: 15px; border-radius: 8px; margin-bottom: 30px; font-size: 12.5px; line-height: 1.5; border-top: 1px solid #dbeafe; border-right: 1px solid #dbeafe; border-bottom: 1px solid #dbeafe;">
+                <h4 style="margin: 0 0 5px 0; font-weight: 800; color: #1e3a8a; text-transform: uppercase;">
+                    ℹ️ \${isEn ? 'Reimbursement Instructions' : 'Instrucciones para el Reembolso'}
+                </h4>
+                <p style="margin: 0; color: #1e40af;">
+                    \${isEn ? 'To claim your cash refund, please present this printed or digital voucher at any Autobuses Halcón ticket office, together with an official ID. If your purchase was paid by credit card, the refund process will be initiated directly with your banking institution within the next 3 to 5 business days.' 
+                    : 'Para hacer efectivo su reembolso en efectivo, presente este comprobante impreso o digital en cualquier taquilla física de Autobuses Halcón, acompañado de una identificación oficial. Si el boleto fue pagado con tarjeta, el reembolso se verá reflejado en su cuenta bancaria de 3 a 5 días hábiles.'}
+                </p>
+            </div>
+
+            <!-- Pie de Recibo / Security Stamp & Legal -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #e2e8f0; padding-top: 20px; margin-top: 40px; font-size: 11px; color: #64748b;">
+                <div>
+                    <p style="margin: 0 0 4px 0; font-weight: 700; color: #475569;">Autobuses Halcón S.A. de C.V.</p>
+                    <p style="margin: 0 0 2px 0;">Av. Oaxaca #104, Centro, Oaxaca, México</p>
+                    <p style="margin: 0;">\${isEn ? 'Support Email: support@autobuseshalcon.com | Tel: 951 123 4567' : 'Contacto: soporte@autobuseshalcon.com | Tel: 951 123 4567'}</p>
+                </div>
+                <div style="text-align: right; display: flex; flex-direction: column; align-items: flex-end;">
+                    <!-- Sello de seguridad digital -->
+                    <div style="border: 1px solid #cbd5e1; padding: 5px; border-radius: 6px; background-color: #fafafa; font-family: monospace; font-size: 8px; max-width: 180px; word-break: break-all; margin-bottom: 5px; text-align: left; line-height: 1.2;">
+                        <strong>DIGITAL STAMP / SELLO DIGITAL:</strong><br/>
+                        \${btoa(folio + '-' + boleto.id + '-' + precioOriginal).slice(0, 32)}...
+                    </div>
+                    <span style="font-size: 9px; color: #94a3b8;">\${isEn ? 'This is a system-generated document. No signature required.' : 'Documento emitido de forma automatizada por el sistema de Autobuses Halcón.'}</span>
+                </div>
+            </div>
+        `;
+
+        const opt = {
+            margin:       0.4,
+            filename:     `Recibo_Devolucion_Boleto_\${boleto.id}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true },
+            jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+
+        if (typeof html2pdf !== 'undefined') {
+            document.body.appendChild(receiptElement);
+            try {
+                await html2pdf().set(opt).from(receiptElement).save();
+                document.body.removeChild(receiptElement);
+            } catch (pdfErr) {
+                console.error("Error generating refund receipt PDF:", pdfErr);
+                document.body.removeChild(receiptElement);
+                throw pdfErr;
+            }
+        } else {
+            console.error("html2pdf library is not defined");
+            alert(isEn ? 'Error: PDF generator library is not loaded.' : 'Error: La librería de generación de PDF no está cargada.');
         }
     }
 
