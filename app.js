@@ -2068,14 +2068,25 @@ procesarYRenderizarViajes(data) {
             container.innerHTML = `<p style="color: var(--error); margin-top: 10px;">${this.currentLang === 'en' ? 'Error loading tickets.' : 'Error al cargar los boletos.'}</p>`;
             return;
         }
+
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        const formattedToday = `${yyyy}-${mm}-${dd}`;
+
+        const activeTickets = data ? data.filter(boleto => {
+            const viaje = boleto.viajes || {};
+            return viaje.fecha_salida >= formattedToday;
+        }) : [];
         
-        if (!data || data.length === 0) {
+        if (activeTickets.length === 0) {
             container.innerHTML = `<p style="color: var(--gray-dark); margin-top: 10px;">${this.currentLang === 'en' ? 'You do not have any active tickets.' : 'No tienes boletos activos para cancelar.'}</p>`;
             return;
         }
         
         let html = `<div style="display: grid; gap: 10px; margin-top: 15px;">`;
-        data.forEach(boleto => {
+        activeTickets.forEach(boleto => {
             const viaje = boleto.viajes || {};
             const ruta = viaje.rutas || {};
             const isRequested = boleto.estado === 'Solicitado Cancelar';
@@ -2420,10 +2431,18 @@ async handleConductorSubmit(e) {
         const loginLink = document.getElementById('nav-login-link');
         const logoutLink = document.getElementById('nav-logout-link');
         const tripsLink = document.getElementById('nav-trips-link');
+        const helpLink = document.getElementById('nav-help-link');
         
         if (loginLink) loginLink.style.display = isLoggedIn ? 'none' : 'inline-block';
         if (logoutLink) logoutLink.style.display = isLoggedIn ? 'inline-block' : 'none';
-        if (tripsLink) tripsLink.style.display = isLoggedIn ? 'inline-block' : 'none';
+        
+        if (this.isAdmin) {
+            if (tripsLink) tripsLink.style.display = 'none';
+            if (helpLink) helpLink.style.display = 'none';
+        } else {
+            if (tripsLink) tripsLink.style.display = isLoggedIn ? 'inline-block' : 'none';
+            if (helpLink) helpLink.style.display = 'inline-block';
+        }
     }
 
     submitPassengerInfo() {
