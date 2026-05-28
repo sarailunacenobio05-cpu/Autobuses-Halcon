@@ -1097,50 +1097,47 @@ class AppState {
         
         container.innerHTML = '';
         const count = this.tripDetails.pasajeros || 1;
+        const en = this.currentLang === 'en';
         
         for (let i = 0; i < count; i++) {
             const num = i + 1;
+            const seatNum = this.selectedSeats[i] || 'N/A';
             const html = `
                 <div class="passenger-form-group" style="margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem;">
-                    <h4 style="margin-bottom: 1rem; color: var(--primary);">Pasajero ${num} (Asiento ${this.selectedSeats[i] || 'N/A'})</h4>
+                    <h4 style="margin-bottom: 1rem; color: var(--primary);">${en ? `Passenger ${num} (Seat ${seatNum})` : `Pasajero ${num} (Asiento ${seatNum})`}</h4>
                     <div class="input-group-auth">
-                        <label>Nombre(s)</label>
-                        <input type="text" id="pass-name-${i}" placeholder="Nombre(s)" required>
+                        <label>${en ? 'First Name(s)' : 'Nombre(s)'}</label>
+                        <input type="text" id="pass-name-${i}" placeholder="${en ? 'First Name(s)' : 'Nombre(s)'}" required>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Apellido Paterno</label>
-                        <input type="text" id="pass-apellidoP-${i}" placeholder="Apellido paterno" required>
+                        <label>${en ? 'Paternal Surname' : 'Apellido Paterno'}</label>
+                        <input type="text" id="pass-apellidoP-${i}" placeholder="${en ? 'Paternal surname' : 'Apellido paterno'}" required>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Apellido Materno</label>
-                        <input type="text" id="pass-apellidoM-${i}" placeholder="Apellido materno" required>
+                        <label>${en ? 'Maternal Surname' : 'Apellido Materno'}</label>
+                        <input type="text" id="pass-apellidoM-${i}" placeholder="${en ? 'Maternal surname' : 'Apellido materno'}" required>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Correo Electrónico</label>
-                        <input type="email" id="pass-email-${i}" placeholder="tu@correo.com" required>
+                        <label>${en ? 'Email Address' : 'Correo Electrónico'}</label>
+                        <input type="email" id="pass-email-${i}" placeholder="${en ? 'you@email.com' : 'tu@correo.com'}" required>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Teléfono</label>
-                        <input type="tel" id="pass-phone-${i}" placeholder="10 dígitos" required pattern="[0-9]{10}">
+                        <label>${en ? 'Phone' : 'Teléfono'}</label>
+                        <input type="tel" id="pass-phone-${i}" placeholder="${en ? '10 digits' : '10 dígitos'}" required pattern="[0-9]{10}">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Tipo de Pasajero</label>
+                        <label>${en ? 'Passenger Type' : 'Tipo de Pasajero'}</label>
                         <select id="pass-type-${i}" style="width: 100%; padding: 0.8rem; border: 1px solid var(--border); border-radius: 8px; font-family: inherit;" onchange="if(window.app && window.app.currentView === 'checkout') window.app.updateCheckoutPrice()">
-                            <option value="Adulto">Adulto</option>
-                            <option value="Niño">Niño (50% desc.)</option>
-                            <option value="INAPAM">INAPAM (50% desc.)</option>
-                            <option value="Estudiante">Estudiante (50% desc.)</option>
-                            <option value="Maestro">Maestro (30% desc.)</option>
+                            <option value="Adulto">${en ? 'Adult' : 'Adulto'}</option>
+                            <option value="Niño">${en ? 'Child (50% off)' : 'Niño (50% desc.)'}</option>
+                            <option value="INAPAM">${en ? 'INAPAM (50% off)' : 'INAPAM (50% desc.)'}</option>
+                            <option value="Estudiante">${en ? 'Student (50% off)' : 'Estudiante (50% desc.)'}</option>
+                            <option value="Maestro">${en ? 'Teacher (30% off)' : 'Maestro (30% desc.)'}</option>
                         </select>
                     </div>
                 </div>
             `;
             container.insertAdjacentHTML('beforeend', html);
-        }
-        
-        // Re-apply language if needed
-        if (this.currentLang === 'en') {
-            this.setLanguage('en');
         }
     }
 
@@ -1639,10 +1636,19 @@ procesarYRenderizarViajes(data) {
             heroTitle.innerHTML = lang === 'en' ? 'Find<br>secure bus<br>tickets for<br>your next<br>trip' : 'Encuentra<br>boletos de<br>autobús<br>seguros para<br>tu próximo<br>viaje';
         }
 
+        // IDs of elements that contain dynamic innerHTML - skip them in the walker
+        const dynamicHtmlIds = new Set(['ticket-passenger', 'ticket-seat-container', 'cancelacion-boletos-container',
+            'trips-activos-body', 'trips-pasados-body', 'socios-table-body', 'unidades-table-body',
+            'conductores-table-body', 'boletos-table-body', 'passenger-forms-container']);
+
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
         let node;
         while ((node = walker.nextNode())) {
-            if (!node.parentElement || node.parentElement.tagName === 'SCRIPT' || node.parentElement.tagName === 'STYLE' || node.parentElement.hasAttribute('data-html-i18n')) continue;
+            if (!node.parentElement) continue;
+            const el = node.parentElement;
+            if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.hasAttribute('data-html-i18n')) continue;
+            // Skip elements that are inside dynamic-html containers
+            if (el.closest('#ticket-passenger, #ticket-seat-container, #cancelacion-boletos-container, #passenger-forms-container, #trips-activos-body, #trips-pasados-body, #socios-table-body, #unidades-table-body, #conductores-table-body, #boletos-table-body')) continue;
 
             let text = node.nodeValue;
             if (!text.trim()) continue;
@@ -1679,6 +1685,83 @@ procesarYRenderizarViajes(data) {
             thPrice.childNodes.forEach(n => { if (n.nodeType === 3) n.originalText = thPrice.textContent; });
         }
 
+        // Translate static elements in trips-view
+        const tripsTitle = document.querySelector('#trips-view .view-title');
+        if (tripsTitle) tripsTitle.textContent = lang === 'en' ? 'My Trips' : 'Mis Viajes';
+        const tripsBackBtn = document.querySelector('#trips-view .btn-back');
+        if (tripsBackBtn) tripsBackBtn.textContent = lang === 'en' ? '← Back to Home' : '← Volver al inicio';
+        // Trips table headers
+        const tripsActivos = document.querySelector('#trips-activos thead tr');
+        const tripsActTabs = document.querySelectorAll('#trips-view [onclick*="switchTripsTab"]');
+        if (tripsActTabs.length >= 2) {
+            tripsActTabs[0].childNodes.forEach(n => { if (n.nodeType === 3) n.nodeValue = lang === 'en' ? 'Active' : 'Activos'; });
+            tripsActTabs[1].childNodes.forEach(n => { if (n.nodeType === 3) n.nodeValue = lang === 'en' ? 'Past' : 'Pasados'; });
+        }
+        document.querySelectorAll('#trips-view thead th').forEach((th, idx) => {
+            const headers = lang === 'en'
+                ? ['Route', 'Date', 'Seat(s)', 'Status', 'Action']
+                : ['Ruta', 'Fecha', 'Asiento(s)', 'Estado', 'Acción'];
+            if (headers[idx] !== undefined) th.textContent = headers[idx];
+        });
+
+        // Translate static elements in ayuda-view
+        const ayudaTitle = document.querySelector('#ayuda-view .view-title');
+        if (ayudaTitle) ayudaTitle.textContent = lang === 'en' ? 'Help and Complaints Center' : 'Centro de Ayuda y Quejas';
+        const ayudaBackBtn = document.querySelector('#ayuda-view .btn-back');
+        if (ayudaBackBtn) ayudaBackBtn.textContent = lang === 'en' ? '← Back to Home' : '← Volver al inicio';
+        const ayudaCancelH3 = document.querySelector('#ayuda-view .help-box h3');
+        if (ayudaCancelH3) ayudaCancelH3.textContent = lang === 'en' ? 'How can I cancel my ticket?' : '¿Cómo puedo cancelar mi boleto?';
+        const ayudaCancelP = document.querySelector('#ayuda-view .help-box p');
+        if (ayudaCancelP) ayudaCancelP.textContent = lang === 'en'
+            ? 'You can request cancellation of your active tickets here. The administrator will review and process the cancellation to free your seat.'
+            : 'Puedes solicitar la cancelación de tus boletos activos aquí. El administrador revisará y procesará la eliminación del boleto para liberar tu asiento.';
+        const ayudaComplaintH3 = document.querySelector('#ayuda-view .login-box h3');
+        if (ayudaComplaintH3) ayudaComplaintH3.textContent = lang === 'en' ? 'Register a Complaint or Suggestion' : 'Registrar una Queja o Sugerencia';
+        const ayudaComplaintP = document.querySelector('#ayuda-view .login-box p');
+        if (ayudaComplaintP) ayudaComplaintP.textContent = lang === 'en'
+            ? 'Your opinion is important. Please fill out the form below.'
+            : 'Tu opinión es importante. Por favor llena el siguiente formulario.';
+        const ayudaTipoLabel = document.querySelector('#ayuda-view label[for="queja-tipo"], #ayuda-view .input-group-auth:first-of-type label');
+        // Translate queja-tipo label
+        document.querySelectorAll('#ayuda-view .input-group-auth label').forEach((lbl, idx) => {
+            if (idx === 0) lbl.textContent = lang === 'en' ? 'Report Type' : 'Tipo de Reporte';
+            if (idx === 1) lbl.textContent = lang === 'en' ? 'Incident Description' : 'Descripción del incidente';
+        });
+        // Translate queja-tipo options
+        const quejaSelect = document.getElementById('queja-tipo');
+        if (quejaSelect) {
+            const opts = lang === 'en'
+                ? ['Customer Service', 'Unit Delay', 'Cleanliness', 'Driver Attention', 'General Suggestion']
+                : ['Servicio al Cliente', 'Retraso de Unidad', 'Limpieza', 'Atención del Conductor', 'Sugerencia General'];
+            [...quejaSelect.options].forEach((opt, idx) => { if (opts[idx]) opt.text = opts[idx]; });
+        }
+        const quejaSubmitBtn = document.querySelector('#ayuda-view .login-box .btn-primary');
+        if (quejaSubmitBtn) quejaSubmitBtn.textContent = lang === 'en' ? 'Send Report' : 'Enviar Reporte';
+
+        // Translate static confirmation labels
+        const pasajeroLabel = document.querySelector('#confirmation-view .block-label:first-of-type');
+        const labelMap = lang === 'en'
+            ? { 'PASAJERO(S) (TIPO)': 'PASSENGER(S) (TYPE)', 'ASIENTO(S)': 'SEAT(S)', 'FECHA DE COMPRA': 'PURCHASE DATE', 'HORA SALIDA': 'DEPARTURE TIME', 'PRECIO TOTAL': 'TOTAL PRICE', 'ESTADO': 'STATUS', 'CÓDIGO QR': 'QR CODE', 'ORIGEN': 'ORIGIN', 'DESTINO': 'DESTINATION' }
+            : { 'PASSENGER(S) (TYPE)': 'PASAJERO(S) (TIPO)', 'SEAT(S)': 'ASIENTO(S)', 'PURCHASE DATE': 'FECHA DE COMPRA', 'DEPARTURE TIME': 'HORA SALIDA', 'TOTAL PRICE': 'PRECIO TOTAL', 'STATUS': 'ESTADO', 'QR CODE': 'CÓDIGO QR', 'ORIGIN': 'ORIGEN', 'DESTINATION': 'DESTINO' };
+        document.querySelectorAll('#confirmation-view .block-label').forEach(lbl => {
+            const t = lbl.textContent.trim();
+            if (labelMap[t]) lbl.textContent = labelMap[t];
+        });
+        document.querySelectorAll('#confirmation-view .point-label').forEach(lbl => {
+            const t = lbl.textContent.trim();
+            if (labelMap[t]) lbl.textContent = labelMap[t];
+        });
+        const tripTypeEl = document.querySelector('#confirmation-view .trip-type');
+        if (tripTypeEl) tripTypeEl.textContent = lang === 'en' ? 'Direct Trip' : 'Viaje Directo';
+        const qrLabel = document.querySelector('#confirmation-view .qr-label');
+        if (qrLabel) qrLabel.textContent = lang === 'en' ? 'QR CODE' : 'CÓDIGO QR';
+        const dlPdfBtn = document.querySelector('#confirmation-view .btn-secondary.full-width');
+        if (dlPdfBtn) dlPdfBtn.textContent = lang === 'en' ? '📄 Download PDF' : '📄 Descargar PDF';
+        const sendEmailBtn = document.querySelector('#confirmation-view .btn-outline.full-width');
+        if (sendEmailBtn) sendEmailBtn.textContent = lang === 'en' ? '✉️ Send to email' : '✉️ Enviar al correo';
+        const backHomeBtn = document.querySelector('#confirmation-view .btn-link');
+        if (backHomeBtn) backHomeBtn.textContent = lang === 'en' ? 'Back to Home' : 'Volver al inicio';
+
         this.toggleDropdown('lang-menu');
 
         if (this.currentView === 'trips') {
@@ -1689,6 +1772,8 @@ procesarYRenderizarViajes(data) {
             this.setupConfirmation();
         } else if (this.currentView === 'ayuda') {
             this.cargarAyudaView();
+        } else if (this.currentView === 'checkout') {
+            this.setupPassengerForms();
         }
     }
 
