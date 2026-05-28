@@ -477,8 +477,8 @@ class AppState {
                 .then(({ data, error }) => {
                     if (!error && data) {
                         document.getElementById('socio-nombre').value = data.nombre || '';
-                        document.getElementById('socio-apellidoP').value = data.apellidoP || '';
-                        document.getElementById('socio-apellidoM').value = data.apellidoM || '';
+                        document.getElementById('socio-apellidoP').value = data.ApellidoP || '';
+                        document.getElementById('socio-apellidoM').value = data.ApellidoM || '';
                         document.getElementById('socio-concesiones').value = data.concesiones || '';
                         document.getElementById('socio-participacion').value = data.participacion || '';
                     } else {
@@ -496,8 +496,8 @@ class AppState {
      // Objeto con los datos del formulario
      const socioData = {
          nombre: document.getElementById('socio-nombre').value,
-         apellidoP: document.getElementById('socio-apellidoP')?.value || '',
-         apellidoM: document.getElementById('socio-apellidoM')?.value || '',
+         ApellidoP: document.getElementById('socio-apellidoP')?.value || '',
+         ApellidoM: document.getElementById('socio-apellidoM')?.value || '',
          concesiones: parseInt(document.getElementById('socio-concesiones').value || 0, 10),
          participacion: parseFloat(document.getElementById('socio-participacion').value || 0)
      };
@@ -535,15 +535,15 @@ class AppState {
      this.cargarDatosAdmin();
   }
   async cargarSociosEnSelect() {
-     const { data, error } = await supabaseClient.from('socios').select('id, nombre, apellidoP, apellidoM');
+     const { data, error } = await supabaseClient.from('socios').select('id, nombre, ApellidoP, ApellidoM');
      const select = document.getElementById('unidad-socio-id');
      
      if (data) {
          select.innerHTML = '<option value="" disabled>Selecciona un socio</option>' + 
                             data.map(s => {
                                 let full = s.nombre || '';
-                                if (s.apellidoP) full += ' ' + s.apellidoP;
-                                if (s.apellidoM) full += ' ' + s.apellidoM;
+                                if (s.ApellidoP) full += ' ' + s.ApellidoP;
+                                if (s.ApellidoM) full += ' ' + s.ApellidoM;
                                 return `<option value="${s.id}">${full}</option>`;
                             }).join('');
      }
@@ -1440,8 +1440,8 @@ async guardarCompraEnBaseDeDatos() {
                 estado: 'Pagado',
                 precio_pagado: precio,
                 nombre_pasajero: nombre,
-                apellidoP: pasajero.apellidoP || '',
-                apellidoM: pasajero.apellidoM || '',
+                ApellidoP: pasajero.ApellidoP || '',
+                ApellidoM: pasajero.ApellidoM || '',
                 tipo_pasajero: tipo
             };
         });
@@ -1563,8 +1563,8 @@ procesarYRenderizarViajes(data) {
             nombre_pasajero: (() => {
                 let partes = [];
                 if (boleto.nombre_pasajero) partes.push(boleto.nombre_pasajero);
-                if (boleto.apellidoP) partes.push(boleto.apellidoP);
-                if (boleto.apellidoM) partes.push(boleto.apellidoM);
+                if (boleto.ApellidoP) partes.push(boleto.ApellidoP);
+                if (boleto.ApellidoM) partes.push(boleto.ApellidoM);
                 return partes.length > 0 ? partes.join(' ') : 'Pasajero Principal';
             })(),
             tipo_pasajero: boleto.tipo_pasajero || 'Adulto'
@@ -2388,8 +2388,8 @@ procesarYRenderizarViajes(data) {
                             <strong>${this.currentLang === 'en' ? 'Passenger' : 'Pasajero'}:</strong> ${(() => {
                                 let partes = [];
                                 if (boleto.nombre_pasajero) partes.push(boleto.nombre_pasajero);
-                                if (boleto.apellidoP) partes.push(boleto.apellidoP);
-                                if (boleto.apellidoM) partes.push(boleto.apellidoM);
+                                if (boleto.ApellidoP) partes.push(boleto.ApellidoP);
+                                if (boleto.ApellidoM) partes.push(boleto.ApellidoM);
                                 return partes.length > 0 ? partes.join(' ') : 'Principal';
                             })()}
                         </div>
@@ -2479,8 +2479,8 @@ procesarYRenderizarViajes(data) {
             const pasajeroNombreCompleto = (() => {
                 let partes = [];
                 if (c.nombre_pasajero) partes.push(c.nombre_pasajero);
-                if (c.apellidoP) partes.push(c.apellidoP);
-                if (c.apellidoM) partes.push(c.apellidoM);
+                if (c.ApellidoP) partes.push(c.ApellidoP);
+                if (c.ApellidoM) partes.push(c.ApellidoM);
                 return partes.length > 0 ? partes.join(' ') : 'Principal';
             })();
             const pasajero = `${pasajeroNombreCompleto} (${c.tipo_pasajero || 'Adulto'})`;
@@ -2647,8 +2647,8 @@ procesarYRenderizarViajes(data) {
             if (col === 'nombre' && (tipoEntidad === 'socio' || tipoEntidad === 'conductor')) {
                 let partes = [];
                 if (item.nombre) partes.push(item.nombre);
-                if (item.apellidoP) partes.push(item.apellidoP);
-                if (item.apellidoM) partes.push(item.apellidoM);
+                if (item.ApellidoP) partes.push(item.ApellidoP);
+                if (item.ApellidoM) partes.push(item.ApellidoM);
                 if (partes.length > 0) valor = partes.join(' ');
             }
             htmlContenido += `<td>${valor}</td>`;
@@ -2772,8 +2772,8 @@ async handleConductorSubmit(e) {
             if (nameEl && emailEl && phoneEl && typeEl) {
                 this.tripDetails.passengerInfo.push({
                     name: nameEl.value,
-                    apellidoP: apellidoPEl ? apellidoPEl.value : '',
-                    apellidoM: apellidoMEl ? apellidoMEl.value : '',
+                    ApellidoP: apellidoPEl ? apellidoPEl.value : '',
+                    ApellidoM: apellidoMEl ? apellidoMEl.value : '',
                     email: emailEl.value,
                     phone: phoneEl.value,
                     type: typeEl.value
@@ -2981,8 +2981,8 @@ async handleConductorSubmit(e) {
                     .then(({ data, error }) => {
                         if (!error && data) {
                             if (nombreInput) nombreInput.value = data.nombre || '';
-                            if (apellidoPInput) apellidoPInput.value = data.apellidoP || '';
-                            if (apellidoMInput) apellidoMInput.value = data.apellidoM || '';
+                            if (apellidoPInput) apellidoPInput.value = data.ApellidoP || '';
+                            if (apellidoMInput) apellidoMInput.value = data.ApellidoM || '';
                             if (licenciaInput) licenciaInput.value = data.licencia || '';
                             if (vencimientoInput) vencimientoInput.value = data.vencimiento_licencia || '';
                             if (estadoInput) estadoInput.value = data.estado || 'Activo';
@@ -3010,8 +3010,8 @@ async handleConductorSubmit(e) {
         // 2. Preparamos el objeto
         const datosConductor = { 
             nombre, 
-            apellidoP, 
-            apellidoM, 
+            ApellidoP: apellidoP, 
+            ApellidoM: apellidoM, 
             licencia, 
             vencimiento_licencia, 
             estado 
@@ -3070,7 +3070,7 @@ async handleConductorSubmit(e) {
         const [rutasRes, unidadesRes, conductoresRes] = await Promise.all([
             supabaseClient.from('rutas').select('id, origen, destino'),
             supabaseClient.from('unidades').select('id, numero_eco, placa'),
-            supabaseClient.from('conductores').select('id, nombre, apellidoP, apellidoM')
+            supabaseClient.from('conductores').select('id, nombre, ApellidoP, ApellidoM')
         ]);
 
         const selRuta = document.getElementById('viaje-ruta-id');
@@ -3089,8 +3089,8 @@ async handleConductorSubmit(e) {
             selConductor.innerHTML = '<option value="" disabled>Selecciona un conductor</option>' +
                 conductoresRes.data.map(c => {
                     let full = c.nombre || '';
-                    if (c.apellidoP) full += ' ' + c.apellidoP;
-                    if (c.apellidoM) full += ' ' + c.apellidoM;
+                    if (c.ApellidoP) full += ' ' + c.ApellidoP;
+                    if (c.ApellidoM) full += ' ' + c.ApellidoM;
                     return `<option value="${c.id}">${full}</option>`;
                 }).join('');
         }
@@ -3208,8 +3208,8 @@ async handleConductorSubmit(e) {
         const pasajeroNombreCompleto = (() => {
             let partes = [];
             if (boleto.nombre_pasajero) partes.push(boleto.nombre_pasajero);
-            if (boleto.apellidoP) partes.push(boleto.apellidoP);
-            if (boleto.apellidoM) partes.push(boleto.apellidoM);
+            if (boleto.ApellidoP) partes.push(boleto.ApellidoP);
+            if (boleto.ApellidoM) partes.push(boleto.ApellidoM);
             return partes.length > 0 ? partes.join(' ') : (isEn ? 'Main Account Holder' : 'Titular de la Cuenta');
         })();
 
