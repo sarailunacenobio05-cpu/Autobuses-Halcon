@@ -3041,7 +3041,7 @@ procesarYRenderizarViajes(data) {
             margin: 0.3,
             filename: `Cancelacion_Boleto_${boleto.id}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true },
+            html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
             jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
         };
         try {
@@ -3342,7 +3342,7 @@ async handleConductorSubmit(e) {
             margin:       0.5,
             filename:     'Boleto_Halcon.pdf',
             image:        { type: 'jpeg', quality: 0.98 },
-            html2canvas:  { scale: 2, useCORS: true },
+            html2canvas:  { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
             jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
         };
 
@@ -3435,7 +3435,7 @@ async handleConductorSubmit(e) {
                 margin: 0.2,
                 filename: 'boleto-halcon.pdf',
                 image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, useCORS: true },
+                html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
                 jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
             };
 
@@ -3770,6 +3770,11 @@ async handleConductorSubmit(e) {
         })();
 
         const receiptElement = document.createElement('div');
+        receiptElement.style.position = 'absolute';
+        receiptElement.style.top = '0';
+        receiptElement.style.left = '50%';
+        receiptElement.style.transform = 'translateX(-50%)';
+        receiptElement.style.zIndex = '99999';
         receiptElement.style.padding = '12px 18px';
         receiptElement.style.fontFamily = "'Inter', 'Helvetica Neue', Arial, sans-serif";
         receiptElement.style.color = '#334155';
@@ -3932,7 +3937,7 @@ async handleConductorSubmit(e) {
             margin:       0.1,
             filename:     `Recibo_Devolucion_Boleto_${boleto.id}.pdf`,
             image:        { type: 'jpeg', quality: 0.98 },
-            html2canvas:  { scale: 2, useCORS: true },
+            html2canvas:  { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
             jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' },
             pagebreak:    { mode: 'avoid-all' }
         };
