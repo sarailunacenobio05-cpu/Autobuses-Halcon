@@ -201,7 +201,40 @@ class AppState {
                 "1 pasajero": "1 passenger",
                 "2 pasajeros": "2 passengers",
                 "3 pasajeros": "3 passengers",
-                "4 pasajeros": "4 passengers"
+                "4 pasajeros": "4 passengers",
+                // Admin modal labels
+                "ID Socio": "Partner ID",
+                "Nombre(s)": "First Name(s)",
+                "Apellido Paterno": "Paternal Surname",
+                "Apellido Materno": "Maternal Surname",
+                "Concesiones": "Concessions",
+                "Participación (%)": "Participation (%)",
+                "Agregar Socio": "Add Partner",
+                "Editar Socio": "Edit Partner",
+                "Guardar": "Save",
+                "Cancelar": "Cancel",
+                "No. Eco": "Eco No.",
+                "Placa": "License Plate",
+                "Capacidad": "Capacity",
+                "Agregar Unidad": "Add Unit",
+                "Editar Unidad": "Edit Unit",
+                "Agregar Conductor": "Add Driver",
+                "Editar Conductor": "Edit Driver",
+                "Fecha Nacimiento": "Date of Birth",
+                "Fecha Vencimiento": "Expiration Date",
+                "ID Conductor": "Driver ID",
+                "Agregar Viaje": "Add Trip",
+                "Editar Viaje": "Edit Trip",
+                "Fecha Salida": "Departure Date",
+                "Hora Salida": "Departure Time",
+                "Hora Llegada": "Arrival Time",
+                "Tipo Servicio": "Service Type",
+                "Precio Base": "Base Price",
+                "Asientos Totales": "Total Seats",
+                "Seleccionar Ruta": "Select Route",
+                "Cargando viajes...": "Loading trips...",
+                "Cargando quejas...": "Loading complaints...",
+                "Cargando solicitudes de cancelación...": "Loading cancellation requests..."
             }
         };
 
@@ -215,7 +248,18 @@ class AppState {
                 "10 dígitos": "10 digits",
                 "Crea una contraseña": "Create a password",
                 "Describe detalladamente la situación...": "Describe the situation in detail...",
-                "Número de Tarjeta": "Card Number"
+                "Número de Tarjeta": "Card Number",
+                // Admin modal placeholders
+                "Automático (ej. 2)": "Auto-assigned (e.g. 2)",
+                "Nombre(s) del socio": "Partner first name(s)",
+                "Apellido paterno": "Paternal surname",
+                "Apellido materno": "Maternal surname",
+                "Cantidad de concesiones": "Number of concessions",
+                "Porcentaje de participación": "Participation percentage",
+                "ECO-103": "ECO-103",
+                "AAA-123": "AAA-123",
+                "Nombre(s) del conductor": "Driver first name(s)",
+                "Número de licencia": "License number"
             }
         };
 
@@ -1267,9 +1311,16 @@ class AppState {
         // Pasajero(s) - mostrar ANTES del await para no perder el dato
         const passengerEl = document.getElementById('ticket-passenger');
         if (passengerEl) {
+            // Translation map for passenger types
+            const typeTranslations = { 'en': { 'adulto': 'Adult', 'niño': 'Child', 'estudiante': 'Student', 'inapam': 'INAPAM', 'maestro': 'Teacher' }, 'es': { 'adult': 'Adulto', 'child': 'Niño', 'student': 'Estudiante', 'teacher': 'Maestro' } };
+            const translateType = (type) => {
+                if (!type) return this.currentLang === 'en' ? 'Adult' : 'Adulto';
+                const lower = type.toLowerCase();
+                return (this.currentLang === 'en' ? typeTranslations.en[lower] : typeTranslations.es[lower]) || type;
+            };
             if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo) && this.tripDetails.passengerInfo.length > 0) {
                 passengerEl.innerHTML = this.tripDetails.passengerInfo.map(p => {
-                    const cleanType = p.type ? p.type.charAt(0).toUpperCase() + p.type.slice(1).toLowerCase() : (this.currentLang === 'en' ? 'Adult' : 'Adulto');
+                    const cleanType = translateType(p.type);
                     return `<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
                         <span style="color: var(--primary); font-weight: 600;">• ${p.name}</span>
                         <span style="font-size: 10px; color: var(--primary); background: #e0f2fe; padding: 1px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">${cleanType}</span>
@@ -1761,6 +1812,85 @@ procesarYRenderizarViajes(data) {
         if (sendEmailBtn) sendEmailBtn.textContent = lang === 'en' ? '✉️ Send to email' : '✉️ Enviar al correo';
         const backHomeBtn = document.querySelector('#confirmation-view .btn-link');
         if (backHomeBtn) backHomeBtn.textContent = lang === 'en' ? 'Back to Home' : 'Volver al inicio';
+
+        // ── Admin panel translations ──────────────────────────────────────────
+        const adminTitle = document.querySelector('#admin-view .view-title');
+        if (adminTitle) adminTitle.textContent = lang === 'en' ? 'Administration Panel' : 'Panel de Administración';
+        const adminBackBtn = document.querySelector('#admin-view .btn-back');
+        if (adminBackBtn) adminBackBtn.textContent = lang === 'en' ? '← Back to Home' : '← Volver al inicio';
+
+        // Admin tabs
+        const adminTabLabels = [
+            ['socios', lang === 'en' ? 'Partners' : 'Socios'],
+            ['unidades', lang === 'en' ? 'Units' : 'Unidades'],
+            ['conductores', lang === 'en' ? 'Drivers' : 'Conductores'],
+            ['viajes', lang === 'en' ? 'Trips' : 'Viajes'],
+            ['quejas', lang === 'en' ? 'Complaints' : 'Quejas']
+        ];
+        document.querySelectorAll('#admin-view [onclick*="switchAdminTab"]').forEach(tab => {
+            const match = adminTabLabels.find(([key]) => tab.getAttribute('onclick')?.includes(`'${key}'`));
+            if (match) {
+                // Only replace the direct text node (not the badge dot span)
+                tab.childNodes.forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) n.nodeValue = ' ' + match[1] + ' '; });
+            }
+        });
+
+        // Admin section headings and action buttons
+        const sociosH3 = document.querySelector('#admin-socios > div > h3');
+        if (sociosH3) sociosH3.textContent = lang === 'en' ? 'Partner Management' : 'Gestión de Socios';
+        const sociosBtn = document.querySelector('#admin-socios > div > button');
+        if (sociosBtn) sociosBtn.textContent = lang === 'en' ? '+ New Partner' : '+ Nuevo Socio';
+
+        const unidadesH3 = document.querySelector('#admin-unidades > div > h3');
+        if (unidadesH3) unidadesH3.textContent = lang === 'en' ? 'Unit Management' : 'Gestión de Unidades';
+        const unidadesBtn = document.querySelector('#admin-unidades > div > button');
+        if (unidadesBtn) unidadesBtn.textContent = lang === 'en' ? '+ New Unit' : '+ Nueva Unidad';
+
+        const conductoresH3 = document.querySelector('#admin-conductores > div > h3');
+        if (conductoresH3) conductoresH3.textContent = lang === 'en' ? 'Driver Management' : 'Gestión de Conductores';
+        const conductoresBtn = document.querySelector('#admin-conductores > div > button');
+        if (conductoresBtn) conductoresBtn.textContent = lang === 'en' ? '+ New Driver' : '+ Nuevo Conductor';
+
+        const viajesH3 = document.querySelector('#admin-viajes > div > h3');
+        if (viajesH3) viajesH3.textContent = lang === 'en' ? 'Trip Management' : 'Gestión de Viajes';
+        const viajesBtn = document.querySelector('#admin-viajes > div > button');
+        if (viajesBtn) viajesBtn.textContent = lang === 'en' ? '+ New Trip' : '+ Nuevo Viaje';
+
+        // Admin table headers – Socios
+        const sociosThs = document.querySelectorAll('#admin-socios thead th');
+        ['ID', lang === 'en' ? 'Name' : 'Nombre', lang === 'en' ? 'Concessions' : 'Concesiones', lang === 'en' ? 'Participation (%)' : 'Participación (%)', lang === 'en' ? 'Actions' : 'Acciones'].forEach((t, i) => { if (sociosThs[i]) sociosThs[i].textContent = t; });
+
+        // Admin table headers – Unidades
+        const unidadesThs = document.querySelectorAll('#admin-unidades thead th');
+        ['Eco No.', lang === 'en' ? 'License Plate' : 'Placa', lang === 'en' ? 'Capacity' : 'Capacidad', lang === 'en' ? 'Service' : 'Servicio', lang === 'en' ? 'Status' : 'Estado', 'Partner ID', lang === 'en' ? 'Actions' : 'Acciones'].forEach((t, i) => { if (unidadesThs[i]) unidadesThs[i].textContent = t; });
+
+        // Admin table headers – Conductores
+        const conductoresThs = document.querySelectorAll('#admin-conductores thead th');
+        ['ID', lang === 'en' ? 'Name' : 'Nombre', lang === 'en' ? 'License' : 'Licencia', lang === 'en' ? 'Expiration' : 'Vencimiento', lang === 'en' ? 'Status' : 'Estado', lang === 'en' ? 'Actions' : 'Acciones'].forEach((t, i) => { if (conductoresThs[i]) conductoresThs[i].textContent = t; });
+
+        // Admin table headers – Viajes
+        const viajesThs = document.querySelectorAll('#admin-viajes thead th');
+        ['ID', lang === 'en' ? 'Route' : 'Ruta', lang === 'en' ? 'Departure Date' : 'Fecha Salida', lang === 'en' ? 'Departure Time' : 'Hora Salida', lang === 'en' ? 'Arrival Time' : 'Hora Llegada', lang === 'en' ? 'Service' : 'Servicio', lang === 'en' ? 'Price' : 'Precio', lang === 'en' ? 'Status' : 'Estado', lang === 'en' ? 'Actions' : 'Acciones'].forEach((t, i) => { if (viajesThs[i]) viajesThs[i].textContent = t; });
+
+        // Admin table headers – Quejas
+        const quejasThs = document.querySelectorAll('#quejas-subtab-content thead th');
+        ['ID', lang === 'en' ? 'User' : 'Usuario', lang === 'en' ? 'Report Type' : 'Tipo Reporte', lang === 'en' ? 'Description' : 'Descripción', lang === 'en' ? 'Date' : 'Fecha', lang === 'en' ? 'Status' : 'Estado', lang === 'en' ? 'Actions' : 'Acciones'].forEach((t, i) => { if (quejasThs[i]) quejasThs[i].textContent = t; });
+
+        // Admin table headers – Cancelaciones
+        const cancelThs = document.querySelectorAll('#cancelaciones-subtab-content thead th');
+        [lang === 'en' ? 'Ticket ID' : 'ID Boleto', lang === 'en' ? 'Passenger' : 'Pasajero', lang === 'en' ? 'Route' : 'Ruta', lang === 'en' ? 'Trip Date' : 'Fecha Viaje', lang === 'en' ? 'Seat' : 'Asiento', lang === 'en' ? 'Price' : 'Precio', lang === 'en' ? 'Actions' : 'Acciones'].forEach((t, i) => { if (cancelThs[i]) cancelThs[i].textContent = t; });
+
+        // Quejas subtab buttons
+        const quejaSubtabQ = document.getElementById('subtab-quejas-btn');
+        if (quejaSubtabQ) quejaSubtabQ.textContent = lang === 'en' ? 'Complaints & Suggestions' : 'Quejas y Sugerencias';
+        const quejaSubtabC = document.getElementById('subtab-cancelaciones-btn');
+        if (quejaSubtabC) quejaSubtabC.textContent = lang === 'en' ? 'Cancellation Requests' : 'Solicitudes de Cancelación';
+
+        // Re-render admin tables if in admin view (so button labels update)
+        if (this.currentView === 'admin') {
+            this.cargarDatosAdmin();
+        }
+        // ─────────────────────────────────────────────────────────────────────
 
         this.toggleDropdown('lang-menu');
 
@@ -2718,19 +2848,24 @@ procesarYRenderizarViajes(data) {
         const tbody = document.getElementById('viajes-table-body');
         if (!tbody) return;
         tbody.innerHTML = '';
+        const en = this.currentLang === 'en';
 
         if (!viajes || viajes.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay viajes registrados.</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color: var(--gray-dark); padding: 2rem;">${en ? 'No trips registered.' : 'No hay viajes registrados.'}</td></tr>`;
             return;
         }
 
         viajes.forEach(v => {
-            const ruta = v.rutas ? `${v.rutas.origen} → ${v.rutas.destino}` : `Ruta ${v.ruta_id}`;
+            const ruta = v.rutas ? `${v.rutas.origen} → ${v.rutas.destino}` : `${en ? 'Route' : 'Ruta'} ${v.ruta_id}`;
+            const estadoLabel = v.estado === 'Disponible' ? (en ? 'Available' : 'Disponible')
+                : v.estado === 'Cancelado' ? (en ? 'Cancelled' : 'Cancelado')
+                : v.estado === 'Lleno' ? (en ? 'Full' : 'Lleno')
+                : v.estado || '-';
             const estadoBadge = v.estado === 'Disponible'
-                ? `<span class="badge available">${v.estado}</span>`
+                ? `<span class="badge available">${estadoLabel}</span>`
                 : v.estado === 'Cancelado'
-                    ? `<span class="badge sold-out">${v.estado}</span>`
-                    : `<span class="badge" style="background:#fff3cd;color:#856404;">${v.estado}</span>`;
+                    ? `<span class="badge sold-out">${estadoLabel}</span>`
+                    : `<span class="badge" style="background:#fff3cd;color:#856404;">${estadoLabel}</span>`;
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
@@ -2743,7 +2878,7 @@ procesarYRenderizarViajes(data) {
                 <td>$${parseFloat(v.precio).toFixed(2)}</td>
                 <td>${estadoBadge}</td>
                 <td>
-                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="app.openViajeModal('edit', ${v.id})">Editar</button>
+                    <button class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="app.openViajeModal('edit', ${v.id})">${en ? 'Edit' : 'Editar'}</button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -2783,13 +2918,12 @@ procesarYRenderizarViajes(data) {
                     Editar
                 </button>
             </td>`;*/
-            // Dentro de tu forEach en renderTablaAdmin:
-// Dentro de tu renderTablaAdmin, en la parte del botón:
-htmlContenido += `
+        const editLabel = this.currentLang === 'en' ? 'Edit' : 'Editar';
+        htmlContenido += `
     <td>
         <button class="btn-secondary" 
                 onclick="app.open${tipoEntidad.charAt(0).toUpperCase() + tipoEntidad.slice(1)}Modal('edit', this)">
-            Editar
+            ${editLabel}
         </button>
     </td>`;
         
