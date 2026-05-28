@@ -1,4 +1,18 @@
 
+// ── EmailJS Configuration ─────────────────────────────────────────────────
+const EMAILJS_SERVICE_ID = 'service_a5zpfdr';
+const EMAILJS_TICKET_TPL = 'template_gsexsyp';  // boleto confirmado
+const EMAILJS_CANCEL_TPL = 'template_j8gqrf2';  // boleto cancelado / devolución
+const EMAILJS_PUBLIC_KEY = 'Vl1LtIkMXeXRXXslL';
+// Initialize EmailJS when script loads
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof emailjs !== 'undefined') {
+        emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+        console.log('✅ EmailJS initialized');
+    }
+});
+// ─────────────────────────────────────────────────────────────────────────
+
 /*const SUPABASE_URL = "https://agbwxxhhtoalkeinssax.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd";
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -2925,32 +2939,131 @@ procesarYRenderizarViajes(data) {
     }
 
     async procesarCancelacionAdmin(id) {
-        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to approve this cancellation? This will free up the seat and mark the ticket as canceled." : "¿Está seguro de que desea aprobar esta cancelación? Esto liberará el asiento y marcará el boleto como cancelado.")) return;
-        
-        console.log("🚀 Procesando cancelación de boleto ID:", id);
+        const en = this.currentLang === 'en';
+        if (!confirm(en
+            ? 'Are you sure you want to approve this cancellation? This will free up the seat and mark the ticket as canceled.'
+            : '¿Está seguro de que desea aprobar esta cancelación? Esto liberará el asiento y marcará el boleto como cancelado.')) return;
+
+        console.log('🚀 Procesando cancelación de boleto ID:', id);
         try {
-            // 1. Obtener datos completos para generar el PDF
+            // 1. Fetch full ticket data (including user email via usuario_id)
             const { data: boleto, error: fetchErr } = await supabaseClient
                 .from('boletos')
                 .select('*, viajes(fecha_salida, hora_salida, rutas(origen, destino))')
                 .eq('id', id)
                 .single();
-                
             if (fetchErr) throw fetchErr;
 
-            // 2. Actualizar el estado a 'Cancelado'
+            // 2. Update state to 'Cancelado'
             const { error: updateErr } = await supabaseClient
                 .from('boletos')
                 .update({ estado: 'Cancelado' })
                 .eq('id', id);
-                
             if (updateErr) throw updateErr;
-            
-            alert(this.currentLang === 'en' ? "Cancellation approved successfully! The user will be notified upon logging in." : "¡Cancelación aprobada con éxito! El usuario recibirá la notificación al iniciar sesión.");
+
+            // 3. Try to get user email for notification
+            let userEmail = '';
+            if (boleto.usuario_id) {
+                try {
+                    const { data: usr } = await supabaseClient
+                        .from('usuarios')
+                        .select('email')
+                        .eq('id', boleto.usuario_id)
+                        .maybeSingle();
+                    if (usr && usr.email) userEmail = usr.email;
+                } catch (e) { console.warn('Could not fetch user email:', e); }
+            }
+
+            // 4. Generate cancellation PDF and send via EmailJS
+            if (userEmail && typeof emailjs !== 'undefined' && typeof html2pdf !== 'undefined') {
+                try {
+                    // Build the receipt element (reuse existing logic)
+                    await this._sendCancelEmailWithPDF(boleto, userEmail);
+                    alert(en
+                        ? `✅ Cancellation approved! A PDF notification has been sent to ${userEmail}.`
+                        : `✅ ¡Cancelación aprobada! Se ha enviado un PDF de notificación a ${userEmail}.`);
+                } catch (mailErr) {
+                    console.error('Email send failed:', mailErr);
+                    alert(en
+                        ? `Cancellation approved, but could not send email: ${mailErr.message}`
+                        : `Cancelación aprobada, pero no se pudo enviar el correo: ${mailErr.message}`);
+                }
+            } else {
+                alert(en
+                    ? 'Cancellation approved successfully!'
+                    : '¡Cancelación aprobada con éxito!');
+            }
+
             await this.cargarDatosAdmin();
         } catch (err) {
-            console.error("Error al procesar cancelación:", err);
-            alert("Error: " + err.message);
+            console.error('Error al procesar cancelación:', err);
+            alert('Error: ' + err.message);
+        }
+    }
+
+    // Helper: generate cancellation PDF blob and send via EmailJS
+    async _sendCancelEmailWithPDF(boleto, toEmail) {
+        const viaje = boleto.viajes || {};
+        const ruta  = viaje.rutas || {};
+        const origen  = ruta.origen  || '';
+        const destino = ruta.destino || '';
+        const fecha   = viaje.fecha_salida || '';
+        const precio  = parseFloat(boleto.precio || 0).toFixed(2);
+        const folio   = `HAL-REF-${boleto.id}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const passengerName = [boleto.nombre_pasajero, boleto.ApellidoP, boleto.ApellidoM]
+            .filter(Boolean).join(' ') || 'Pasajero';
+
+        // Build the receipt element off-screen
+        await this.descargarReciboDevolucionConDatos(boleto); // downloads PDF locally too
+
+        // Now generate it as base64 for email
+        const receiptEl = document.createElement('div');
+        receiptEl.style.cssText = 'padding:24px 30px;font-family:Inter,Arial,sans-serif;color:#334155;background:#fff;max-width:720px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;';
+        receiptEl.innerHTML = `
+            <div style="border-bottom:2px solid #2B3B70;padding-bottom:12px;margin-bottom:15px;">
+                <h2 style="margin:0;color:#2B3B70;font-size:18px;">Autobuses Halcón</h2>
+                <p style="margin:4px 0 0;font-size:13px;color:#64748b;">Comprobante de Cancelación / Cancellation Receipt</p>
+            </div>
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                <tr><td style="padding:6px 0;color:#64748b;width:40%;">Folio / Reference:</td><td style="font-weight:700;">${folio}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;">Pasajero / Passenger:</td><td style="font-weight:700;">${passengerName}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;">Ruta / Route:</td><td>${origen} → ${destino}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;">Fecha / Date:</td><td>${fecha}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;">Monto / Amount:</td><td style="font-weight:700;color:#dc2626;">$${precio} MXN</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;">Estado / Status:</td><td><span style="background:#fee2e2;color:#dc2626;padding:2px 8px;border-radius:4px;font-weight:700;">CANCELADO / CANCELLED</span></td></tr>
+            </table>
+            <p style="margin-top:16px;font-size:12px;color:#64748b;">Para reembolso en efectivo presente este documento en taquilla. / For cash refund present this document at the ticket office.</p>
+        `;
+
+        document.body.appendChild(receiptEl);
+        const opt = {
+            margin: 0.3,
+            filename: `Cancelacion_Boleto_${boleto.id}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+        try {
+            const pdfBlob   = await html2pdf().set(opt).from(receiptEl).output('blob');
+            const pdfBase64 = await this._blobToBase64(pdfBlob);
+            document.body.removeChild(receiptEl);
+
+            await this._sendViaEmailJS(
+                EMAILJS_CANCEL_TPL,
+                toEmail,
+                {
+                    nombre_pasajero: passengerName,
+                    ruta: `${origen} → ${destino}`,
+                    fecha,
+                    precio: `$${precio} MXN`,
+                    folio
+                },
+                pdfBase64,
+                `Cancelacion_Boleto_${boleto.id}.pdf`
+            );
+        } catch (err) {
+            if (document.body.contains(receiptEl)) document.body.removeChild(receiptEl);
+            throw err;
         }
     }
 
@@ -3209,10 +3322,38 @@ async handleConductorSubmit(e) {
         }
     }
 
+    // ─── Helper: convert Blob to base64 string ───────────────────────────────
+    _blobToBase64(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload  = () => resolve(reader.result.split(',')[1]); // strip data URI prefix
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    // ─── Helper: send email via EmailJS with PDF attachment ──────────────────
+    async _sendViaEmailJS(templateId, toEmail, templateParams, pdfBase64, pdfFilename) {
+        if (typeof emailjs === 'undefined') {
+            throw new Error('EmailJS library not loaded');
+        }
+        const params = {
+            ...templateParams,
+            to_email: toEmail,
+            pdf_attachment: pdfBase64,   // requires "Attachments" configured in EmailJS template
+            pdf_filename: pdfFilename
+        };
+        const response = await emailjs.send(EMAILJS_SERVICE_ID, templateId, params);
+        console.log('📧 EmailJS response:', response);
+        return response;
+    }
+
     async sendEmail() {
+        const en = this.currentLang === 'en';
+
+        // ── 1. Get user email from DB (pre-fill prompt) ──────────────────────
         const userId = localStorage.getItem('usuario_id_activo');
         let defaultEmail = '';
-        
         if (userId && typeof supabaseClient !== 'undefined') {
             try {
                 const { data } = await supabaseClient
@@ -3221,100 +3362,92 @@ async handleConductorSubmit(e) {
                     .eq('id', parseInt(userId, 10))
                     .maybeSingle();
                 if (data) defaultEmail = data.email;
-            } catch (e) {
-                console.error("Error fetching user email:", e);
-            }
+            } catch (e) { console.error('Error fetching user email:', e); }
         }
 
-        const promptMsg = this.currentLang === 'en' 
-            ? "Enter the registered email to send the ticket PDF:" 
-            : "Ingresa el correo electrónico registrado para enviar el PDF del boleto:";
-        
+        // ── 2. Ask for destination email ─────────────────────────────────────
+        const promptMsg = en
+            ? 'Enter the email address to send your ticket PDF:'
+            : 'Ingresa el correo electrónico al que enviaremos el PDF del boleto:';
         const emailTarget = prompt(promptMsg, defaultEmail);
-        
-        if (emailTarget === null) return; // Cancelado por el usuario
-        
+        if (emailTarget === null) return;
+
         const emailClean = emailTarget.trim().toLowerCase();
-        if (!emailClean) {
-            alert(this.currentLang === 'en' ? "Please enter an email address." : "Por favor ingresa un correo electrónico.");
-            return;
-        }
-        
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(emailClean)) {
-            alert(this.currentLang === 'en' ? "Invalid email format." : "Formato de correo electrónico inválido.");
+        if (!emailClean || !emailRegex.test(emailClean)) {
+            alert(en ? 'Invalid email address.' : 'Correo electrónico inválido.');
             return;
         }
 
-        if (typeof supabaseClient !== 'undefined') {
-            try {
-                const { data: userCheck, error } = await supabaseClient
-                    .from('usuarios')
-                    .select('email')
-                    .eq('email', emailClean);
-                    
-                if (error) {
-                    console.error(error);
-                    alert("Error: " + error.message);
-                    return;
-                }
-                
-                if (!userCheck || userCheck.length === 0) {
-                    alert(this.currentLang === 'en' ? "Cannot send: email does not exist." : "No se puede, no existe el correo");
-                    return;
-                }
-            } catch (err) {
-                console.error(err);
-                alert("Error connecting to database.");
-                return;
-            }
-        } else {
-            alert("Supabase is not loaded.");
-            return;
-        }
-
+        // ── 3. Find ticket element & collect data ────────────────────────────
         const ticketElement = document.querySelector('.ticket-container');
         if (!ticketElement) {
-            alert("Error: No se encontró el boleto.");
+            alert(en ? 'Error: ticket not found on page.' : 'Error: no se encontró el boleto en pantalla.');
             return;
         }
 
-        // Ocultar botones de acción durante la generación de PDF
         const actions = document.querySelector('.ticket-actions');
         if (actions) actions.style.display = 'none';
 
-        alert(this.currentLang === 'en' 
-            ? `Generating PDF and connecting to SMTP server for ${emailClean}...` 
-            : `Generando PDF y conectando con el servidor de correo para ${emailClean}...`
-        );
+        // Gather ticket data from tripDetails
+        const td = this.tripDetails || {};
+        const passengerName = (td.passengerInfo && td.passengerInfo.length > 0)
+            ? td.passengerInfo.map(p => p.name).join(', ')
+            : (td.pasajeroNombre || (en ? 'Passenger' : 'Pasajero'));
+        const ruta   = `${td.origen || ''} → ${td.destino || ''}`;
+        const fecha  = td.fecha  || '';
+        const seats  = td.selectedSeats ? td.selectedSeats.map(s => `#${s}`).join(', ') : '';
+        const precio = td.precioPagado ? this.formatCurrency(td.precioPagado) : '';
+        const folio  = td.boletoId
+            ? `HAL-${String(td.boletoId).padStart(6, '0')}`
+            : `HAL-${Date.now().toString().slice(-6)}`;
 
-        if (typeof html2pdf !== 'undefined') {
-            try {
-                const opt = {
-                    margin: 0.2,
-                    filename: 'boleto-halcon.pdf',
-                    image: { type: 'jpeg', quality: 0.98 },
-                    html2canvas: { scale: 2, useCORS: true },
-                    jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
-                };
-                
-                await html2pdf().set(opt).from(ticketElement).output('blob').then(async (pdfBlob) => {
-                    console.log("📄 PDF blob generado. Tamaño:", pdfBlob.size, "bytes.");
-                    // Simular retraso SMTP
-                    await new Promise(resolve => setTimeout(resolve, 1500));
-                    alert(this.currentLang === 'en' 
-                        ? `Ticket PDF successfully sent to ${emailClean}!` 
-                        : `¡Boleto en formato PDF enviado exitosamente a ${emailClean}!`
-                    );
-                });
-            } catch (pdfErr) {
-                console.error(pdfErr);
-                alert(this.currentLang === 'en' ? "Error generating PDF." : "Error al generar el PDF del boleto.");
-            } finally {
-                if (actions) actions.style.display = 'block';
-            }
-        } else {
-            alert('Error: La librería para generar PDF no está disponible.');
+        // ── 4. Generate PDF as base64 ────────────────────────────────────────
+        if (typeof html2pdf === 'undefined') {
+            alert(en ? 'PDF library not loaded.' : 'Librería de PDF no disponible.');
+            if (actions) actions.style.display = 'block';
+            return;
+        }
+
+        try {
+            const opt = {
+                margin: 0.2,
+                filename: 'boleto-halcon.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+
+            const pdfBlob   = await html2pdf().set(opt).from(ticketElement).output('blob');
+            const pdfBase64 = await this._blobToBase64(pdfBlob);
+            console.log('📄 PDF generado, tamaño:', pdfBlob.size, 'bytes');
+
+            // ── 5. Send via EmailJS ──────────────────────────────────────────
+            await this._sendViaEmailJS(
+                EMAILJS_TICKET_TPL,
+                emailClean,
+                {
+                    nombre_pasajero: passengerName,
+                    ruta,
+                    fecha,
+                    asientos: seats,
+                    precio,
+                    folio
+                },
+                pdfBase64,
+                'boleto-halcon.pdf'
+            );
+
+            alert(en
+                ? `✅ Ticket PDF sent successfully to ${emailClean}!`
+                : `✅ ¡PDF del boleto enviado exitosamente a ${emailClean}!`);
+
+        } catch (err) {
+            console.error('Error sending email:', err);
+            alert(en
+                ? `Error sending email: ${err.message || err}`
+                : `Error al enviar el correo: ${err.message || err}`);
+        } finally {
             if (actions) actions.style.display = 'block';
         }
     }
