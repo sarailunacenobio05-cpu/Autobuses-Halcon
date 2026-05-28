@@ -402,30 +402,28 @@
                             </div>
                         </div>
                         
-                        <div class="ticket-details">
-                            <div class="detail-block">
-                                <span class="block-label">PASAJERO (TIPO)</span>
-                                <span class="block-value text-blue">Magali Sarai (Adulto)</span>
+                        <div class="ticket-details" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 15px; border-top: 1px dashed var(--gray-medium); border-bottom: 1px dashed var(--gray-medium); padding: 15px 0;">
+                            <div class="detail-block" style="grid-column: span 2;">
+                                <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">PASAJERO(S) (TIPO)</span>
+                                <div class="block-value text-blue" id="ticket-passenger" style="font-size: 13px; font-weight: 600; color: var(--primary); word-break: break-word; line-height: 1.4; display: flex; flex-direction: column; gap: 4px;">Magali Sarai (Adulto)</div>
                             </div>
                             <div class="detail-block">
-                                <span class="block-label">FECHA DE COMPRA</span>
-                                <span class="block-value text-blue">15 May 2026</span>
+                                <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">ASIENTO(S)</span>
+                                <div id="ticket-seat-container" style="display: flex; flex-wrap: wrap; gap: 4px;">
+                                    <span class="block-value highlight-bg text-blue" style="font-size: 13px; font-weight: 600; color: var(--primary); background: #e0f2fe; padding: 2px 8px; border-radius: 4px; display: inline-block;">#<span id="ticket-seat">15</span></span>
+                                </div>
                             </div>
                             <div class="detail-block">
-                                <span class="block-label">HORA SALIDA</span>
-                                <span class="block-value text-blue" id="ticket-time">08:00 AM</span>
+                                <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">FECHA DE COMPRA</span>
+                                <span class="block-value text-blue" id="ticket-date" style="font-size: 13px; font-weight: 600; color: var(--primary);">15 May 2026</span>
                             </div>
                             <div class="detail-block">
-                                <span class="block-label">ASIENTO</span>
-                                <span class="block-value highlight-bg text-blue">#<span id="ticket-seat">15</span></span>
+                                <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">HORA SALIDA</span>
+                                <span class="block-value text-blue" id="ticket-time" style="font-size: 13px; font-weight: 600; color: var(--primary);">08:00 AM</span>
                             </div>
                             <div class="detail-block">
-                                <span class="block-label">CANAL VENTA</span>
-                                <span class="block-value text-blue">Web</span>
-                            </div>
-                            <div class="detail-block">
-                                <span class="block-label">ESTADO</span>
-                                <span class="block-value text-blue">Pagado</span>
+                                <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">PRECIO TOTAL</span>
+                                <span class="block-value text-blue" id="ticket-price" style="font-size: 13px; font-weight: 600; color: var(--primary);">$0.00</span>
                             </div>
                         </div>
                     </div>
@@ -874,8 +872,8 @@
                         <label>Servicio</label>
                         <select id="unidad-servicio" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="Ejecutivo">Ejecutivo</option>
-                            <option value="Primera Clase">Primera Clase</option>
-                            <option value="Lujo">Lujo</option>
+                            <option value="Económico">Económico</option>
+                            <option value="Local">Local</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">

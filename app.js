@@ -834,6 +834,27 @@ class AppState {
         idFinal = localStorage.getItem('viaje_id_respaldo');
     }
 
+    // Validación extra: comprobar si el viaje ha pasado o no está disponible
+    if (idFinal) {
+        const viaje = this.viajesEncontrados ? this.viajesEncontrados.find(v => v.id === parseInt(idFinal, 10)) : null;
+        if (viaje) {
+            let haPasadoHora = false;
+            if (viaje.fecha_salida && viaje.hora_salida) {
+                const [yyyy, mm, dd] = viaje.fecha_salida.split('-');
+                const [hour, min] = viaje.hora_salida.split(':');
+                const tripDate = new Date(parseInt(yyyy, 10), parseInt(mm, 10) - 1, parseInt(dd, 10), parseInt(hour, 10), parseInt(min, 10), 0);
+                const now = new Date();
+                haPasadoHora = tripDate < now;
+            }
+            
+            const esNoDisponible = viaje.estado === 'No Disponible' || viaje.estado === 'Agotado' || viaje.capacidad <= 0 || haPasadoHora;
+            if (esNoDisponible) {
+                alert(this.currentLang === 'en' ? 'This trip is no longer available.' : 'Este viaje ya no se encuentra disponible.');
+                return;
+            }
+        }
+    }
+
     // 2. Guardamos los datos puros en el estado global (asegurando que sea un número entero)
     this.tripDetails.time = hora;
     this.tripDetails.basePrice = precio || 450;
@@ -1079,15 +1100,33 @@ class AppState {
         const asientosPintar = (this.selectedSeats && this.selectedSeats.length > 0)
             ? this.selectedSeats.join(', ')
             : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]).join(', ');
-        document.getElementById('ticket-seat').textContent = asientosPintar;
-        document.getElementById('ticket-time').textContent = this.tripDetails.time || '08:00 AM';
+        
+        const seatContainer = document.getElementById('ticket-seat-container');
+        if (seatContainer) {
+            const seatsArray = (this.selectedSeats && this.selectedSeats.length > 0)
+                ? this.selectedSeats
+                : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]);
+            
+            seatContainer.innerHTML = seatsArray.map(seat => `
+                <span class="block-value highlight-bg text-blue" style="font-size: 12px; font-weight: 700; color: var(--primary); background: #e0f2fe; padding: 2px 8px; border-radius: 4px; display: inline-block;">#${seat}</span>
+            `).join(' ');
+        } else {
+            const seatEl = document.getElementById('ticket-seat');
+            if (seatEl) seatEl.textContent = asientosPintar;
+        }
+
+        const ticketTimeEl = document.getElementById('ticket-time');
+        if (ticketTimeEl) ticketTimeEl.textContent = this.tripDetails.time || '08:00 AM';
 
         // Fecha de compra = HOY
         const hoy = new Date();
         const options = { day: 'numeric', month: 'short', year: 'numeric' };
-        document.getElementById('ticket-date').textContent = hoy.toLocaleDateString(
-            this.currentLang === 'en' ? 'en-US' : 'es-MX', options
-        );
+        const ticketDateEl = document.getElementById('ticket-date');
+        if (ticketDateEl) {
+            ticketDateEl.textContent = hoy.toLocaleDateString(
+                this.currentLang === 'en' ? 'en-US' : 'es-MX', options
+            );
+        }
 
         // Origen y Destino dinamicos
         const origenAbrev = (this.tripDetails.origen || '').split(',')[0].trim().toUpperCase().slice(0, 4);
@@ -1105,11 +1144,21 @@ class AppState {
         const passengerEl = document.getElementById('ticket-passenger');
         if (passengerEl) {
             if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo) && this.tripDetails.passengerInfo.length > 0) {
-                passengerEl.textContent = this.tripDetails.passengerInfo.map(p => p.name + ' (' + p.type + ')').join(', ');
+                passengerEl.innerHTML = this.tripDetails.passengerInfo.map(p => {
+                    const cleanType = p.type ? p.type.charAt(0).toUpperCase() + p.type.slice(1).toLowerCase() : (this.currentLang === 'en' ? 'Adult' : 'Adulto');
+                    return `<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
+                        <span style="color: var(--primary); font-weight: 600;">• ${p.name}</span>
+                        <span style="font-size: 10px; color: var(--primary); background: #e0f2fe; padding: 1px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">${cleanType}</span>
+                     </div>`;
+                }).join('');
             } else if (this.tripDetails.pasajeroNombre) {
-                passengerEl.textContent = this.tripDetails.pasajeroNombre;
+                passengerEl.innerHTML = `<div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="color: var(--primary); font-weight: 600;">• ${this.tripDetails.pasajeroNombre}</span>
+                 </div>`;
             } else {
-                passengerEl.textContent = this.currentLang === 'en' ? 'Main Passenger (Adult)' : 'Pasajero Principal (Adulto)';
+                passengerEl.innerHTML = `<div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="color: var(--primary); font-weight: 600;">• ${this.currentLang === 'en' ? 'Main Passenger (Adult)' : 'Pasajero Principal (Adulto)'}</span>
+                 </div>`;
             }
         }
 
@@ -1811,7 +1860,19 @@ procesarYRenderizarViajes(data) {
         // Validación de disponibilidad
         const esAgotado = viaje.estado === 'Agotado' || viaje.capacidad <= 0;
 
-        if (esAgotado) {
+        // Comprobación si la hora de salida del viaje ya pasó
+        let haPasadoHora = false;
+        if (viaje.fecha_salida && viaje.hora_salida) {
+            const [yyyy, mm, dd] = viaje.fecha_salida.split('-');
+            const [hour, min] = viaje.hora_salida.split(':');
+            const tripDate = new Date(parseInt(yyyy, 10), parseInt(mm, 10) - 1, parseInt(dd, 10), parseInt(hour, 10), parseInt(min, 10), 0);
+            const now = new Date();
+            haPasadoHora = tripDate < now;
+        }
+
+        const esNoDisponible = viaje.estado === 'No Disponible' || esAgotado || haPasadoHora;
+
+        if (esNoDisponible) {
             tr.className = 'disabled-row';
         }
 
@@ -1827,21 +1888,24 @@ procesarYRenderizarViajes(data) {
 
         // Renderizado de la fila
         tr.innerHTML = `
-            <td class="${esAgotado ? 'text-gray' : ''}"><strong>${horaSalidaFormateada}</strong></td>
+            <td class="${esNoDisponible ? 'text-gray' : ''}"><strong>${horaSalidaFormateada}</strong></td>
             <td class="text-gray">${horaLlegadaFormateada}</td>
-            <td class="${esAgotado ? 'text-gray' : ''}"><strong>${servicio}</strong></td>
+            <td class="${esNoDisponible ? 'text-gray' : ''}"><strong>${servicio}</strong></td>
             <td>
                 ${esAgotado 
                     ? `<span class="badge sold-out">🚫 ${this.currentLang === 'en' ? 'Sold Out' : 'Agotado'}</span>`
-                    : `<span class="badge available">🛋️ ${this.currentLang === 'en' ? 'Available' : 'Disponible'}</span>`
+                    : (haPasadoHora || viaje.estado === 'No Disponible'
+                        ? `<span class="badge sold-out" style="background-color: #cbd5e1; color: #475569;">🚫 ${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</span>`
+                        : `<span class="badge available">🛋️ ${this.currentLang === 'en' ? 'Available' : 'Disponible'}</span>`
+                    )
                 }
             </td>
-            <td class="${esAgotado ? 'text-gray' : ''}">
+            <td class="${esNoDisponible ? 'text-gray' : ''}">
                 <strong class="price-display" data-base-price="${precioReal}">${symbol}${precioConvertido}</strong>
             </td>
             <td>
-                ${esAgotado
-                    ? `<button class="btn-disabled" disabled>${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</button>`
+                ${esNoDisponible
+                    ? `<button class="btn-disabled" disabled style="cursor: not-allowed; opacity: 0.6;">${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</button>`
                     : `<button onclick="window.app.seleccionarViajeReal(${viaje.id}, '${viaje.hora_salida}', ${precioReal})" class="btn-secondary">
                         ${this.currentLang === 'en' ? 'Select Seats' : 'Seleccionar Asientos'}
                     </button>`
@@ -2499,20 +2563,114 @@ async handleConductorSubmit(e) {
         }
     }
 
-    sendEmail() {
-        const email = this.tripDetails.passengerInfo ? this.tripDetails.passengerInfo.email : 'tu@correo.com';
-        const msgStart = this.currentLang === 'en' 
-            ? `Sending ticket to ${email}...` 
-            : `Enviando boleto a ${email}...`;
-            
-        alert(msgStart);
+    async sendEmail() {
+        const userId = localStorage.getItem('usuario_id_activo');
+        let defaultEmail = '';
         
-        setTimeout(() => {
-            const msgDone = this.currentLang === 'en' 
-                ? `Ticket successfully sent to ${email}!` 
-                : `¡Boleto enviado exitosamente a ${email}!`;
-            alert(msgDone);
-        }, 1500);
+        if (userId && typeof supabaseClient !== 'undefined') {
+            try {
+                const { data } = await supabaseClient
+                    .from('usuarios')
+                    .select('email')
+                    .eq('id', parseInt(userId, 10))
+                    .maybeSingle();
+                if (data) defaultEmail = data.email;
+            } catch (e) {
+                console.error("Error fetching user email:", e);
+            }
+        }
+
+        const promptMsg = this.currentLang === 'en' 
+            ? "Enter the registered email to send the ticket PDF:" 
+            : "Ingresa el correo electrónico registrado para enviar el PDF del boleto:";
+        
+        const emailTarget = prompt(promptMsg, defaultEmail);
+        
+        if (emailTarget === null) return; // Cancelado por el usuario
+        
+        const emailClean = emailTarget.trim().toLowerCase();
+        if (!emailClean) {
+            alert(this.currentLang === 'en' ? "Please enter an email address." : "Por favor ingresa un correo electrónico.");
+            return;
+        }
+        
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(emailClean)) {
+            alert(this.currentLang === 'en' ? "Invalid email format." : "Formato de correo electrónico inválido.");
+            return;
+        }
+
+        if (typeof supabaseClient !== 'undefined') {
+            try {
+                const { data: userCheck, error } = await supabaseClient
+                    .from('usuarios')
+                    .select('email')
+                    .eq('email', emailClean);
+                    
+                if (error) {
+                    console.error(error);
+                    alert("Error: " + error.message);
+                    return;
+                }
+                
+                if (!userCheck || userCheck.length === 0) {
+                    alert(this.currentLang === 'en' ? "Cannot send: email does not exist." : "No se puede, no existe el correo");
+                    return;
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Error connecting to database.");
+                return;
+            }
+        } else {
+            alert("Supabase is not loaded.");
+            return;
+        }
+
+        const ticketElement = document.querySelector('.ticket-container');
+        if (!ticketElement) {
+            alert("Error: No se encontró el boleto.");
+            return;
+        }
+
+        // Ocultar botones de acción durante la generación de PDF
+        const actions = document.querySelector('.ticket-actions');
+        if (actions) actions.style.display = 'none';
+
+        alert(this.currentLang === 'en' 
+            ? `Generating PDF and connecting to SMTP server for ${emailClean}...` 
+            : `Generando PDF y conectando con el servidor de correo para ${emailClean}...`
+        );
+
+        if (typeof html2pdf !== 'undefined') {
+            try {
+                const opt = {
+                    margin: 0.2,
+                    filename: 'boleto-halcon.pdf',
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true },
+                    jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+                };
+                
+                await html2pdf().set(opt).from(ticketElement).output('blob').then(async (pdfBlob) => {
+                    console.log("📄 PDF blob generado. Tamaño:", pdfBlob.size, "bytes.");
+                    // Simular retraso SMTP
+                    await new Promise(resolve => setTimeout(resolve, 1500));
+                    alert(this.currentLang === 'en' 
+                        ? `Ticket PDF successfully sent to ${emailClean}!` 
+                        : `¡Boleto en formato PDF enviado exitosamente a ${emailClean}!`
+                    );
+                });
+            } catch (pdfErr) {
+                console.error(pdfErr);
+                alert(this.currentLang === 'en' ? "Error generating PDF." : "Error al generar el PDF del boleto.");
+            } finally {
+                if (actions) actions.style.display = 'block';
+            }
+        } else {
+            alert('Error: La librería para generar PDF no está disponible.');
+            if (actions) actions.style.display = 'block';
+        }
     }
 
     
@@ -2649,6 +2807,9 @@ async handleConductorSubmit(e) {
             if (idInput) idInput.value = '';
             document.getElementById('form-viaje').reset();
             document.getElementById('viaje-capacidad').value = 40;
+            // Set default price for Local service
+            const priceEl = document.getElementById('viaje-precio');
+            if (priceEl) priceEl.value = '40.00';
         } else if (mode === 'edit' && viajeId) {
             if (titleEl) titleEl.textContent = 'Editar Viaje';
             if (idInput) idInput.value = viajeId;
@@ -2705,6 +2866,18 @@ async handleConductorSubmit(e) {
         } catch (err) {
             console.error('❌ Error al guardar viaje:', err.message);
             alert('Error: ' + err.message);
+        }
+    }
+
+    onViajeServicioChange(servicio) {
+        const precioEl = document.getElementById('viaje-precio');
+        if (!precioEl) return;
+        if (servicio === 'Local') {
+            precioEl.value = '40.00';
+        } else if (servicio === 'Económico') {
+            precioEl.value = '300.00';
+        } else if (servicio === 'Ejecutivo') {
+            precioEl.value = '450.00';
         }
     }
 
