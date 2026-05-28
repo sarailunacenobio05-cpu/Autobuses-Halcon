@@ -39,6 +39,7 @@ class AppState {
         this.currentLang = 'es';
         this.currentCurrency = 'MXN';
         this.pendingSearch = false;
+        this.compraGuardada = false; // Flag para evitar duplicar boletos al regresar a confirmación
 
         this.textTranslations = {
             en: {
@@ -636,6 +637,7 @@ class AppState {
         this.tripDetails.time = data.time;
         this.tripDetails.basePrice = data.price;
         this.selectedSeats = [];
+        this.compraGuardada = false; // Resetear para permitir nueva compra
         document.querySelectorAll('.seat.selected').forEach(el => el.classList.remove('selected'));
         this.updateSeatSummary();
     }
@@ -658,10 +660,9 @@ class AppState {
         //else if (viewId === 'trips') this.renderTrips();
         else if (viewId === 'results') this.renderResultadosViajes();
         else if (viewId === 'trips') {
+            // cargarMisViajes es async y llama renderTrips() internamente al terminar
             this.cargarMisViajes();
-        this.renderTrips();      // Esto pinta la interfaz de la tabla
-        //this.cargarMisViajes();  // ¡Esto trae los datos de la base de datos!
-    }
+        }
     }
  }
     /*navigate(viewId, data = null) {
@@ -1069,8 +1070,11 @@ class AppState {
     }
 
     async setupConfirmation() {
-        // 1. Registramos la compra real en Supabase antes de pintar el boleto en pantalla
-        await this.guardarCompraEnBaseDeDatos();
+        // 1. Registramos la compra real en Supabase UNA SOLA VEZ por compra
+        if (!this.compraGuardada) {
+            await this.guardarCompraEnBaseDeDatos();
+            this.compraGuardada = true; // Marcar como guardada para evitar duplicados
+        }
         
         // 2. Recuperamos los asientos del arreglo activo o del respaldo seguro en disco
         const asientosPintar = (this.selectedSeats && this.selectedSeats.length > 0)
@@ -1223,23 +1227,33 @@ async guardarCompraEnBaseDeDatos() {
     }
 
     const viajeId = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo') || 1;
-    const asientoFinal = (this.selectedSeats && this.selectedSeats.length > 0) ? 
-                          this.selectedSeats[0] : (JSON.parse(localStorage.getItem('asiento_respaldo'))?.[0] || 1);
+    
+    // Obtenemos TODOS los asientos seleccionados (puede ser 1, 2, 3 o 4)
+    const asientos = (this.selectedSeats && this.selectedSeats.length > 0)
+        ? this.selectedSeats
+        : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]);
+    
+    const precioPorAsiento = parseFloat(this.tripDetails.basePrice) || 450.00;
     
     try {
+        // Creamos un registro de boleto por cada asiento seleccionado
+        const boletos = asientos.map(asiento => ({
+            viaje_id: parseInt(viajeId, 10),
+            usuario_id: userId,
+            asiento: parseInt(asiento, 10),
+            estado: 'Pagado',
+            precio_pagado: precioPorAsiento
+        }));
+
+        console.log(`💾 Guardando ${boletos.length} boleto(s) para asientos:`, asientos);
+
         const { data, error } = await supabaseClient
             .from('boletos')
-            .insert([{ 
-                viaje_id: parseInt(viajeId, 10), 
-                usuario_id: userId, // <--- AQUÍ USAMOS EL ID GUARDADO
-                asiento: parseInt(asientoFinal, 10), 
-                estado: 'Pagado', 
-                precio_pagado: parseFloat(this.tripDetails.basePrice) || 450.00 
-            }]);
+            .insert(boletos);
 
         if (error) throw error;
         
-        console.log("🎉 ¡Boleto registrado exitosamente!");
+        console.log(`🎉 ¡${boletos.length} boleto(s) registrado(s) exitosamente!`);
         return true;
     } catch (err) {
         console.error("❌ Error al guardar:", err);
