@@ -468,12 +468,151 @@ class AppState {
 
     openAdminModal(modalId) {
         const modal = document.getElementById(modalId);
-        if (modal) modal.style.display = 'flex';
+        if (modal) {
+            modal.style.display = 'flex';
+            this.translateAdminModals(this.currentLang);
+        }
     }
 
     closeAdminModal(modalId) {
         const modal = document.getElementById(modalId);
         if (modal) modal.style.display = 'none';
+    }
+
+    translateAdminModals(lang) {
+        const en = lang === 'en';
+
+        // ── MODAL SOCIO ────────────────────────────────────────────────────────
+        const socioTitle = document.getElementById('modal-socio-title');
+        // Title is set dynamically by openSocioModal, so only translate if it matches known values
+        if (socioTitle) {
+            if (socioTitle.textContent === 'Agregar Socio' || socioTitle.textContent === 'Add Partner') {
+                socioTitle.textContent = en ? 'Add Partner' : 'Agregar Socio';
+            } else if (socioTitle.textContent === 'Editar Socio' || socioTitle.textContent === 'Edit Partner') {
+                socioTitle.textContent = en ? 'Edit Partner' : 'Editar Socio';
+            }
+        }
+        const socioLabels = document.querySelectorAll('#form-socio .input-group-auth label');
+        const socioLabelTexts = en
+            ? ['Partner ID', 'First Name(s)', 'Paternal Surname', 'Maternal Surname', 'Concessions', 'Participation (%)']
+            : ['ID Socio', 'Nombre(s)', 'Apellido Paterno', 'Apellido Materno', 'Concesiones', 'Participación (%)'];
+        socioLabels.forEach((lbl, i) => { if (socioLabelTexts[i]) lbl.textContent = socioLabelTexts[i]; });
+        const socioInputs = ['socio-id', 'socio-nombre', 'socio-apellidoP', 'socio-apellidoM', 'socio-concesiones', 'socio-participacion'];
+        const socioPlaceholders = en
+            ? ['Auto-assigned (e.g. 2)', 'Partner first name(s)', 'Paternal surname', 'Maternal surname', 'Number of concessions', 'Participation percentage']
+            : ['Automático (ej. 2)', 'Nombre(s) del socio', 'Apellido paterno', 'Apellido materno', 'Cantidad de concesiones', 'Porcentaje de participación'];
+        socioInputs.forEach((id, i) => {
+            const el = document.getElementById(id);
+            if (el && socioPlaceholders[i] !== undefined) el.placeholder = socioPlaceholders[i];
+        });
+        document.querySelectorAll('#form-socio button[type="submit"]').forEach(btn => btn.textContent = en ? 'Save' : 'Guardar');
+        document.querySelectorAll('#form-socio button[type="button"]').forEach(btn => btn.textContent = en ? 'Cancel' : 'Cancelar');
+
+        // ── MODAL UNIDAD ───────────────────────────────────────────────────────
+        const unidadTitle = document.getElementById('modal-unidad-title');
+        if (unidadTitle) {
+            if (unidadTitle.textContent === 'Agregar Unidad' || unidadTitle.textContent === 'Add Unit') {
+                unidadTitle.textContent = en ? 'Add Unit' : 'Agregar Unidad';
+            } else if (unidadTitle.textContent === 'Editar Unidad' || unidadTitle.textContent === 'Edit Unit') {
+                unidadTitle.textContent = en ? 'Edit Unit' : 'Editar Unidad';
+            }
+        }
+        const unidadLabels = document.querySelectorAll('#form-unidad .input-group-auth label');
+        const unidadLabelTexts = en
+            ? ['Eco No.', 'License Plate', 'Capacity', 'Service', 'Status', 'Partner']
+            : ['No. Eco', 'Placa', 'Capacidad', 'Servicio', 'Estado', 'Socio'];
+        unidadLabels.forEach((lbl, i) => { if (unidadLabelTexts[i]) lbl.textContent = unidadLabelTexts[i]; });
+        const unidadEco = document.getElementById('unidad-eco');
+        if (unidadEco) unidadEco.placeholder = en ? 'e.g. ECO-103' : 'ECO-103';
+        const unidadPlaca = document.getElementById('unidad-placa');
+        if (unidadPlaca) unidadPlaca.placeholder = en ? 'e.g. AAA-123' : 'AAA-123';
+        const unidadCap = document.getElementById('unidad-capacidad');
+        if (unidadCap) unidadCap.placeholder = en ? 'e.g. 40' : 'Ej. 40';
+        // Servicio select
+        const unidadServicio = document.getElementById('unidad-servicio');
+        if (unidadServicio && unidadServicio.options.length >= 2) {
+            unidadServicio.options[0].text = en ? 'Local' : 'Local';
+            unidadServicio.options[1].text = en ? 'Mexico Division' : 'División México';
+        }
+        // Estado select
+        const unidadEstado = document.getElementById('unidad-estado');
+        if (unidadEstado && unidadEstado.options.length >= 2) {
+            unidadEstado.options[0].text = en ? 'Active' : 'Activo';
+            unidadEstado.options[1].text = en ? 'Inactive' : 'Inactivo';
+        }
+        document.querySelectorAll('#form-unidad button[type="submit"]').forEach(btn => btn.textContent = en ? 'Save' : 'Guardar');
+        document.querySelectorAll('#form-unidad button[type="button"]').forEach(btn => btn.textContent = en ? 'Cancel' : 'Cancelar');
+
+        // ── MODAL CONDUCTOR ────────────────────────────────────────────────────
+        const conductorTitle = document.getElementById('modal-conductor-title');
+        if (conductorTitle) {
+            if (conductorTitle.textContent === 'Agregar Conductor' || conductorTitle.textContent === 'Add Driver') {
+                conductorTitle.textContent = en ? 'Add Driver' : 'Agregar Conductor';
+            } else if (conductorTitle.textContent === 'Editar Conductor' || conductorTitle.textContent === 'Edit Driver') {
+                conductorTitle.textContent = en ? 'Edit Driver' : 'Editar Conductor';
+            }
+        }
+        const conductorLabels = document.querySelectorAll('#form-conductor .input-group-auth label');
+        const conductorLabelTexts = en
+            ? ['Driver ID', 'First Name(s)', 'Paternal Surname', 'Maternal Surname', 'License', 'License Expiration', 'Status']
+            : ['ID Conductor', 'Nombre(s)', 'Apellido Paterno', 'Apellido Materno', 'Licencia', 'Vencimiento de Licencia', 'Estado'];
+        conductorLabels.forEach((lbl, i) => { if (conductorLabelTexts[i]) lbl.textContent = conductorLabelTexts[i]; });
+        const condId = document.getElementById('conductor-id');
+        if (condId) condId.placeholder = en ? 'e.g. 102' : 'Ej. 102';
+        const condNombre = document.getElementById('conductor-nombre');
+        if (condNombre) condNombre.placeholder = en ? 'Driver first name(s)' : 'Nombre(s) del conductor';
+        const condApP = document.getElementById('conductor-apellidoP');
+        if (condApP) condApP.placeholder = en ? 'Paternal surname' : 'Apellido paterno';
+        const condApM = document.getElementById('conductor-apellidoM');
+        if (condApM) condApM.placeholder = en ? 'Maternal surname' : 'Apellido materno';
+        const condLic = document.getElementById('conductor-licencia');
+        if (condLic) condLic.placeholder = en ? 'e.g. LIC-12345' : 'Ej. LIC-12345';
+        const condEstado = document.getElementById('conductor-estado');
+        if (condEstado && condEstado.options.length >= 2) {
+            condEstado.options[0].text = en ? 'Active' : 'Activo';
+            condEstado.options[1].text = en ? 'Inactive' : 'Inactivo';
+        }
+        document.querySelectorAll('#form-conductor button[type="submit"]').forEach(btn => btn.textContent = en ? 'Save' : 'Guardar');
+        document.querySelectorAll('#form-conductor button[type="button"]').forEach(btn => btn.textContent = en ? 'Cancel' : 'Cancelar');
+
+        // ── MODAL VIAJE ────────────────────────────────────────────────────────
+        const viajeTitle = document.getElementById('modal-viaje-title');
+        if (viajeTitle) {
+            if (viajeTitle.textContent === 'Agregar Viaje' || viajeTitle.textContent === 'Add Trip') {
+                viajeTitle.textContent = en ? 'Add Trip' : 'Agregar Viaje';
+            } else if (viajeTitle.textContent === 'Editar Viaje' || viajeTitle.textContent === 'Edit Trip') {
+                viajeTitle.textContent = en ? 'Edit Trip' : 'Editar Viaje';
+            }
+        }
+        const viajeLabels = document.querySelectorAll('#form-viaje .input-group-auth label');
+        const viajeLabelTexts = en
+            ? ['Route', 'Unit (Bus)', 'Driver', 'Departure Date', 'Departure Time', 'Arrival Time', 'Service Type', 'Price ($)', 'Status', 'Capacity (seats)']
+            : ['Ruta', 'Unidad (Autobús)', 'Conductor', 'Fecha de Salida', 'Hora de Salida', 'Hora de Llegada', 'Tipo de Servicio', 'Precio ($)', 'Estado', 'Capacidad (asientos)'];
+        viajeLabels.forEach((lbl, i) => { if (viajeLabelTexts[i]) lbl.textContent = viajeLabelTexts[i]; });
+        // Viaje selects – route placeholder
+        const viajeRuta = document.getElementById('viaje-ruta-id');
+        if (viajeRuta && viajeRuta.options[0]) viajeRuta.options[0].text = en ? 'Select a route' : 'Selecciona una ruta';
+        const viajeUnidad = document.getElementById('viaje-unidad-id');
+        if (viajeUnidad && viajeUnidad.options[0]) viajeUnidad.options[0].text = en ? 'Select a unit' : 'Selecciona una unidad';
+        const viajeConductor = document.getElementById('viaje-conductor-id');
+        if (viajeConductor && viajeConductor.options[0]) viajeConductor.options[0].text = en ? 'Select a driver' : 'Selecciona un conductor';
+        const viajeServicio = document.getElementById('viaje-servicio');
+        if (viajeServicio && viajeServicio.options.length >= 2) {
+            viajeServicio.options[0].text = en ? 'Local' : 'Local';
+            viajeServicio.options[1].text = en ? 'Mexico Division' : 'División México';
+        }
+        const viajeEstado = document.getElementById('viaje-estado');
+        if (viajeEstado && viajeEstado.options.length >= 3) {
+            viajeEstado.options[0].text = en ? 'Available' : 'Disponible';
+            viajeEstado.options[1].text = en ? 'Full' : 'Completo';
+            viajeEstado.options[2].text = en ? 'Cancelled' : 'Cancelado';
+        }
+        const viajePrecio = document.getElementById('viaje-precio');
+        if (viajePrecio) viajePrecio.placeholder = en ? 'e.g. 450.00' : 'Ej. 450.00';
+        const viajeCapacidad = document.getElementById('viaje-capacidad');
+        if (viajeCapacidad) viajeCapacidad.placeholder = en ? 'e.g. 40' : 'Ej. 40';
+        document.querySelectorAll('#form-viaje button[type="submit"]').forEach(btn => btn.textContent = en ? 'Save' : 'Guardar');
+        document.querySelectorAll('#form-viaje button[type="button"]').forEach(btn => btn.textContent = en ? 'Cancel' : 'Cancelar');
     }
     editarRegistro(tbodyId, id) {
     console.log("Editando:", tbodyId, "con ID:", id);
@@ -1890,6 +2029,8 @@ procesarYRenderizarViajes(data) {
         if (this.currentView === 'admin') {
             this.cargarDatosAdmin();
         }
+        // Also translate all admin modal forms
+        this.translateAdminModals(lang);
         // ─────────────────────────────────────────────────────────────────────
 
         this.toggleDropdown('lang-menu');
