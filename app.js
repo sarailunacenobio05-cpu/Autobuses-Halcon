@@ -216,6 +216,12 @@ class AppState {
                 "2 pasajeros": "2 passengers",
                 "3 pasajeros": "3 passengers",
                 "4 pasajeros": "4 passengers",
+                "5 pasajeros": "5 passengers",
+                "6 pasajeros": "6 passengers",
+                "7 pasajeros": "7 passengers",
+                "8 pasajeros": "8 passengers",
+                "9 pasajeros": "9 passengers",
+                "10 pasajeros": "10 passengers",
                 // Admin modal labels
                 "ID Socio": "Partner ID",
                 "Nombre(s)": "First Name(s)",
@@ -1516,7 +1522,8 @@ class AppState {
 
         // Guardar en BD una sola vez (despues de pintar el DOM)
         if (!this.compraGuardada) {
-            await this.guardarCompraEnBaseDeDatos();
+            const éxito = await this.guardarCompraEnBaseDeDatos();
+            if (!éxito) return; // Detener si la compra falló o fue rechazada por duplicados
             this.compraGuardada = true;
             // Actualizar precio con el valor real (con descuento)
             if (precioEl && this.tripDetails.precioPagado) {
@@ -1639,6 +1646,36 @@ async guardarCompraEnBaseDeDatos() {
     };
 
     try {
+        // ─── VALIDACIÓN DE CONCURRENCIA EN TIEMPO REAL ───
+        // Verificamos si los asientos que intenta comprar ya fueron ocupados por otro usuario en la base de datos
+        const { data: ocupadosData, error: ocupadosError } = await supabaseClient
+            .from('boletos')
+            .select('asiento')
+            .eq('viaje_id', parseInt(viajeId, 10))
+            .neq('estado', 'Cancelado');
+
+        if (ocupadosError) throw ocupadosError;
+
+        if (ocupadosData && Array.isArray(ocupadosData)) {
+            const ocupadosSet = new Set(ocupadosData.map(b => parseInt(b.asiento, 10)));
+            const duplicados = asientos.filter(asiento => ocupadosSet.has(parseInt(asiento, 10)));
+
+            if (duplicados.length > 0) {
+                // Uno o más asientos ya están ocupados
+                const en = this.currentLang === 'en';
+                const msg = en
+                    ? `Error: Seat(s) ${duplicados.map(s => `#${s}`).join(', ')} have just been purchased by another user. Please choose other seats.`
+                    : `Error: El/los asiento(s) ${duplicados.map(s => `#${s}`).join(', ')} acaban de ser adquiridos por otro usuario. Por favor, selecciona otros asientos.`;
+                alert(msg);
+
+                // Regresamos al mapa de asientos
+                this.navigate('seats');
+                await this.generateSeats(); // Recargamos para mostrar los asientos reales
+                return false;
+            }
+        }
+        // ──────────────────────────────────────────────────
+
         // Un boleto por cada asiento
         const boletos = asientos.map((asiento, idx) => {
             const pasajero = pasajeros[idx] || {};
@@ -2978,7 +3015,6 @@ procesarYRenderizarViajes(data) {
             // 4. Generate cancellation PDF and send via EmailJS
             if (userEmail && typeof emailjs !== 'undefined' && typeof html2pdf !== 'undefined') {
                 try {
-                    // Build the receipt element (reuse existing logic)
                     await this._sendCancelEmailWithPDF(boleto, userEmail);
                     alert(en
                         ? `✅ Cancellation approved! A PDF notification has been sent to ${userEmail}.`
@@ -3015,7 +3051,7 @@ procesarYRenderizarViajes(data) {
             .filter(Boolean).join(' ') || 'Pasajero';
 
         // Build the receipt element off-screen
-        await this.descargarReciboDevolucionConDatos(boleto); // downloads PDF locally too
+        // PDF download bypassed for admin
 
         // Now generate it as base64 for email
         const receiptEl = document.createElement('div');
@@ -3996,6 +4032,11 @@ window.ejecutarAccion = (nombreFuncion, id) => {
     }
 };
 document.addEventListener('DOMContentLoaded', () => {
+    // Inicializar filtro de destinos según el origen inicial
+    if (app && typeof app.filterDestinations === 'function') {
+        app.filterDestinations();
+    }
+
     // Definimos las funciones globales SOLO cuando el DOM esté listo
     window.openSocioModal = (mode, id) => {
         if (app && app.openSocioModal) app.openSocioModal(mode, id);
