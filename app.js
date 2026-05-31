@@ -1422,6 +1422,44 @@ class AppState {
         }
     }
 
+    async confirmarPago() {
+        console.log("🔒 Procesando confirmarPago...");
+
+        // 1. Mostrar estado de carga y deshabilitar botón para evitar clics múltiples
+        const btn = document.querySelector('#checkout-view .btn-primary');
+        let originalHTML = '';
+        if (btn) {
+            btn.disabled = true;
+            originalHTML = btn.innerHTML;
+            btn.textContent = this.currentLang === 'en' ? 'Processing...' : 'Procesando...';
+        }
+
+        try {
+            // 2. Ejecutar la validación y compra en la base de datos PRIMERO
+            // Esto realiza el chequeo de duplicados e inserción segura en Supabase
+            const éxito = await this.guardarCompraEnBaseDeDatos();
+            
+            if (éxito) {
+                this.compraGuardada = true; // Evitar que setupConfirmation intente comprar de nuevo
+                // 3. Si todo sale bien, navegar al boleto
+                this.navigate('confirmation');
+            } else {
+                console.log("⚠️ La compra no tuvo éxito o fue rechazada por duplicado.");
+                // Si no tuvo éxito, la propia función guardarCompraEnBaseDeDatos ya alertó al usuario y lo mandó a 'seats'
+            }
+        } catch (err) {
+            console.error("❌ Error al procesar el pago:", err);
+            alert(this.currentLang === 'en' 
+                ? 'An error occurred during payment. Please try again.' 
+                : 'Ocurrió un error al procesar el pago. Por favor intente nuevamente.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalHTML || '🔒 Confirmar y Pagar';
+            }
+        }
+    }
+
     async setupConfirmation() {
         // Asientos
         const asientosPintar = (this.selectedSeats && this.selectedSeats.length > 0)
