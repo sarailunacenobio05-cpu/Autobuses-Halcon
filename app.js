@@ -1668,6 +1668,11 @@ async guardarCompraEnBaseDeDatos() {
                     : `Error: El/los asiento(s) ${duplicados.map(s => `#${s}`).join(', ')} acaban de ser adquiridos por otro usuario. Por favor, selecciona otros asientos.`;
                 alert(msg);
 
+                // Limpiamos los asientos seleccionados y el respaldo local para evitar estados corruptos
+                this.selectedSeats = [];
+                localStorage.removeItem('asiento_respaldo');
+                this.updateSeatSummary();
+
                 // Regresamos al mapa de asientos
                 this.navigate('seats');
                 await this.generateSeats(); // Recargamos para mostrar los asientos reales
