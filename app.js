@@ -888,6 +888,24 @@ class AppState {
     init() {
         console.log("🚀 App iniciada, cargando datos...");
         this.views = document.querySelectorAll('.view');
+
+        // Restaurar viaje_id y selectedSeats desde localStorage si existen
+        const viajeIdRespaldo = localStorage.getItem('viaje_id_respaldo');
+        if (viajeIdRespaldo) {
+            this.tripDetails.viaje_id = parseInt(viajeIdRespaldo, 10);
+            console.log("💾 [Init] viaje_id restaurado:", this.tripDetails.viaje_id);
+        }
+
+        const asientosRespaldo = localStorage.getItem('asiento_respaldo');
+        if (asientosRespaldo) {
+            try {
+                this.selectedSeats = JSON.parse(asientosRespaldo);
+                console.log("💾 [Init] selectedSeats restaurados:", this.selectedSeats);
+            } catch (e) {
+                console.error("Error al parsear asiento_respaldo en init:", e);
+            }
+        }
+
         this.generateSeats();
         this.setupPaymentMethods();
 
@@ -898,8 +916,8 @@ class AppState {
         this.navigate('home');
         this.updatePrices();
         if (typeof supabaseClient !== 'undefined') {
-        this.cargarDatosAdmin();
-    }
+            this.cargarDatosAdmin();
+        }
     }
     navigate(viewId, data = null) {
     console.log("Navegando a:", viewId);
@@ -933,6 +951,7 @@ class AppState {
         this.tripDetails.time = data.time;
         this.tripDetails.basePrice = data.price;
         this.selectedSeats = [];
+        this.tripDetails.passengerInfo = null; // Limpiar datos de pasajeros de compras anteriores al iniciar nueva selección
         this.compraGuardada = false; // Resetear para permitir nueva compra
         document.querySelectorAll('.seat.selected').forEach(el => el.classList.remove('selected'));
         this.updateSeatSummary();
@@ -1052,7 +1071,32 @@ class AppState {
       if (!grid) return;
       grid.innerHTML = '';
 
-      const viajeId = this.tripDetails.viaje_id;
+      // 💾 SOPORTE DE RESPALDO DE VIAJE Y ASIENTOS: 
+      // Si viaje_id o selectedSeats no están en memoria (ej. por refresco de página),
+      // los recuperamos del almacenamiento local de forma transparente para asegurar que
+      // la validación de ocupación en tiempo real y la selección de asientos se mantengan alineadas.
+      let viajeId = this.tripDetails.viaje_id;
+      if (!viajeId) {
+          const respaldoId = localStorage.getItem('viaje_id_respaldo');
+          if (respaldoId) {
+              viajeId = parseInt(respaldoId, 10);
+              this.tripDetails.viaje_id = viajeId;
+              console.log("🔄 [Seats Grid] viaje_id recuperado de localStorage:", viajeId);
+          }
+      }
+
+      if (!this.selectedSeats || this.selectedSeats.length === 0) {
+          const respaldoAsientos = localStorage.getItem('asiento_respaldo');
+          if (respaldoAsientos) {
+              try {
+                  this.selectedSeats = JSON.parse(respaldoAsientos);
+                  console.log("🔄 [Seats Grid] selectedSeats recuperados de localStorage:", this.selectedSeats);
+              } catch (e) {
+                  console.error("Error al parsear asiento_respaldo:", e);
+              }
+          }
+      }
+
       let asientosOcupados = [];
       let viajeCapacity = 40; // Default fallback
 
