@@ -1485,6 +1485,65 @@ class AppState {
             rutaEl.textContent = `${this.tripDetails.origen || 'Oaxaca'} ---> ${this.tripDetails.destino || 'CDMX'}`;
         }
 
+        // 🎟️ ENFORZAR PAGO EN EFECTIVO PARA PASAJEROS CON DESCUENTO
+        // Si hay algún pasajero que tenga descuento, deshabilitamos el pago con tarjeta
+        // y obligamos a que se seleccione "Pago en Efectivo (Taquilla)"
+        const tieneDescuento = (this.tripDetails.passengerInfo || []).some(p => 
+            ['Niño', 'INAPAM', 'Estudiante', 'Maestro', 'Child', 'Student', 'Teacher'].includes(p.type)
+        );
+
+        const radios = document.querySelectorAll('input[name="payment"]');
+        const options = document.querySelectorAll('.payment-option');
+
+        if (tieneDescuento) {
+            console.log("🎟️ Pasajeros con descuento detectados. Forzando pago en efectivo en taquilla.");
+            
+            // 1. Forzar selección de Efectivo (índice 1)
+            if (radios.length >= 2) {
+                radios[0].checked = false;
+                radios[0].disabled = true; // Deshabilitar Tarjeta
+                radios[1].checked = true;
+                radios[1].disabled = false;
+            }
+
+            // 2. Ajustar clases de estilos visuales
+            if (options.length >= 2) {
+                options[0].classList.remove('active-option');
+                options[0].style.opacity = '0.5';
+                options[0].style.pointerEvents = 'none'; // Evitar clicks
+                options[1].classList.add('active-option');
+                options[1].style.opacity = '1';
+                options[1].style.pointerEvents = 'auto';
+            }
+
+            // 3. Agregar un aviso explicativo en la opción de tarjeta
+            let notice = document.getElementById('discount-payment-notice');
+            if (!notice && options.length > 0) {
+                notice = document.createElement('div');
+                notice.id = 'discount-payment-notice';
+                notice.style.color = '#ef4444';
+                notice.style.fontSize = '12px';
+                notice.style.marginTop = '8px';
+                notice.style.fontWeight = '600';
+                const en = this.currentLang === 'en';
+                notice.textContent = en 
+                    ? '⚠️ Discounted tickets can only be paid in cash at the box office with valid credentials.' 
+                    : '⚠️ Boletos con descuento solo admiten pago en efectivo en taquilla presentando credencial vigente.';
+                options[0].appendChild(notice);
+            }
+        } else {
+            // Habilitar ambas opciones normalmente
+            if (radios.length >= 2) {
+                radios[0].disabled = false;
+            }
+            if (options.length >= 2) {
+                options[0].style.opacity = '1';
+                options[0].style.pointerEvents = 'auto';
+            }
+            const notice = document.getElementById('discount-payment-notice');
+            if (notice) notice.remove();
+        }
+
         if (typeof this.updateCheckoutPrice === 'function') {
             this.updateCheckoutPrice();
         }
