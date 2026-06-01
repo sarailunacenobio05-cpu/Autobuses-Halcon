@@ -366,6 +366,32 @@ class AppState {
             }
         }
 
+        // 5. Verificar duplicidad de Nombre o Correo en Base de Datos (Seguridad y Unicidad)
+        const { data: existingUser, error: checkError } = await supabaseClient
+            .from('usuarios')
+            .select('nombre, email')
+            .or(`email.eq.${email},nombre.eq.${nombre}`);
+
+        if (checkError) {
+            console.error("❌ Error al verificar duplicados:", checkError);
+        } else if (existingUser && existingUser.length > 0) {
+            const hasSameEmail = existingUser.some(u => u.email.toLowerCase() === email.toLowerCase());
+            const hasSameName = existingUser.some(u => u.nombre.toLowerCase() === nombre.toLowerCase());
+
+            if (hasSameEmail) {
+                alert(this.currentLang === 'en'
+                    ? 'The email address is already registered.'
+                    : 'El correo electrónico ya está registrado.');
+                return;
+            }
+            if (hasSameName) {
+                alert(this.currentLang === 'en'
+                    ? 'The name is already registered.'
+                    : 'El nombre ya está registrado.');
+                return;
+            }
+        }
+
         console.log("🚀 Registrando usuario en la tabla 'usuarios'...", { nombre, email });
 
         // Insertamos usando exactamente los nombres de tu tabla SQL
