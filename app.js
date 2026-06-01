@@ -3604,9 +3604,24 @@ async handleConductorSubmit(e) {
         const fecha  = td.fecha  || '';
         const seats  = td.selectedSeats ? td.selectedSeats.map(s => `#${s}`).join(', ') : '';
         const precio = td.precioPagado ? this.formatCurrency(td.precioPagado) : '';
-        const folio  = td.boletoId
-            ? `HAL-${String(td.boletoId).padStart(6, '0')}`
-            : `HAL-${Date.now().toString().slice(-6)}`;
+        // Obtener el folio dinámico real que se muestra en el boleto (y que es el ID en la base de datos)
+        const folioEl = document.getElementById('ticket-folio');
+        let folio = '';
+        if (folioEl && folioEl.textContent) {
+            folio = folioEl.textContent.replace('Folio:', '').replace('Reference:', '').trim();
+        }
+        if (!folio) {
+            const seatsStr = (this.selectedSeats && this.selectedSeats.length > 0)
+                ? this.selectedSeats.join(', ')
+                : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]).join(', ');
+            const abrevs = { 'Oaxaca, Oax.': 'OAX', 'Ciudad de México': 'CDMX', 'San Pablo Huixtepec': 'SPH' };
+            const origAb = abrevs[td.origen] || (td.origen || '').split(',')[0].trim().toUpperCase().slice(0, 3);
+            const destAb = abrevs[td.destino] || (td.destino || '').split(',')[0].trim().toUpperCase().slice(0, 3);
+            const routePart = `${origAb}${destAb}`;
+            const datePart = (td.fecha || '').replace(/-/g, '');
+            const seatPart = seatsStr.replace(/#/g, '').replace(/,\s*/g, '-');
+            folio = `HLCN-${routePart}-${datePart}-A${seatPart}`;
+        }
 
         // ── 4. Generate PDF as base64 ────────────────────────────────────────
         if (typeof html2pdf === 'undefined') {
