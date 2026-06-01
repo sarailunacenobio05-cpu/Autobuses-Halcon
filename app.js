@@ -1171,6 +1171,11 @@ class AppState {
     else {
         seat.classList.add('available');
         
+        // Si el asiento ya estaba seleccionado previamente por el usuario, lo marcamos como seleccionado
+        if (this.selectedSeats && this.selectedSeats.map(Number).includes(Number(number))) {
+            seat.classList.add('selected');
+        }
+        
         // Usamos tu función flecha que amarra de forma indestructible el 'number' al hacer click
         seat.onclick = () => this.selectSeat(seat, number);
     }
@@ -1777,9 +1782,18 @@ async guardarCompraEnBaseDeDatos() {
                     : `Error: El/los asiento(s) ${duplicados.map(s => `#${s}`).join(', ')} acaban de ser adquiridos por otro usuario. Por favor, selecciona otros asientos.`;
                 alert(msg);
 
-                // Limpiamos los asientos seleccionados y el respaldo local para evitar estados corruptos
-                this.selectedSeats = [];
-                localStorage.removeItem('asiento_respaldo');
+                // Filtramos del arreglo aquellos asientos que entraron en conflicto (duplicados)
+                // para conservar los que siguen libres y que el usuario no deba elegir todo desde cero.
+                this.selectedSeats = this.selectedSeats.filter(asiento => !duplicados.map(Number).includes(Number(asiento)));
+                
+                // Actualizamos el respaldo local con los asientos que siguen siendo válidos
+                if (this.selectedSeats.length > 0) {
+                    localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeats));
+                } else {
+                    localStorage.removeItem('asiento_respaldo');
+                }
+                
+                // Refrescamos el resumen visual del mapa de asientos
                 this.updateSeatSummary();
 
                 // Regresamos al mapa de asientos
