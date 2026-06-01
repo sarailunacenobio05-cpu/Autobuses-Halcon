@@ -1348,41 +1348,53 @@ class AppState {
         container.innerHTML = '';
         const count = this.tripDetails.pasajeros || 1;
         const en = this.currentLang === 'en';
+        const passengerList = this.tripDetails.passengerInfo || [];
         
         for (let i = 0; i < count; i++) {
             const num = i + 1;
             const seatNum = this.selectedSeats[i] || 'N/A';
+            
+            // Buscar si ya tenemos datos guardados para este asiento
+            const existingPas = passengerList.find(p => Number(p.seat) === Number(seatNum)) || {};
+            
+            const nameVal = existingPas.name || '';
+            const apellidoPVal = existingPas.ApellidoP || '';
+            const apellidoMVal = existingPas.ApellidoM || '';
+            const emailVal = existingPas.email || '';
+            const phoneVal = existingPas.phone || '';
+            const typeVal = existingPas.type || 'Adulto';
+            
             const html = `
                 <div class="passenger-form-group" style="margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem;">
                     <h4 style="margin-bottom: 1rem; color: var(--primary);">${en ? `Passenger ${num} (Seat ${seatNum})` : `Pasajero ${num} (Asiento ${seatNum})`}</h4>
                     <div class="input-group-auth">
                         <label>${en ? 'First Name(s)' : 'Nombre(s)'}</label>
-                        <input type="text" id="pass-name-${i}" placeholder="${en ? 'First Name(s)' : 'Nombre(s)'}" required>
+                        <input type="text" id="pass-name-${i}" placeholder="${en ? 'First Name(s)' : 'Nombre(s)'}" value="${nameVal}" required>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>${en ? 'Paternal Surname' : 'Apellido Paterno'}</label>
-                        <input type="text" id="pass-apellidoP-${i}" placeholder="${en ? 'Paternal surname' : 'Apellido paterno'}" required>
+                        <input type="text" id="pass-apellidoP-${i}" placeholder="${en ? 'Paternal surname' : 'Apellido paterno'}" value="${apellidoPVal}" required>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>${en ? 'Maternal Surname' : 'Apellido Materno'}</label>
-                        <input type="text" id="pass-apellidoM-${i}" placeholder="${en ? 'Maternal surname' : 'Apellido materno'}" required>
+                        <input type="text" id="pass-apellidoM-${i}" placeholder="${en ? 'Maternal surname' : 'Apellido materno'}" value="${apellidoMVal}" required>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>${en ? 'Email Address' : 'Correo Electrónico'}</label>
-                        <input type="email" id="pass-email-${i}" placeholder="${en ? 'you@email.com' : 'tu@correo.com'}" required>
+                        <input type="email" id="pass-email-${i}" placeholder="${en ? 'you@email.com' : 'tu@correo.com'}" value="${emailVal}" required>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>${en ? 'Phone' : 'Teléfono'}</label>
-                        <input type="tel" id="pass-phone-${i}" placeholder="${en ? '10 digits' : '10 dígitos'}" required pattern="[0-9]{10}">
+                        <input type="tel" id="pass-phone-${i}" placeholder="${en ? '10 digits' : '10 dígitos'}" value="${phoneVal}" required pattern="[0-9]{10}">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>${en ? 'Passenger Type' : 'Tipo de Pasajero'}</label>
                         <select id="pass-type-${i}" style="width: 100%; padding: 0.8rem; border: 1px solid var(--border); border-radius: 8px; font-family: inherit;" onchange="if(window.app && window.app.currentView === 'checkout') window.app.updateCheckoutPrice()">
-                            <option value="Adulto">${en ? 'Adult' : 'Adulto'}</option>
-                            <option value="Niño">${en ? 'Child (50% off)' : 'Niño (50% desc.)'}</option>
-                            <option value="INAPAM">${en ? 'INAPAM (50% off)' : 'INAPAM (50% desc.)'}</option>
-                            <option value="Estudiante">${en ? 'Student (50% off)' : 'Estudiante (50% desc.)'}</option>
-                            <option value="Maestro">${en ? 'Teacher (30% off)' : 'Maestro (30% desc.)'}</option>
+                            <option value="Adulto" ${typeVal === 'Adulto' ? 'selected' : ''}>${en ? 'Adult' : 'Adulto'}</option>
+                            <option value="Niño" ${typeVal === 'Niño' ? 'selected' : ''}>${en ? 'Child (50% off)' : 'Niño (50% desc.)'}</option>
+                            <option value="INAPAM" ${typeVal === 'INAPAM' ? 'selected' : ''}>${en ? 'INAPAM (50% off)' : 'INAPAM (50% desc.)'}</option>
+                            <option value="Estudiante" ${typeVal === 'Estudiante' ? 'selected' : ''}>${en ? 'Student (50% off)' : 'Estudiante (50% desc.)'}</option>
+                            <option value="Maestro" ${typeVal === 'Maestro' ? 'selected' : ''}>${en ? 'Teacher (30% off)' : 'Maestro (30% desc.)'}</option>
                         </select>
                     </div>
                 </div>
@@ -1786,6 +1798,13 @@ async guardarCompraEnBaseDeDatos() {
                 // para conservar los que siguen libres y que el usuario no deba elegir todo desde cero.
                 this.selectedSeats = this.selectedSeats.filter(asiento => !duplicados.map(Number).includes(Number(asiento)));
                 
+                // Filtramos también la información de los pasajeros para conservar solo a los de asientos válidos
+                if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo)) {
+                    this.tripDetails.passengerInfo = this.tripDetails.passengerInfo.filter(
+                        p => this.selectedSeats.map(Number).includes(Number(p.seat))
+                    );
+                }
+
                 // Actualizamos el respaldo local con los asientos que siguen siendo válidos
                 if (this.selectedSeats.length > 0) {
                     localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeats));
@@ -3482,7 +3501,8 @@ async handleConductorSubmit(e) {
                     ApellidoM: apellidoMEl ? apellidoMEl.value : '',
                     email: emailEl.value,
                     phone: phoneEl.value,
-                    type: typeEl.value
+                    type: typeEl.value,
+                    seat: this.selectedSeats[i] // <-- Guardar el asiento para auto-rellenarlo en caso de conflicto de concurrencia
                 });
             }
         }
