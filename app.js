@@ -1802,7 +1802,7 @@ class AppState {
             const datePart = (this.tripDetails.fecha || '').replace(/-/g, ''); // e.g. 20260414
             const seatPart = asientosPintar.replace(/#/g, '').replace(/,\s*/g, '-'); // e.g. 15 or 5-6
             
-            const dynamicFolio = `HLCN-${routePart}-${datePart}-A${seatPart}`;
+            const dynamicFolio = this.tripDetails.folio || `HLCN-${routePart}-${datePart}-A${seatPart}`;
             folioEl.textContent = `Folio: ${dynamicFolio}`;
         }
 
@@ -1825,8 +1825,8 @@ class AppState {
                 qrContainer.style.textAlign = 'center';
                 qrContainer.innerHTML = `
                     <div style="font-size: 24px; margin-bottom: 4px;">🔒</div>
-                    <div>\${en ? 'LOCKED' : 'BLOQUEADO'}</div>
-                    <div style="font-size: 9px; font-weight: normal; margin-top: 2px;">\${en ? 'Requires box office payment' : 'Requiere pago en taquilla'}</div>
+                    <div>BLOQUEADO</div>
+                    <div style="font-size: 9px; font-weight: normal; margin-top: 2px;">Requiere pago en taquilla</div>
                 `;
             } else {
                 qrContainer.style.border = '';
@@ -2030,6 +2030,7 @@ async guardarCompraEnBaseDeDatos() {
         this.tripDetails.esEfectivo = esEfectivo;
         const estadoPago = esEfectivo ? 'Pendiente' : 'Pagado';
 
+        const boletosIds = [];
         // Un boleto por cada asiento
         const boletos = asientos.map((asiento, idx) => {
             const pasajero = pasajeros[idx] || {};
@@ -2051,7 +2052,9 @@ async guardarCompraEnBaseDeDatos() {
             const routePart = `${origAb}${destAb}`;
             const datePart = (this.tripDetails.fecha || '').replace(/-/g, '');
             const seatPart = String(asiento).replace(/#/g, '').replace(/,\s*/g, '-');
-            const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}`;
+            const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+            const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}-${randomSuffix}`;
+            boletosIds.push(dynamicId);
 
             return {
                 id: dynamicId, // <-- El folio dinámico es el ID en la tabla
@@ -2078,6 +2081,7 @@ async guardarCompraEnBaseDeDatos() {
         // Guardamos el precio total (la suma de todos los boletos comprados en esta transacción)
         const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
         this.tripDetails.precioPagado = precioTotalConfirmacion;
+        this.tripDetails.folio = boletosIds.join(', ');
 
         console.log(`🎉 ¡${boletos.length} boleto(s) registrado(s)!`);
         return true;
@@ -2105,6 +2109,7 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
         this.tripDetails.esEfectivo = esEfectivo;
         const estadoPago = esEfectivo ? 'Pendiente' : 'Pagado';
 
+        const boletosIds = [];
         const boletos = asientos.map((asiento, idx) => {
             const tipo = (pasajeros[idx] || {}).type || 'Adulto';
 
@@ -2122,7 +2127,9 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
             const routePart = `${origAb}${destAb}`;
             const datePart = (this.tripDetails.fecha || '').replace(/-/g, '');
             const seatPart = String(asiento).replace(/#/g, '').replace(/,\s*/g, '-');
-            const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}`;
+            const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+            const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}-${randomSuffix}`;
+            boletosIds.push(dynamicId);
 
             return {
                 id: dynamicId, // <-- El folio dinámico es el ID en la tabla
@@ -2137,6 +2144,7 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
         if (error) throw error;
         const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
         this.tripDetails.precioPagado = precioTotalConfirmacion;
+        this.tripDetails.folio = boletosIds.join(', ');
         console.log(`✅ Boletos guardados (sin nombre/tipo en BD).`);
         return true;
     } catch (err) {
@@ -2198,6 +2206,7 @@ procesarYRenderizarViajes(data) {
         const ruta = viaje.rutas || {};
         
         return {
+            id: boleto.id,
             route: `${ruta.origen || 'N/A'} ➔ ${ruta.destino || 'N/A'}`,
             date: viaje.fecha_salida || '',
             time: viaje.hora_salida || '00:00:00',
@@ -2617,7 +2626,7 @@ procesarYRenderizarViajes(data) {
                     <td>${formattedDate}</td>
                     <td>${trip.seats}</td>
                     <td><span class="badge available">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span></td>
-                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}', '${(trip.nombre_pasajero || '').replace(/'/g, "&#39;")}', '${(trip.tipo_pasajero || '').replace(/'/g, "&#39;")}', '${trip.status}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
+                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}', '${(trip.nombre_pasajero || '').replace(/'/g, "&#39;")}', '${(trip.tipo_pasajero || '').replace(/'/g, "&#39;")}', '${trip.status}', '${trip.id}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
                 `;
                 activosBody.appendChild(tr);
             }
@@ -2642,7 +2651,7 @@ procesarYRenderizarViajes(data) {
         return dateObj.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', options);
     }
 
-    viewTicketDetails(route, date, seats, precio, origen, destino, nombre_pasajero, tipo_pasajero, status) {
+    viewTicketDetails(route, date, seats, precio, origen, destino, nombre_pasajero, tipo_pasajero, status, ticketId) {
         // Usamos origen/destino directamente si vienen, si no parseamos el route
         if (origen && destino) {
             this.tripDetails.origen = origen;
@@ -2666,6 +2675,13 @@ procesarYRenderizarViajes(data) {
         
         // Determinar si es pendiente en efectivo para el QR y el badge
         this.tripDetails.esEfectivo = (status === 'Pendiente');
+        
+        // Guardar el folio real
+        if (ticketId) {
+            this.tripDetails.folio = ticketId;
+        } else {
+            this.tripDetails.folio = null;
+        }
         
         // MUY IMPORTANTE: marcar como ya guardado para que NO inserte de nuevo
         this.compraGuardada = true;
@@ -3357,13 +3373,13 @@ procesarYRenderizarViajes(data) {
         tbody.innerHTML = '';
         
         if (!pendientes || pendientes.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">\${this.currentLang === 'en' ? 'No pending ticket payments.' : 'No hay boletos pendientes de pago.'}</td></tr>`;
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay boletos pendientes de pago.</td></tr>';
             return;
         }
         
         pendientes.forEach(p => {
             const viaje = p.viajes || {};
-            const ruta = viaje.rutas ? `\${viaje.rutas.origen} ➔ \${viaje.rutas.destino}` : 'Desconocida';
+            const ruta = viaje.rutas ? `${viaje.rutas.origen} ➔ ${viaje.rutas.destino}` : 'Desconocida';
             const pasajeroNombreCompleto = (() => {
                 let partes = [];
                 if (p.nombre_pasajero) partes.push(p.nombre_pasajero);
@@ -3371,20 +3387,20 @@ procesarYRenderizarViajes(data) {
                 if (p.ApellidoM) partes.push(p.ApellidoM);
                 return partes.length > 0 ? partes.join(' ') : 'Principal';
             })();
-            const pasajero = `\${pasajeroNombreCompleto} (\${p.tipo_pasajero || 'Adulto'})`;
+            const pasajero = `${pasajeroNombreCompleto} (${p.tipo_pasajero || 'Adulto'})`;
             const fechaViaje = viaje.fecha_salida ? this.formatTripDate(viaje.fecha_salida, this.currentLang) : '-';
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td>\${p.id}</td>
-                <td><strong>\${pasajero}</strong></td>
-                <td>\${ruta}</td>
-                <td>\${fechaViaje}</td>
-                <td>\${p.asiento}</td>
-                <td>$\${parseFloat(p.precio_pagado || 0).toFixed(2)}</td>
+                <td>${p.id}</td>
+                <td><strong>${pasajero}</strong></td>
+                <td>${ruta}</td>
+                <td>${fechaViaje}</td>
+                <td>${p.asiento}</td>
+                <td>$${parseFloat(p.precio_pagado || 0).toFixed(2)}</td>
                 <td>
-                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #10b981; border: none; border-radius: 4px;" onclick="app.marcarBoletoPagadoAdmin('\${p.id}')">
-                        \${this.currentLang === 'en' ? 'Mark as Paid' : 'Marcar como Pagado'}
+                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #10b981; border: none; border-radius: 4px;" onclick="app.marcarBoletoPagadoAdmin('${p.id}')">
+                        Marcar como Pagado
                     </button>
                 </td>
             `;
