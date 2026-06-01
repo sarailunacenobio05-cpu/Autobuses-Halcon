@@ -3168,7 +3168,7 @@ procesarYRenderizarViajes(data) {
                 <td>${c.asiento}</td>
                 <td>$${parseFloat(c.precio_pagado || 0).toFixed(2)}</td>
                 <td>
-                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #ef4444; border: none;" onclick="app.procesarCancelacionAdmin(${c.id})">${this.currentLang === 'en' ? 'Approve & Delete' : 'Aprobar y Eliminar'}</button>
+                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #ef4444; border: none;" onclick="app.procesarCancelacionAdmin('${c.id}')">${this.currentLang === 'en' ? 'Approve & Delete' : 'Aprobar y Eliminar'}</button>
                 </td>
             `;
             tbody.appendChild(tr);
