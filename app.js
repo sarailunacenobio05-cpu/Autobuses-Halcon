@@ -1658,9 +1658,71 @@ class AppState {
             );
         }
 
-        // Origen y Destino dinamicos
-        const origenAbrev = (this.tripDetails.origen || '').split(',')[0].trim().toUpperCase().slice(0, 4);
-        const destinoAbrev = (this.tripDetails.destino || '').split(',')[0].trim().toUpperCase().slice(0, 4);
+        // 🎟️ Fecha del Viaje
+        const ticketTripDateEl = document.getElementById('ticket-trip-date');
+        if (ticketTripDateEl && this.tripDetails.fecha) {
+            ticketTripDateEl.textContent = this.formatTripDate(this.tripDetails.fecha, this.currentLang);
+        }
+
+        // 🎟️ Estado de Pago Dinámico & Textos del Header
+        const esEfectivo = this.tripDetails.esEfectivo;
+        const successTitleEl = document.querySelector('#confirmation-view .success-title');
+        const successSubtitleEl = document.querySelector('#confirmation-view .success-subtitle');
+        const successIconEl = document.querySelector('#confirmation-view .success-icon');
+        const en = this.currentLang === 'en';
+
+        if (successTitleEl && successSubtitleEl) {
+            if (esEfectivo) {
+                successTitleEl.textContent = en ? 'Reservation Successful!' : '¡Reservación Exitosa!';
+                successSubtitleEl.textContent = en 
+                    ? 'Your trip has been reserved. Please pay at the box office before boarding.' 
+                    : 'Tu viaje ha sido reservado. Por favor realiza tu pago en taquilla antes de abordar.';
+                if (successIconEl) {
+                    successIconEl.textContent = '💵';
+                    successIconEl.style.background = '#f59e0b'; // Amber warning color
+                }
+            } else {
+                successTitleEl.textContent = en ? 'Payment Successful!' : '¡Pago Exitoso!';
+                successSubtitleEl.textContent = en 
+                    ? 'Your trip has been confirmed and your ticket generated.' 
+                    : 'Tu viaje ha sido confirmado y tu boleto generado.';
+                if (successIconEl) {
+                    successIconEl.textContent = '✓';
+                    successIconEl.style.background = '#10b981'; // Green success color
+                }
+            }
+        }
+
+        const statusEl = document.getElementById('ticket-status');
+        if (statusEl) {
+            if (esEfectivo) {
+                statusEl.textContent = en ? 'PENDING' : 'PENDIENTE';
+                statusEl.className = 'badge';
+                statusEl.style.background = '#fef3c7';
+                statusEl.style.color = '#d97706';
+                statusEl.style.border = '1px solid #fde68a';
+            } else {
+                statusEl.textContent = en ? 'PAID' : 'PAGADO';
+                statusEl.className = 'badge available';
+                statusEl.style.background = '';
+                statusEl.style.color = '';
+                statusEl.style.border = '';
+            }
+        }
+
+        // Origen y Destino dinamicos con iniciales personalizadas
+        const getAbbreviatedName = (name) => {
+            if (!name) return '';
+            const lower = name.toLowerCase();
+            if (lower.includes('oaxaca')) return 'Oax';
+            if (lower.includes('ciudad de') || lower.includes('cdmx')) return 'CDMX';
+            if (lower.includes('san pablo')) return 'SPH';
+            // Fallback: split and take first 3 chars
+            return name.split(',')[0].trim().toUpperCase().slice(0, 3);
+        };
+        const origenAbrev = getAbbreviatedName(this.tripDetails.origen);
+        const destinoAbrev = getAbbreviatedName(this.tripDetails.destino);
+
         const origenCodeEl = document.querySelector('#confirmation-view .route-point:first-child .point-code');
         const origenNameEl = document.querySelector('#confirmation-view .route-point:first-child .point-name');
         const destinoCodeEl = document.querySelector('#confirmation-view .route-point.text-right .point-code');
@@ -1747,9 +1809,43 @@ class AppState {
         // Generar Código QR Dinámico con el Asiento
         const qrContainer = document.getElementById('ticket-qr');
         if (qrContainer) {
-            const qrText = `${asientosPintar}`;
-            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(qrText)}`;
-            qrContainer.innerHTML = `<img src="${qrUrl}" alt="QR Code" style="width: 100px; height: 100px; display: block; margin: 0 auto;">`;
+            if (esEfectivo) {
+                qrContainer.style.border = '2px dashed #f59e0b';
+                qrContainer.style.borderRadius = '8px';
+                qrContainer.style.padding = '10px';
+                qrContainer.style.background = '#fffbeb';
+                qrContainer.style.display = 'flex';
+                qrContainer.style.flexDirection = 'column';
+                qrContainer.style.alignItems = 'center';
+                qrContainer.style.justifyContent = 'center';
+                qrContainer.style.minHeight = '100px';
+                qrContainer.style.color = '#d97706';
+                qrContainer.style.fontWeight = 'bold';
+                qrContainer.style.fontSize = '11px';
+                qrContainer.style.textAlign = 'center';
+                qrContainer.innerHTML = `
+                    <div style="font-size: 24px; margin-bottom: 4px;">🔒</div>
+                    <div>\${en ? 'LOCKED' : 'BLOQUEADO'}</div>
+                    <div style="font-size: 9px; font-weight: normal; margin-top: 2px;">\${en ? 'Requires box office payment' : 'Requiere pago en taquilla'}</div>
+                `;
+            } else {
+                qrContainer.style.border = '';
+                qrContainer.style.borderRadius = '';
+                qrContainer.style.padding = '';
+                qrContainer.style.background = '';
+                qrContainer.style.display = '';
+                qrContainer.style.flexDirection = '';
+                qrContainer.style.alignItems = '';
+                qrContainer.style.justifyContent = '';
+                qrContainer.style.minHeight = '';
+                qrContainer.style.color = '';
+                qrContainer.style.fontWeight = '';
+                qrContainer.style.fontSize = '';
+                qrContainer.style.textAlign = '';
+                const qrText = `${asientosPintar}`;
+                const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(qrText)}`;
+                qrContainer.innerHTML = `<img src="${qrUrl}" alt="QR Code" style="width: 100px; height: 100px; display: block; margin: 0 auto;">`;
+            }
         }
 
         // Guardar en BD una sola vez (despues de pintar el DOM)
@@ -1929,6 +2025,11 @@ async guardarCompraEnBaseDeDatos() {
         }
         // ──────────────────────────────────────────────────
 
+        const radios = document.querySelectorAll('input[name="payment"]');
+        const esEfectivo = (radios.length >= 2 && radios[1].checked);
+        this.tripDetails.esEfectivo = esEfectivo;
+        const estadoPago = esEfectivo ? 'Pendiente' : 'Pagado';
+
         // Un boleto por cada asiento
         const boletos = asientos.map((asiento, idx) => {
             const pasajero = pasajeros[idx] || {};
@@ -1957,7 +2058,7 @@ async guardarCompraEnBaseDeDatos() {
                 viaje_id: parseInt(viajeId, 10),
                 usuario_id: userId,
                 asiento: parseInt(asiento, 10),
-                estado: 'Pagado',
+                estado: estadoPago,
                 precio_pagado: precio,
                 nombre_pasajero: nombre,
                 ApellidoP: pasajero.ApellidoP || '',
@@ -1999,6 +2100,11 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
         return precioBase;
     };
     try {
+        const radios = document.querySelectorAll('input[name="payment"]');
+        const esEfectivo = (radios.length >= 2 && radios[1].checked);
+        this.tripDetails.esEfectivo = esEfectivo;
+        const estadoPago = esEfectivo ? 'Pendiente' : 'Pagado';
+
         const boletos = asientos.map((asiento, idx) => {
             const tipo = (pasajeros[idx] || {}).type || 'Adulto';
 
@@ -2023,7 +2129,7 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
                 viaje_id: parseInt(viajeId, 10),
                 usuario_id: userId,
                 asiento: parseInt(asiento, 10),
-                estado: 'Pagado',
+                estado: estadoPago,
                 precio_pagado: calcularPrecio(tipo)
             };
         });
@@ -2511,7 +2617,7 @@ procesarYRenderizarViajes(data) {
                     <td>${formattedDate}</td>
                     <td>${trip.seats}</td>
                     <td><span class="badge available">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span></td>
-                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}', '${(trip.nombre_pasajero || '').replace(/'/g, "&#39;")}', '${(trip.tipo_pasajero || '').replace(/'/g, "&#39;")}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
+                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}', '${(trip.nombre_pasajero || '').replace(/'/g, "&#39;")}', '${(trip.tipo_pasajero || '').replace(/'/g, "&#39;")}', '${trip.status}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
                 `;
                 activosBody.appendChild(tr);
             }
@@ -2536,7 +2642,7 @@ procesarYRenderizarViajes(data) {
         return dateObj.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', options);
     }
 
-    viewTicketDetails(route, date, seats, precio, origen, destino, nombre_pasajero, tipo_pasajero) {
+    viewTicketDetails(route, date, seats, precio, origen, destino, nombre_pasajero, tipo_pasajero, status) {
         // Usamos origen/destino directamente si vienen, si no parseamos el route
         if (origen && destino) {
             this.tripDetails.origen = origen;
@@ -2557,6 +2663,9 @@ procesarYRenderizarViajes(data) {
             this.tripDetails.passengerInfo = null;
             this.tripDetails.pasajeroNombre = null;
         }
+        
+        // Determinar si es pendiente en efectivo para el QR y el badge
+        this.tripDetails.esEfectivo = (status === 'Pendiente');
         
         // MUY IMPORTANTE: marcar como ya guardado para que NO inserte de nuevo
         this.compraGuardada = true;
@@ -2942,12 +3051,19 @@ procesarYRenderizarViajes(data) {
                 .select('*, viajes(fecha_salida, rutas(origen, destino))')
                 .eq('estado', 'Solicitado Cancelar');
 
+            // 3. Consultar boletos pendientes de pago
+            const { data: pendientes, error: errPen } = await supabaseClient
+                .from('boletos')
+                .select('*, viajes(fecha_salida, rutas(origen, destino))')
+                .eq('estado', 'Pendiente');
+
             if (errS) console.error("Error cargando socios:", errS);
             if (errU) console.error("Error cargando unidades:", errU);
             if (errC) console.error("Error cargando conductores:", errC);
             if (errV) console.error("Error cargando viajes:", errV);
             if (errQ) console.error("Error cargando quejas:", errQ);
             if (errCan) console.error("Error cargando cancelaciones:", errCan);
+            if (errPen) console.error("Error cargando boletos pendientes:", errPen);
 
             this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'], 'socio');
             this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
@@ -2956,9 +3072,10 @@ procesarYRenderizarViajes(data) {
             // Renderizar la tabla de viajes
             this.renderTablaViajes(viajes || []);
             
-            // 3. Renderizar las quejas y solicitudes de cancelación
+            // 3. Renderizar las quejas, solicitudes de cancelación y pendientes
             this.renderTablaQuejas(quejas || []);
             this.renderTablaCancelaciones(cancelaciones || []);
+            this.renderTablaPendientes(pendientes || []);
 
             // 4. Mostrar insignia de notificación (punto rojo) si hay quejas no leídas
             const unreadCount = quejas ? quejas.filter(q => !q.leido).length : 0;
@@ -3234,6 +3351,65 @@ procesarYRenderizarViajes(data) {
         });
     }
 
+    renderTablaPendientes(pendientes) {
+        const tbody = document.getElementById('pendientes-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        
+        if (!pendientes || pendientes.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">\${this.currentLang === 'en' ? 'No pending ticket payments.' : 'No hay boletos pendientes de pago.'}</td></tr>`;
+            return;
+        }
+        
+        pendientes.forEach(p => {
+            const viaje = p.viajes || {};
+            const ruta = viaje.rutas ? `\${viaje.rutas.origen} ➔ \${viaje.rutas.destino}` : 'Desconocida';
+            const pasajeroNombreCompleto = (() => {
+                let partes = [];
+                if (p.nombre_pasajero) partes.push(p.nombre_pasajero);
+                if (p.ApellidoP) partes.push(p.ApellidoP);
+                if (p.ApellidoM) partes.push(p.ApellidoM);
+                return partes.length > 0 ? partes.join(' ') : 'Principal';
+            })();
+            const pasajero = `\${pasajeroNombreCompleto} (\${p.tipo_pasajero || 'Adulto'})`;
+            const fechaViaje = viaje.fecha_salida ? this.formatTripDate(viaje.fecha_salida, this.currentLang) : '-';
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>\${p.id}</td>
+                <td><strong>\${pasajero}</strong></td>
+                <td>\${ruta}</td>
+                <td>\${fechaViaje}</td>
+                <td>\${p.asiento}</td>
+                <td>$\${parseFloat(p.precio_pagado || 0).toFixed(2)}</td>
+                <td>
+                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #10b981; border: none; border-radius: 4px;" onclick="app.marcarBoletoPagadoAdmin('\${p.id}')">
+                        \${this.currentLang === 'en' ? 'Mark as Paid' : 'Marcar como Pagado'}
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async marcarBoletoPagadoAdmin(id) {
+        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to mark this ticket as Paid?" : "¿Está seguro de que desea marcar este boleto como Pagado?")) return;
+        
+        console.log("🚀 Marcando boleto como Pagado ID:", id);
+        const { error } = await supabaseClient
+            .from('boletos')
+            .update({ estado: 'Pagado' })
+            .eq('id', id);
+            
+        if (error) {
+            console.error("Error al actualizar estado del boleto:", error);
+            alert("Error: " + error.message);
+        } else {
+            alert(this.currentLang === 'en' ? "Ticket updated successfully!" : "¡Boleto actualizado con éxito!");
+            await this.cargarDatosAdmin();
+        }
+    }
+
     async marcarQuejaLeida(id) {
         console.log("🚀 Marcando queja como leída ID:", id);
         const { error } = await supabaseClient
@@ -3396,30 +3572,46 @@ procesarYRenderizarViajes(data) {
     switchQuejasSubTab(subTabId) {
         const quejasBtn = document.getElementById('subtab-quejas-btn');
         const cancelBtn = document.getElementById('subtab-cancelaciones-btn');
+        const pendientesBtn = document.getElementById('subtab-pendientes-btn');
+        
         const quejasContent = document.getElementById('quejas-subtab-content');
         const cancelContent = document.getElementById('cancelaciones-subtab-content');
+        const pendientesContent = document.getElementById('pendientes-subtab-content');
+        
+        if (quejasContent) quejasContent.style.display = 'none';
+        if (cancelContent) cancelContent.style.display = 'none';
+        if (pendientesContent) pendientesContent.style.display = 'none';
+        
+        if (quejasBtn) {
+            quejasBtn.style.borderBottom = 'none';
+            quejasBtn.style.color = 'var(--gray-dark)';
+        }
+        if (cancelBtn) {
+            cancelBtn.style.borderBottom = 'none';
+            cancelBtn.style.color = 'var(--gray-dark)';
+        }
+        if (pendientesBtn) {
+            pendientesBtn.style.borderBottom = 'none';
+            pendientesBtn.style.color = 'var(--gray-dark)';
+        }
         
         if (subTabId === 'quejas') {
             if (quejasContent) quejasContent.style.display = 'block';
-            if (cancelContent) cancelContent.style.display = 'none';
             if (quejasBtn) {
                 quejasBtn.style.borderBottom = '2px solid var(--primary)';
                 quejasBtn.style.color = 'var(--text-color)';
             }
-            if (cancelBtn) {
-                cancelBtn.style.borderBottom = 'none';
-                cancelBtn.style.color = 'var(--gray-dark)';
-            }
-        } else {
-            if (quejasContent) quejasContent.style.display = 'none';
+        } else if (subTabId === 'cancelaciones') {
             if (cancelContent) cancelContent.style.display = 'block';
-            if (quejasBtn) {
-                quejasBtn.style.borderBottom = 'none';
-                quejasBtn.style.color = 'var(--gray-dark)';
-            }
             if (cancelBtn) {
                 cancelBtn.style.borderBottom = '2px solid var(--primary)';
                 cancelBtn.style.color = 'var(--text-color)';
+            }
+        } else if (subTabId === 'pendientes') {
+            if (pendientesContent) pendientesContent.style.display = 'block';
+            if (pendientesBtn) {
+                pendientesBtn.style.borderBottom = '2px solid var(--primary)';
+                pendientesBtn.style.color = 'var(--text-color)';
             }
         }
     }

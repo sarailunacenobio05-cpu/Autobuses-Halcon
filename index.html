@@ -430,12 +430,22 @@
                                 <span class="block-value text-blue" id="ticket-date" style="font-size: 13px; font-weight: 600; color: var(--primary);">15 May 2026</span>
                             </div>
                             <div class="detail-block">
+                                <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">FECHA DEL VIAJE</span>
+                                <span class="block-value text-blue" id="ticket-trip-date" style="font-size: 13px; font-weight: 600; color: var(--primary);">15 May 2026</span>
+                            </div>
+                            <div class="detail-block">
                                 <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">HORA SALIDA</span>
                                 <span class="block-value text-blue" id="ticket-time" style="font-size: 13px; font-weight: 600; color: var(--primary);">08:00 AM</span>
                             </div>
                             <div class="detail-block">
                                 <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">PRECIO TOTAL</span>
                                 <span class="block-value text-blue" id="ticket-price" style="font-size: 13px; font-weight: 600; color: var(--primary);">$0.00</span>
+                            </div>
+                            <div class="detail-block" style="grid-column: span 2;">
+                                <span class="block-label" style="font-size: 10px; color: var(--text-gray); font-weight: 600;">ESTADO DE PAGO</span>
+                                <div id="ticket-status-container" style="margin-top: 2px;">
+                                    <span class="badge available" id="ticket-status" style="font-size: 11px; padding: 3px 8px; font-weight: bold; display: inline-block;">PAGADO</span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -828,9 +838,10 @@
                 </div>
                 <!-- QUEJAS Y CANCELACIONES TAB -->
                 <div id="admin-quejas" class="admin-tab" style="display: none;">
-                    <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--gray-light);">
+                    <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--gray-light); flex-wrap: wrap;">
                         <h4 id="subtab-quejas-btn" style="margin-bottom: 0; padding-bottom: 0.5rem; border-bottom: 2px solid var(--primary); color: var(--text-color); cursor: pointer; font-size: 1rem;" onclick="app.switchQuejasSubTab('quejas')">Quejas y Sugerencias</h4>
                         <h4 id="subtab-cancelaciones-btn" style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; font-size: 1rem;" onclick="app.switchQuejasSubTab('cancelaciones')">Solicitudes de Cancelación</h4>
+                        <h4 id="subtab-pendientes-btn" style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; font-size: 1rem;" onclick="app.switchQuejasSubTab('pendientes')">Boletos Pendientes de Pago</h4>
                     </div>
 
                     <!-- SUB-TAB QUEJAS -->
@@ -872,6 +883,28 @@
                                 </thead>
                                 <tbody id="cancelaciones-table-body">
                                     <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando solicitudes de cancelación...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB PENDIENTES -->
+                    <div id="pendientes-subtab-content" style="display: none;">
+                        <div class="results-table-container">
+                            <table class="results-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID Boleto</th>
+                                        <th>Pasajero</th>
+                                        <th>Ruta</th>
+                                        <th>Fecha Viaje</th>
+                                        <th>Asiento</th>
+                                        <th>Precio</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pendientes-table-body">
+                                    <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando boletos pendientes de pago...</td></tr>
                                 </tbody>
                             </table>
                         </div>
