@@ -1600,6 +1600,35 @@ class AppState {
             }
         }
 
+        // Generar Folio Dinámico tomando en cuenta: ruta, fecha del viaje y número de asiento
+        const folioEl = document.getElementById('ticket-folio');
+        if (folioEl) {
+            const abrevs = {
+                'Oaxaca, Oax.': 'OAX',
+                'Ciudad de México': 'CDMX',
+                'San Pablo Huixtepec': 'SPH'
+            };
+            const origKey = this.tripDetails.origen || '';
+            const destKey = this.tripDetails.destino || '';
+            const origAb = abrevs[origKey] || origKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+            const destAb = abrevs[destKey] || destKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+            
+            const routePart = `${origAb}${destAb}`; // e.g. OAXCDMX
+            const datePart = (this.tripDetails.fecha || '').replace(/-/g, ''); // e.g. 20260414
+            const seatPart = asientosPintar.replace(/#/g, '').replace(/,\s*/g, '-'); // e.g. 15 or 5-6
+            
+            const dynamicFolio = `HLCN-${routePart}-${datePart}-A${seatPart}`;
+            folioEl.textContent = `Folio: ${dynamicFolio}`;
+        }
+
+        // Generar Código QR Dinámico con el Asiento
+        const qrContainer = document.getElementById('ticket-qr');
+        if (qrContainer) {
+            const qrText = `${asientosPintar}`;
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(qrText)}`;
+            qrContainer.innerHTML = `<img src="${qrUrl}" alt="QR Code" style="width: 100px; height: 100px; display: block; margin: 0 auto;">`;
+        }
+
         // Guardar en BD una sola vez (despues de pintar el DOM)
         if (!this.compraGuardada) {
             const éxito = await this.guardarCompraEnBaseDeDatos();
@@ -1768,7 +1797,24 @@ async guardarCompraEnBaseDeDatos() {
             const nombre = pasajero.name || 'Pasajero Principal';
             const precio = calcularPrecio(tipo);
 
+            // Generar Folio Dinámico para usar como ID del boleto
+            const abrevs = {
+                'Oaxaca, Oax.': 'OAX',
+                'Ciudad de México': 'CDMX',
+                'San Pablo Huixtepec': 'SPH'
+            };
+            const origKey = this.tripDetails.origen || '';
+            const destKey = this.tripDetails.destino || '';
+            const origAb = abrevs[origKey] || origKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+            const destAb = abrevs[destKey] || destKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+            
+            const routePart = `${origAb}${destAb}`;
+            const datePart = (this.tripDetails.fecha || '').replace(/-/g, '');
+            const seatPart = String(asiento).replace(/#/g, '').replace(/,\s*/g, '-');
+            const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}`;
+
             return {
+                id: dynamicId, // <-- El folio dinámico es el ID en la tabla
                 viaje_id: parseInt(viajeId, 10),
                 usuario_id: userId,
                 asiento: parseInt(asiento, 10),
@@ -1815,7 +1861,25 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
     try {
         const boletos = asientos.map((asiento, idx) => {
             const tipo = (pasajeros[idx] || {}).type || 'Adulto';
+
+            // Generar Folio Dinámico para usar como ID del boleto (fallback simple)
+            const abrevs = {
+                'Oaxaca, Oax.': 'OAX',
+                'Ciudad de México': 'CDMX',
+                'San Pablo Huixtepec': 'SPH'
+            };
+            const origKey = this.tripDetails.origen || '';
+            const destKey = this.tripDetails.destino || '';
+            const origAb = abrevs[origKey] || origKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+            const destAb = abrevs[destKey] || destKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+            
+            const routePart = `${origAb}${destAb}`;
+            const datePart = (this.tripDetails.fecha || '').replace(/-/g, '');
+            const seatPart = String(asiento).replace(/#/g, '').replace(/,\s*/g, '-');
+            const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}`;
+
             return {
+                id: dynamicId, // <-- El folio dinámico es el ID en la tabla
                 viaje_id: parseInt(viajeId, 10),
                 usuario_id: userId,
                 asiento: parseInt(asiento, 10),

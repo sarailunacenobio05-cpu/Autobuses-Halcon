@@ -437,10 +437,10 @@
                     <div class="ticket-sidebar">
                         <div class="qr-section">
                             <span class="qr-label">CÓDIGO QR</span>
-                            <div class="qr-code">
+                            <div class="qr-code" id="ticket-qr">
                                 <svg width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="#2B3B70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
                             </div>
-                            <span class="folio">Folio: HLCN-982374</span>
+                            <span class="folio" id="ticket-folio">Folio: HLCN-982374</span>
                         </div>
                         
                         <div class="ticket-actions">
