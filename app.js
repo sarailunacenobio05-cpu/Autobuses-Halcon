@@ -3044,11 +3044,11 @@ procesarYRenderizarViajes(data) {
             
             let buttonHtml = '';
             if (isCanceled) {
-                buttonHtml = `<button class="btn-primary" style="padding: 5px 10px; font-size: 11px; background-color: #0f766e; color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.descargarReciboDevolucion(${boleto.id})">📥 ${this.currentLang === 'en' ? 'Receipt' : 'Comprobante'}</button>`;
+                buttonHtml = `<button class="btn-primary" style="padding: 5px 10px; font-size: 11px; background-color: #0f766e; color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.descargarReciboDevolucion('${boleto.id}')">📥 ${this.currentLang === 'en' ? 'Receipt' : 'Comprobante'}</button>`;
             } else if (isRequested) {
                 buttonHtml = `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 11px;">${this.currentLang === 'en' ? 'Requested' : 'Solicitado'}</button>`;
             } else {
-                buttonHtml = `<button class="btn-secondary" style="padding: 5px 10px; font-size: 11px; background-color: var(--error, #ef4444); color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.solicitarCancelacionBoleto(${boleto.id})">${this.currentLang === 'en' ? 'Request Cancellation' : 'Solicitar Cancelación'}</button>`;
+                buttonHtml = `<button class="btn-secondary" style="padding: 5px 10px; font-size: 11px; background-color: var(--error, #ef4444); color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.solicitarCancelacionBoleto('${boleto.id}')">${this.currentLang === 'en' ? 'Request Cancellation' : 'Solicitar Cancelación'}</button>`;
             }
             
             html += `
