@@ -4161,14 +4161,28 @@ function inhabilitarFechasAnteriores() {
     const dd = String(today.getDate()).padStart(2, '0');
     const formattedToday = `${yyyy}-${mm}-${dd}`;
 
+    // Calcular la fecha límite de un mes después
+    const oneMonthLater = new Date(today);
+    oneMonthLater.setMonth(today.getMonth() + 1);
+    const yyyyMax = oneMonthLater.getFullYear();
+    const mmMax = String(oneMonthLater.getMonth() + 1).padStart(2, '0');
+    const ddMax = String(oneMonthLater.getDate()).padStart(2, '0');
+    const formattedMax = `${yyyyMax}-${mmMax}-${ddMax}`;
+
     document.querySelectorAll('input[type="date"]').forEach(input => {
         // Excluir el campo de fecha de nacimiento del registro
         if (input.closest('#register-form') || input.id === 'reg-birthdate') {
             return;
         }
         input.setAttribute('min', formattedToday);
-        if (input.value && input.value < formattedToday) {
-            input.value = formattedToday;
+        input.setAttribute('max', formattedMax); // Restringir a máximo un mes después
+        
+        if (input.value) {
+            if (input.value < formattedToday) {
+                input.value = formattedToday;
+            } else if (input.value > formattedMax) {
+                input.value = formattedMax;
+            }
         }
     });
 }
