@@ -1915,8 +1915,9 @@ async guardarCompraEnBaseDeDatos() {
 
         if (error) throw error;
         
-        // Guardamos el precio del primer boleto para mostrarlo en el ticket
-        this.tripDetails.precioPagado = boletos[0]?.precio_pagado || precioBase;
+        // Guardamos el precio total (la suma de todos los boletos comprados en esta transacción)
+        const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
+        this.tripDetails.precioPagado = precioTotalConfirmacion;
 
         console.log(`🎉 ¡${boletos.length} boleto(s) registrado(s)!`);
         return true;
@@ -1969,7 +1970,8 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
         });
         const { error } = await supabaseClient.from('boletos').insert(boletos);
         if (error) throw error;
-        this.tripDetails.precioPagado = boletos[0]?.precio_pagado || precioBase;
+        const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
+        this.tripDetails.precioPagado = precioTotalConfirmacion;
         console.log(`✅ Boletos guardados (sin nombre/tipo en BD).`);
         return true;
     } catch (err) {
