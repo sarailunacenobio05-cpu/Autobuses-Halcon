@@ -1349,6 +1349,9 @@ class AppState {
         const count = this.tripDetails.pasajeros || 1;
         const en = this.currentLang === 'en';
         const passengerList = this.tripDetails.passengerInfo || [];
+
+        console.log("📝 [Passenger Forms] Re-renderizando formularios para asientos:", this.selectedSeats);
+        console.log("📝 [Passenger Forms] Fichas en memoria para auto-rellenar:", passengerList);
         
         for (let i = 0; i < count; i++) {
             const num = i + 1;
