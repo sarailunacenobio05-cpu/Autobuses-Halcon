@@ -324,6 +324,48 @@ class AppState {
             return;
         }
 
+        // 1. Nombre Completo: no emojis, no caracteres raros (solo letras, espacios, acentos)
+        const nameRegex = /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s]+$/;
+        if (!nameRegex.test(nombre)) {
+            alert(this.currentLang === 'en'
+                ? 'Please enter a valid name (only letters and spaces, no emojis or special characters).'
+                : 'Por favor, ingresa un nombre válido (solo letras y espacios, sin emojis ni caracteres especiales).');
+            return;
+        }
+
+        // 2. Correo Electrónico: validación estricta de formato
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            alert(this.currentLang === 'en'
+                ? 'Please enter a valid email address.'
+                : 'Por favor, ingresa un correo electrónico válido (ejemplo@correo.com).');
+            return;
+        }
+
+        // 3. Teléfono: validar exactamente 10 dígitos (si es provisto)
+        if (telefono) {
+            const phoneRegex = /^\d{10}$/;
+            if (!phoneRegex.test(telefono)) {
+                alert(this.currentLang === 'en'
+                    ? 'Please enter a valid 10-digit phone number.'
+                    : 'Por favor, ingresa un número de teléfono válido de 10 dígitos.');
+                return;
+            }
+        }
+
+        // 4. Fecha de Nacimiento: estrictamente años después de 1900 y no en el futuro
+        if (fecha_nacimiento) {
+            const parts = fecha_nacimiento.split('-');
+            const birthYear = parseInt(parts[0], 10);
+            const currentYear = new Date().getFullYear();
+            if (isNaN(birthYear) || birthYear <= 1900 || birthYear > currentYear) {
+                alert(this.currentLang === 'en'
+                    ? 'Please enter a valid birthdate (years after 1900).'
+                    : 'Por favor, ingresa una fecha de nacimiento válida (años después de 1900).');
+                return;
+            }
+        }
+
         console.log("🚀 Registrando usuario en la tabla 'usuarios'...", { nombre, email });
 
         // Insertamos usando exactamente los nombres de tu tabla SQL

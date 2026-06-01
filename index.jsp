@@ -641,7 +641,7 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Fecha de Nacimiento</label>
-                        <input type="date" id="reg-birthdate">
+                        <input type="date" id="reg-birthdate" min="1901-01-01">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Contraseña</label>
