@@ -2864,7 +2864,8 @@ procesarYRenderizarViajes(data) {
           }
          return {
              ...viaje,
-             rutas: matchingRuta
+             rutas: matchingRuta,
+             boletosVendidos: boletosVendidos
          };
      });
  
@@ -2910,8 +2911,14 @@ procesarYRenderizarViajes(data) {
         const precioReal = parseFloat(viaje.precio) || 0;
         const precioConvertido = (precioReal * rate).toFixed(2);
 
-        // Validación de disponibilidad
-        const esAgotado = viaje.estado === 'Agotado' || viaje.capacidad <= 0;
+        // Validación de disponibilidad considerando los pasajeros solicitados
+        const boletosVendidos = viaje.boletosVendidos || 0;
+        const capacidadReal = viaje.capacidad || 40;
+        const asientosDisponibles = capacidadReal - boletosVendidos;
+        const pasajerosSeleccionados = this.tripDetails.pasajeros || 1;
+        const noHayAsientosSuficientes = asientosDisponibles < pasajerosSeleccionados;
+
+        const esAgotado = viaje.estado === 'Agotado' || capacidadReal <= 0 || noHayAsientosSuficientes;
 
         // Comprobación si la hora de salida del viaje ya pasó
         let haPasadoHora = false;
@@ -2939,26 +2946,40 @@ procesarYRenderizarViajes(data) {
         const horaSalidaFormateada = viaje.hora_salida ? viaje.hora_salida.slice(0, 5) : '--:--';
         const horaLlegadaFormateada = viaje.hora_llegada ? viaje.hora_llegada.slice(0, 5) : '--:--';
 
+        // Determinar badge de disponibilidad
+        let disponibilidadBadge = '';
+        if (noHayAsientosSuficientes && asientosDisponibles > 0) {
+            disponibilidadBadge = `<span class="badge sold-out" style="background-color: #f59e0b; color: white;">🚫 ${this.currentLang === 'en' ? 'Insufficient Seats' : 'Cupo Insuficiente'}</span>`;
+        } else if (esAgotado || boletosVendidos >= capacidadReal) {
+            disponibilidadBadge = `<span class="badge sold-out">🚫 ${this.currentLang === 'en' ? 'Sold Out' : 'Agotado'}</span>`;
+        } else if (haPasadoHora || viaje.estado === 'No Disponible') {
+            disponibilidadBadge = `<span class="badge sold-out" style="background-color: #cbd5e1; color: #475569;">🚫 ${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</span>`;
+        } else {
+            disponibilidadBadge = `<span class="badge available">🛋️ ${this.currentLang === 'en' ? 'Available' : 'Disponible'}</span>`;
+        }
+
+        // Determinar texto del botón deshabilitado
+        let botonTexto = this.currentLang === 'en' ? 'Not Available' : 'No Disponible';
+        if (noHayAsientosSuficientes && asientosDisponibles > 0) {
+            botonTexto = this.currentLang === 'en' ? 'Insufficient Seats' : 'Cupo Insuficiente';
+        } else if (esAgotado || boletosVendidos >= capacidadReal) {
+            botonTexto = this.currentLang === 'en' ? 'Sold Out' : 'Agotado';
+        }
+
         // Renderizado de la fila
         tr.innerHTML = `
             <td class="${esNoDisponible ? 'text-gray' : ''}"><strong>${horaSalidaFormateada}</strong></td>
             <td class="text-gray">${horaLlegadaFormateada}</td>
             <td class="${esNoDisponible ? 'text-gray' : ''}"><strong>${servicio}</strong></td>
             <td>
-                ${esAgotado 
-                    ? `<span class="badge sold-out">🚫 ${this.currentLang === 'en' ? 'Sold Out' : 'Agotado'}</span>`
-                    : (haPasadoHora || viaje.estado === 'No Disponible'
-                        ? `<span class="badge sold-out" style="background-color: #cbd5e1; color: #475569;">🚫 ${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</span>`
-                        : `<span class="badge available">🛋️ ${this.currentLang === 'en' ? 'Available' : 'Disponible'}</span>`
-                    )
-                }
+                ${disponibilidadBadge}
             </td>
             <td class="${esNoDisponible ? 'text-gray' : ''}">
                 <strong class="price-display" data-base-price="${precioReal}">${symbol}${precioConvertido}</strong>
             </td>
             <td>
                 ${esNoDisponible
-                    ? `<button class="btn-disabled" disabled style="cursor: not-allowed; opacity: 0.6;">${this.currentLang === 'en' ? 'Not Available' : 'No Disponible'}</button>`
+                    ? `<button class="btn-disabled" disabled style="cursor: not-allowed; opacity: 0.6;">${botonTexto}</button>`
                     : `<button onclick="window.app.seleccionarViajeReal(${viaje.id}, '${viaje.hora_salida}', ${precioReal})" class="btn-secondary">
                         ${this.currentLang === 'en' ? 'Select Seats' : 'Seleccionar Asientos'}
                     </button>`
