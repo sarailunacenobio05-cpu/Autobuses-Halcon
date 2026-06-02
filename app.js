@@ -3,6 +3,8 @@
 const EMAILJS_SERVICE_ID = 'service_a5zpfdr';
 const EMAILJS_TICKET_TPL = 'template_gsexsyp';  // boleto confirmado
 const EMAILJS_CANCEL_TPL = 'template_j8gqrf2';  // boleto cancelado / devolución
+const EMAILJS_ACTIVATION_TPL = 'template_activation'; // código de activación
+const EMAILJS_RECOVERY_TPL = 'template_recovery'; // recuperación de contraseña
 const EMAILJS_PUBLIC_KEY = 'Vl1LtIkMXeXRXXslL';
 // Initialize EmailJS when script loads
 document.addEventListener('DOMContentLoaded', () => {
@@ -392,58 +394,162 @@ class AppState {
             }
         }
 
-        console.log("🚀 Registrando usuario en la tabla 'usuarios'...", { nombre, email });
+        console.log("🚀 Iniciando proceso de envío de activación...");
 
-        // Insertamos usando exactamente los nombres de tu tabla SQL
-        const { data, error } = await supabaseClient
-            .from('usuarios')
-            .insert([
-                { 
-                    nombre: nombre, 
-                    email: email, 
-                    telefono: telefono ? telefono : null, 
-                    fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null, // Evita errores si va vacío
-                    password: password,
-                    rol: 'user' // Coincide con tu DEFAULT 'user' de la tabla
-                }
-            ])
-            .select();
+        // Generar un código de verificación de 6 dígitos
+        const verificationCode = Math.floor(100000 + Math.random() * 900000);
 
-        if (error) {
-            console.error("❌ Error al registrar en Supabase:", error);
-            alert(this.currentLang === 'en' ? 'Error creating account: ' + error.message : 'Error al crear la cuenta: ' + error.message);
+        // Intentar enviar el correo vía EmailJS
+        try {
+            console.log("📧 Enviando correo de activación con EmailJS...");
+            const templateParams = {
+                nombre: nombre,
+                codigo: verificationCode,
+                to_email: email
+            };
+            await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_ACTIVATION_TPL, templateParams);
+            console.log("🎉 Correo enviado con éxito. Código:", verificationCode);
+        } catch (err) {
+            console.error("❌ Error al enviar correo de activación:", err);
+            alert(this.currentLang === 'en' 
+                ? 'Error validating email: Failed to send activation code. Please verify that EmailJS is properly configured.' 
+                : 'Error al validar el correo: no se pudo enviar el código de activación. Por favor, verifica que tu servicio de EmailJS esté configurado correctamente.');
             return;
         }
 
-        console.log("🎉 Usuario registrado exitosamente:", data);
+        // Crear dinámicamente un hermoso modal de vidrio (glassmorphism) para pedir el código
+        const modalId = 'activation-verification-modal';
+        let modalEl = document.getElementById(modalId);
+        if (modalEl) modalEl.remove();
 
-        // Limpiamos los campos tras registrarse con éxito
-        if (nameEl) nameEl.value = '';
-        if (emailEl) emailEl.value = '';
-        if (phoneEl) phoneEl.value = '';
-        if (birthdateEl) birthdateEl.value = '';
-        if (passwordEl) passwordEl.value = '';
+        modalEl = document.createElement('div');
+        modalEl.id = modalId;
+        modalEl.style.position = 'fixed';
+        modalEl.style.top = '0';
+        modalEl.style.left = '0';
+        modalEl.style.width = '100%';
+        modalEl.style.height = '100%';
+        modalEl.style.backgroundColor = 'rgba(15, 23, 42, 0.6)';
+        modalEl.style.backdropFilter = 'blur(8px)';
+        modalEl.style.display = 'flex';
+        modalEl.style.alignItems = 'center';
+        modalEl.style.justifyContent = 'center';
+        modalEl.style.zIndex = '9999';
+        modalEl.style.opacity = '0';
+        modalEl.style.transition = 'opacity 0.3s ease';
 
-        // Auto login
-        const usuarioRegistrado = (data && data.length > 0) ? data[0] : null;
-        if (usuarioRegistrado) {
-            localStorage.setItem('usuario_id_activo', usuarioRegistrado.id);
-            localStorage.setItem('usuario_nombre_activo', usuarioRegistrado.nombre);
-        }
+        modalEl.innerHTML = `
+            <div style="background: white; border-radius: 16px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); width: 90%; max-width: 420px; padding: 2rem; border: 1px solid rgba(226, 232, 240, 0.8); text-align: center; transform: scale(0.9); transition: transform 0.3s ease;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">🔐</div>
+                <h3 style="color: var(--primary); font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">
+                    \${this.currentLang === 'en' ? 'Verify Your Account' : 'Verifica tu Cuenta'}
+                </h3>
+                <p style="color: var(--gray-dark); font-size: 0.9rem; margin-bottom: 1.5rem; line-height: 1.5;">
+                    \${this.currentLang === 'en' 
+                        ? \`We sent an activation code to <strong>\${email}</strong> to verify if this email address exists and belongs to you.\` 
+                        : \`Enviamos un código de activación a <strong>\${email}</strong> para validar que este correo existe y te pertenece.\`}
+                </p>
+                <div style="margin-bottom: 1.5rem;">
+                    <input type="text" id="activation-code-input" placeholder="------" maxlength="6" style="width: 100%; text-align: center; letter-spacing: 0.5rem; font-size: 1.75rem; font-weight: 700; padding: 0.75rem; border: 2px solid var(--gray-light); border-radius: 8px; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--gray-light)'">
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <button id="btn-verify-activation" class="btn-primary" style="width: 100%; padding: 0.75rem; font-weight: 600;">
+                        \${this.currentLang === 'en' ? 'Activate Account' : 'Activar Cuenta'}
+                    </button>
+                    <button id="btn-cancel-activation" class="btn-outline" style="width: 100%; padding: 0.75rem; font-weight: 600; background: transparent; border: 1px solid var(--gray-light); color: var(--gray-dark);">
+                        \${this.currentLang === 'en' ? 'Cancel' : 'Cancelar'}
+                    </button>
+                </div>
+            </div>
+        `;
 
-        this.isAdmin = false;
-        this.isLoggedIn = true;
-        this.toggleNavForLogin(true);
+        document.body.appendChild(modalEl);
 
-        alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
-        
-        if (this.pendingSearch) {
-            this.pendingSearch = false;
-            await this.buscarViajesEnBaseDeDatos();
-            this.navigate('results');
-        } else {
-            this.navigate('home');
-        }
+        // Animación de entrada
+        modalEl.offsetHeight;
+        modalEl.style.opacity = '1';
+        modalEl.querySelector('div').style.transform = 'scale(1)';
+
+        const verifyBtn = document.getElementById('btn-verify-activation');
+        const codeInput = document.getElementById('activation-code-input');
+        const cancelBtn = document.getElementById('btn-cancel-activation');
+
+        verifyBtn.onclick = async () => {
+            const codeEntered = codeInput.value.trim();
+            if (codeEntered === String(verificationCode)) {
+                verifyBtn.disabled = true;
+                verifyBtn.innerHTML = this.currentLang === 'en' ? 'Creating account...' : 'Creando cuenta...';
+
+                try {
+                    const { data, error } = await supabaseClient
+                        .from('usuarios')
+                        .insert([
+                            { 
+                                nombre: nombre, 
+                                email: email, 
+                                telefono: telefono ? telefono : null, 
+                                fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null,
+                                password: password,
+                                rol: 'user'
+                            }
+                        ])
+                        .select();
+
+                    if (error) {
+                        console.error("❌ Error al registrar en Supabase:", error);
+                        alert(this.currentLang === 'en' ? 'Error creating account: ' + error.message : 'Error al crear la cuenta: ' + error.message);
+                    } else {
+                        console.log("🎉 Usuario registrado exitosamente:", data);
+                        
+                        // Limpiar campos
+                        if (nameEl) nameEl.value = '';
+                        if (emailEl) emailEl.value = '';
+                        if (phoneEl) phoneEl.value = '';
+                        if (birthdateEl) birthdateEl.value = '';
+                        if (passwordEl) passwordEl.value = '';
+
+                        // Auto login
+                        const usuarioRegistrado = (data && data.length > 0) ? data[0] : null;
+                        if (usuarioRegistrado) {
+                            localStorage.setItem('usuario_id_activo', usuarioRegistrado.id);
+                            localStorage.setItem('usuario_nombre_activo', usuarioRegistrado.nombre);
+                        }
+
+                        this.isAdmin = false;
+                        this.isLoggedIn = true;
+                        this.toggleNavForLogin(true);
+
+                        alert(this.currentLang === 'en' ? 'Account created and activated successfully!' : '¡Cuenta creada y activada exitosamente!');
+
+                        modalEl.style.opacity = '0';
+                        modalEl.querySelector('div').style.transform = 'scale(0.9)';
+                        setTimeout(() => modalEl.remove(), 300);
+
+                        if (this.pendingSearch) {
+                            this.pendingSearch = false;
+                            await this.buscarViajesEnBaseDeDatos();
+                            this.navigate('results');
+                        } else {
+                            this.navigate('home');
+                        }
+                    }
+                } catch (e) {
+                    console.error("❌ Error inesperado al guardar:", e);
+                    alert("Error: " + e.message);
+                } finally {
+                    verifyBtn.disabled = false;
+                    verifyBtn.innerHTML = this.currentLang === 'en' ? 'Activate Account' : 'Activar Cuenta';
+                }
+            } else {
+                alert(this.currentLang === 'en' ? 'Invalid verification code.' : 'Código de verificación incorrecto.');
+            }
+        };
+
+        cancelBtn.onclick = () => {
+            modalEl.style.opacity = '0';
+            modalEl.querySelector('div').style.transform = 'scale(0.9)';
+            setTimeout(() => modalEl.remove(), 300);
+        };
     }
  async handleLogin() {
     const emailInput = document.getElementById('login-email');
@@ -532,6 +638,124 @@ class AppState {
         }
     }
  }
+
+    async handleForgotPassword() {
+        // Crear dinámicamente un hermoso modal de vidrio para recuperación de contraseña
+        const modalId = 'forgot-password-modal';
+        let modalEl = document.getElementById(modalId);
+        if (modalEl) modalEl.remove();
+
+        modalEl = document.createElement('div');
+        modalEl.id = modalId;
+        modalEl.style.position = 'fixed';
+        modalEl.style.top = '0';
+        modalEl.style.left = '0';
+        modalEl.style.width = '100%';
+        modalEl.style.height = '100%';
+        modalEl.style.backgroundColor = 'rgba(15, 23, 42, 0.6)';
+        modalEl.style.backdropFilter = 'blur(8px)';
+        modalEl.style.display = 'flex';
+        modalEl.style.alignItems = 'center';
+        modalEl.style.justifyContent = 'center';
+        modalEl.style.zIndex = '9999';
+        modalEl.style.opacity = '0';
+        modalEl.style.transition = 'opacity 0.3s ease';
+
+        modalEl.innerHTML = `
+            <div style="background: white; border-radius: 16px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); width: 90%; max-width: 420px; padding: 2rem; border: 1px solid rgba(226, 232, 240, 0.8); text-align: center; transform: scale(0.9); transition: transform 0.3s ease;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">🔑</div>
+                <h3 style="color: var(--primary); font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">
+                    \${this.currentLang === 'en' ? 'Recover Password' : 'Recuperar Contraseña'}
+                </h3>
+                <p style="color: var(--gray-dark); font-size: 0.9rem; margin-bottom: 1.5rem; line-height: 1.5;">
+                    \${this.currentLang === 'en' 
+                        ? 'Enter your registered email address to receive your password.' 
+                        : 'Ingresa tu correo electrónico registrado para enviarte tu contraseña.'}
+                </p>
+                <div style="margin-bottom: 1.5rem; text-align: left;">
+                    <label style="font-size: 11px; font-weight: 600; color: var(--primary); text-transform: uppercase;">\${this.currentLang === 'en' ? 'Email Address' : 'Correo Electrónico'}</label>
+                    <input type="email" id="recovery-email-input" placeholder="tu@correo.com" style="width: 100%; font-size: 1rem; padding: 0.75rem; border: 1px solid var(--gray-light); border-radius: 8px; outline: none; margin-top: 4px; transition: border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--gray-light)'">
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <button id="btn-submit-recovery" class="btn-primary" style="width: 100%; padding: 0.75rem; font-weight: 600;">
+                        \${this.currentLang === 'en' ? 'Send Password' : 'Enviar Contraseña'}
+                    </button>
+                    <button id="btn-cancel-recovery" class="btn-outline" style="width: 100%; padding: 0.75rem; font-weight: 600; background: transparent; border: 1px solid var(--gray-light); color: var(--gray-dark);">
+                        \${this.currentLang === 'en' ? 'Cancel' : 'Cancelar'}
+                    </button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(modalEl);
+
+        // Animación de entrada
+        modalEl.offsetHeight;
+        modalEl.style.opacity = '1';
+        modalEl.querySelector('div').style.transform = 'scale(1)';
+
+        const submitBtn = document.getElementById('btn-submit-recovery');
+        const emailInput = document.getElementById('recovery-email-input');
+        const cancelBtn = document.getElementById('btn-cancel-recovery');
+
+        submitBtn.onclick = async () => {
+            const email = emailInput.value.trim().toLowerCase();
+            if (!email) {
+                alert(this.currentLang === 'en' ? 'Please enter your email.' : 'Por favor ingresa tu correo.');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = this.currentLang === 'en' ? 'Processing...' : 'Procesando...';
+
+            try {
+                // Consultar en la base de datos si existe el correo
+                const { data, error } = await supabaseClient
+                    .from('usuarios')
+                    .select('*')
+                    .eq('email', email);
+
+                if (error) throw error;
+
+                if (!data || data.length === 0) {
+                    alert(this.currentLang === 'en' ? 'Email not registered.' : 'El correo electrónico no se encuentra registrado.');
+                } else {
+                    const user = data[0];
+                    console.log("📧 Enviando contraseña por correo a:", email);
+
+                    // Enviar correo vía EmailJS
+                    const templateParams = {
+                        nombre: user.nombre,
+                        password: user.password,
+                        to_email: email
+                    };
+
+                    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_RECOVERY_TPL, templateParams);
+                    alert(this.currentLang === 'en' 
+                        ? 'Your password has been sent to your email.' 
+                        : 'Tu contraseña ha sido enviada a tu correo electrónico.');
+
+                    modalEl.style.opacity = '0';
+                    modalEl.querySelector('div').style.transform = 'scale(0.9)';
+                    setTimeout(() => modalEl.remove(), 300);
+                }
+            } catch (err) {
+                console.error("❌ Error al recuperar contraseña:", err);
+                alert(this.currentLang === 'en'
+                    ? 'Error recovering password: EmailJS template or service not configured.'
+                    : 'Error al recuperar contraseña: el servicio o plantilla EmailJS no está configurado.');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = this.currentLang === 'en' ? 'Send Password' : 'Enviar Contraseña';
+            }
+        };
+
+        cancelBtn.onclick = () => {
+            modalEl.style.opacity = '0';
+            modalEl.querySelector('div').style.transform = 'scale(0.9)';
+            setTimeout(() => modalEl.remove(), 300);
+        };
+    }
 /*async handleLogin() {
     const email = document.getElementById('login-email').value.trim().toLowerCase();
     const password = document.getElementById('login-password').value;
@@ -2372,8 +2596,8 @@ procesarYRenderizarViajes(data) {
         }
         document.querySelectorAll('#trips-view thead th').forEach((th, idx) => {
             const headers = lang === 'en'
-                ? ['Route', 'Date', 'Seat(s)', 'Status', 'Action']
-                : ['Ruta', 'Fecha', 'Asiento(s)', 'Estado', 'Acción'];
+                ? ['Route', 'Passenger', 'Date', 'Seat(s)', 'Status', 'Action']
+                : ['Ruta', 'Pasajero', 'Fecha', 'Asiento(s)', 'Estado', 'Acción'];
             if (headers[idx] !== undefined) th.textContent = headers[idx];
         });
 
@@ -2640,6 +2864,7 @@ procesarYRenderizarViajes(data) {
             if (isPast) {
                 tr.innerHTML = `
                     <td class="text-gray"><strong>${trip.route}</strong></td>
+                    <td class="text-gray"><strong>${trip.nombre_pasajero}</strong></td>
                     <td class="text-gray">${formattedDate}</td>
                     <td class="text-gray">${trip.seats}</td>
                     <td><span class="badge sold-out">${this.currentLang === 'en' ? 'Finished' : 'Finalizado'}</span></td>
@@ -2649,6 +2874,7 @@ procesarYRenderizarViajes(data) {
             } else {
                 tr.innerHTML = `
                     <td><strong>${trip.route}</strong></td>
+                    <td><strong>${trip.nombre_pasajero}</strong></td>
                     <td>${formattedDate}</td>
                     <td>${trip.seats}</td>
                     <td><span class="badge available">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span></td>
@@ -2660,11 +2886,11 @@ procesarYRenderizarViajes(data) {
 
         // Si no hay viajes activos, mostrar mensaje
         if (activosBody.children.length === 0) {
-            activosBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--gray-dark); padding: 2rem;">${this.currentLang === 'en' ? 'No active trips.' : 'No tienes viajes activos.'}</td></tr>`;
+            activosBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--gray-dark); padding: 2rem;">${this.currentLang === 'en' ? 'No active trips.' : 'No tienes viajes activos.'}</td></tr>`;
         }
         // Si no hay viajes pasados, mostrar mensaje
         if (pasadosBody.children.length === 0) {
-            pasadosBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--gray-dark); padding: 2rem;">${this.currentLang === 'en' ? 'No past trips.' : 'No tienes viajes pasados.'}</td></tr>`;
+            pasadosBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--gray-dark); padding: 2rem;">${this.currentLang === 'en' ? 'No past trips.' : 'No tienes viajes pasados.'}</td></tr>`;
         }
     }
 

@@ -577,6 +577,7 @@
                             <thead>
                                 <tr>
                                     <th>Ruta</th>
+                                    <th>Pasajero</th>
                                     <th>Fecha</th>
                                     <th>Asiento(s)</th>
                                     <th>Estado</th>
@@ -597,6 +598,7 @@
                             <thead>
                                 <tr>
                                     <th>Ruta</th>
+                                    <th>Pasajero</th>
                                     <th>Fecha</th>
                                     <th>Asiento(s)</th>
                                     <th>Estado</th>
@@ -632,6 +634,9 @@
                     <div class="input-group-auth mt-3">
                         <label>Contraseña</label>
                         <input type="password" id="login-password" placeholder="••••••••">
+                        <div style="text-align: right; margin-top: 8px;">
+                            <a href="javascript:void(0)" onclick="app.handleForgotPassword()" style="font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 500;">¿Olvidaste tu contraseña?</a>
+                        </div>
                     </div>
                     <button class="btn-primary full-width mt-4" onclick="app.handleLogin()">Ingresar</button>
                 </div>
