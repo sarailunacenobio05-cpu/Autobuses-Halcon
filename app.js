@@ -394,368 +394,154 @@ class AppState {
             }
         }
 
-        console.log("🚀 Iniciando proceso de envío de activación...");
-
-        // Generar un código de verificación de 6 dígitos
-        const verificationCode = Math.floor(100000 + Math.random() * 900000);
-
-        // Intentar enviar el correo vía EmailJS
         try {
-            console.log("📧 Enviando correo de activación con EmailJS...");
-            const templateParams = {
-                nombre: nombre,
-                codigo: verificationCode,
-                to_email: email
-            };
-            await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_ACTIVATION_TPL, templateParams);
-            console.log("🎉 Correo enviado con éxito. Código:", verificationCode);
-        } catch (err) {
-            console.error("❌ Error al enviar correo de activación:", err);
-            alert(this.currentLang === 'en' 
-                ? 'Error validating email: Failed to send activation code. Please verify that EmailJS is properly configured.' 
-                : 'Error al validar el correo: no se pudo enviar el código de activación. Por favor, verifica que tu servicio de EmailJS esté configurado correctamente.');
-            return;
-        }
-
-        // Crear dinámicamente un hermoso modal de vidrio (glassmorphism) para pedir el código
-        const modalId = 'activation-verification-modal';
-        let modalEl = document.getElementById(modalId);
-        if (modalEl) modalEl.remove();
-
-        modalEl = document.createElement('div');
-        modalEl.id = modalId;
-        modalEl.style.position = 'fixed';
-        modalEl.style.top = '0';
-        modalEl.style.left = '0';
-        modalEl.style.width = '100%';
-        modalEl.style.height = '100%';
-        modalEl.style.backgroundColor = 'rgba(15, 23, 42, 0.6)';
-        modalEl.style.backdropFilter = 'blur(8px)';
-        modalEl.style.display = 'flex';
-        modalEl.style.alignItems = 'center';
-        modalEl.style.justifyContent = 'center';
-        modalEl.style.zIndex = '9999';
-        modalEl.style.opacity = '0';
-        modalEl.style.transition = 'opacity 0.3s ease';
-
-        modalEl.innerHTML = `
-            <div style="background: white; border-radius: 16px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); width: 90%; max-width: 420px; padding: 2rem; border: 1px solid rgba(226, 232, 240, 0.8); text-align: center; transform: scale(0.9); transition: transform 0.3s ease;">
-                <div style="font-size: 3rem; margin-bottom: 1rem;">🔐</div>
-                <h3 style="color: var(--primary); font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">
-                    \${this.currentLang === 'en' ? 'Verify Your Account' : 'Verifica tu Cuenta'}
-                </h3>
-                <p style="color: var(--gray-dark); font-size: 0.9rem; margin-bottom: 1.5rem; line-height: 1.5;">
-                    \${this.currentLang === 'en' 
-                        ? \`We sent an activation code to <strong>\${email}</strong> to verify if this email address exists and belongs to you.\` 
-                        : \`Enviamos un código de activación a <strong>\${email}</strong> para validar que este correo existe y te pertenece.\`}
-                </p>
-                <div style="margin-bottom: 1.5rem;">
-                    <input type="text" id="activation-code-input" placeholder="------" maxlength="6" style="width: 100%; text-align: center; letter-spacing: 0.5rem; font-size: 1.75rem; font-weight: 700; padding: 0.75rem; border: 2px solid var(--gray-light); border-radius: 8px; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--gray-light)'">
-                </div>
-                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                    <button id="btn-verify-activation" class="btn-primary" style="width: 100%; padding: 0.75rem; font-weight: 600;">
-                        \${this.currentLang === 'en' ? 'Activate Account' : 'Activar Cuenta'}
-                    </button>
-                    <button id="btn-cancel-activation" class="btn-outline" style="width: 100%; padding: 0.75rem; font-weight: 600; background: transparent; border: 1px solid var(--gray-light); color: var(--gray-dark);">
-                        \${this.currentLang === 'en' ? 'Cancel' : 'Cancelar'}
-                    </button>
-                </div>
-            </div>
-        `;
-
-        document.body.appendChild(modalEl);
-
-        // Animación de entrada
-        modalEl.offsetHeight;
-        modalEl.style.opacity = '1';
-        modalEl.querySelector('div').style.transform = 'scale(1)';
-
-        const verifyBtn = document.getElementById('btn-verify-activation');
-        const codeInput = document.getElementById('activation-code-input');
-        const cancelBtn = document.getElementById('btn-cancel-activation');
-
-        verifyBtn.onclick = async () => {
-            const codeEntered = codeInput.value.trim();
-            if (codeEntered === String(verificationCode)) {
-                verifyBtn.disabled = true;
-                verifyBtn.innerHTML = this.currentLang === 'en' ? 'Creating account...' : 'Creando cuenta...';
-
-                try {
-                    const { data, error } = await supabaseClient
-                        .from('usuarios')
-                        .insert([
-                            { 
-                                nombre: nombre, 
-                                email: email, 
-                                telefono: telefono ? telefono : null, 
-                                fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null,
-                                password: password,
-                                rol: 'user'
-                            }
-                        ])
-                        .select();
-
-                    if (error) {
-                        console.error("❌ Error al registrar en Supabase:", error);
-                        alert(this.currentLang === 'en' ? 'Error creating account: ' + error.message : 'Error al crear la cuenta: ' + error.message);
-                    } else {
-                        console.log("🎉 Usuario registrado exitosamente:", data);
-                        
-                        // Limpiar campos
-                        if (nameEl) nameEl.value = '';
-                        if (emailEl) emailEl.value = '';
-                        if (phoneEl) phoneEl.value = '';
-                        if (birthdateEl) birthdateEl.value = '';
-                        if (passwordEl) passwordEl.value = '';
-
-                        // Auto login
-                        const usuarioRegistrado = (data && data.length > 0) ? data[0] : null;
-                        if (usuarioRegistrado) {
-                            localStorage.setItem('usuario_id_activo', usuarioRegistrado.id);
-                            localStorage.setItem('usuario_nombre_activo', usuarioRegistrado.nombre);
-                        }
-
-                        this.isAdmin = false;
-                        this.isLoggedIn = true;
-                        this.toggleNavForLogin(true);
-
-                        alert(this.currentLang === 'en' ? 'Account created and activated successfully!' : '¡Cuenta creada y activada exitosamente!');
-
-                        modalEl.style.opacity = '0';
-                        modalEl.querySelector('div').style.transform = 'scale(0.9)';
-                        setTimeout(() => modalEl.remove(), 300);
-
-                        if (this.pendingSearch) {
-                            this.pendingSearch = false;
-                            await this.buscarViajesEnBaseDeDatos();
-                            this.navigate('results');
-                        } else {
-                            this.navigate('home');
-                        }
+            console.log("💾 Guardando nuevo usuario directamente...");
+            const { data, error } = await supabaseClient
+                .from('usuarios')
+                .insert([
+                    { 
+                        nombre: nombre, 
+                        email: email, 
+                        telefono: telefono ? telefono : null, 
+                        fecha_nacimiento: fecha_nacimiento ? fecha_nacimiento : null,
+                        password: password,
+                        rol: 'user'
                     }
-                } catch (e) {
-                    console.error("❌ Error inesperado al guardar:", e);
-                    alert("Error: " + e.message);
-                } finally {
-                    verifyBtn.disabled = false;
-                    verifyBtn.innerHTML = this.currentLang === 'en' ? 'Activate Account' : 'Activar Cuenta';
-                }
-            } else {
-                alert(this.currentLang === 'en' ? 'Invalid verification code.' : 'Código de verificación incorrecto.');
-            }
-        };
+                ])
+                .select();
 
-        cancelBtn.onclick = () => {
-            modalEl.style.opacity = '0';
-            modalEl.querySelector('div').style.transform = 'scale(0.9)';
-            setTimeout(() => modalEl.remove(), 300);
-        };
+            if (error) {
+                console.error("❌ Error al registrar en Supabase:", error);
+                alert(this.currentLang === 'en' ? 'Error creating account: ' + error.message : 'Error al crear la cuenta: ' + error.message);
+            } else {
+                console.log("🎉 Usuario registrado exitosamente:", data);
+                
+                // Limpiar campos
+                if (nameEl) nameEl.value = '';
+                if (emailEl) emailEl.value = '';
+                if (phoneEl) phoneEl.value = '';
+                if (birthdateEl) birthdateEl.value = '';
+                if (passwordEl) passwordEl.value = '';
+
+                // Auto login
+                const usuarioRegistrado = (data && data.length > 0) ? data[0] : null;
+                if (usuarioRegistrado) {
+                    localStorage.setItem('usuario_id_activo', usuarioRegistrado.id);
+                    localStorage.setItem('usuario_nombre_activo', usuarioRegistrado.nombre);
+                }
+
+                this.isAdmin = false;
+                this.isLoggedIn = true;
+                this.toggleNavForLogin(true);
+
+                alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
+
+                if (this.pendingSearch) {
+                    this.pendingSearch = false;
+                    await this.buscarViajesEnBaseDeDatos();
+                    this.navigate('results');
+                } else {
+                    this.navigate('home');
+                }
+            }
+        } catch (e) {
+            console.error("❌ Error inesperado al guardar:", e);
+            alert("Error: " + e.message);
+        }
     }
  async handleLogin() {
-    const emailInput = document.getElementById('login-email');
-    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
-    const passwordInput = document.getElementById('login-password');
-    const password = passwordInput ? passwordInput.value : '';
-
-    const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
-
-    if (email === '' || password === '') {
-        alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
-        return;
-    }
-
-    // Caso A: Es un Administrador estático
-    if (adminEmails.includes(email) && password !== '') {
-        this.isAdmin = true;
-        this.isLoggedIn = true;
-        const adminLink = document.getElementById('nav-admin-link');
-        if (adminLink) adminLink.style.display = 'inline-block';
-        this.toggleNavForLogin(true);
-        alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
-        
-        // Limpiamos los campos tras iniciar sesión con éxito
-        if (emailInput) emailInput.value = '';
-        if (passwordInput) passwordInput.value = '';
-
-        if (this.pendingSearch) {
-            this.pendingSearch = false;
-            await this.buscarViajesEnBaseDeDatos();
-            this.navigate('results');
-        } else {
-            this.navigate('admin');
-        }
-    } 
-    // Caso B: Es un usuario normal -> Buscamos con los nombres exactos de tus columnas
-    else {
-        const { data, error } = await supabaseClient
-            .from('usuarios')
-            .select('*')
-            .eq('email', email)
-            .eq('password', password); // Ambos campos en minúscula, tal como en tu CREATE TABLE
-
-        console.log("🔍 Diagnóstico - Datos:", data, "Error:", error);
-
-        if (error || !data || data.length === 0) {
-            alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
-        } else {
-            const usuarioLogueado = data[0];
-            // --- LIMPIEZA Y SOBREESCRITURA ---
-    // Esto borra cualquier rastro de un usuario previo antes de guardar el nuevo
-    localStorage.removeItem('usuario_id_activo');
-    localStorage.removeItem('usuario_nombre_activo');
-    
-    // Ahora guardamos la identidad del usuario nuevo
-    localStorage.setItem('usuario_id_activo', usuarioLogueado.id);
-    localStorage.setItem('usuario_nombre_activo', usuarioLogueado.nombre);
-    // ---------------------------------
-    
-            //nueva 
-            //localStorage.setItem('usuario_id_activo', usuarioLogueado.id);
-            
-            // Evaluamos si el rol guardado en Supabase es 'admin' para darle acceso
-            this.isAdmin = (usuarioLogueado.rol === 'admin');
-            this.isLoggedIn = true;
-            
-            const adminLink = document.getElementById('nav-admin-link');
-            if (adminLink) {
-                adminLink.style.display = this.isAdmin ? 'inline-block' : 'none';
-            }
-            
-            this.toggleNavForLogin(true);
-            alert(this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!');
-            
-            // Limpiamos los campos tras iniciar sesión con éxito
-            if (emailInput) emailInput.value = '';
-            if (passwordInput) passwordInput.value = '';
-            
-            if (this.pendingSearch) {
-                this.pendingSearch = false;
-                await this.buscarViajesEnBaseDeDatos();
-                this.navigate('results');
-            } else {
-                this.navigate('home');
-            }
-        }
-    }
- }
-
-    async handleForgotPassword() {
-        // Crear dinámicamente un hermoso modal de vidrio para recuperación de contraseña
-        const modalId = 'forgot-password-modal';
-        let modalEl = document.getElementById(modalId);
-        if (modalEl) modalEl.remove();
-
-        modalEl = document.createElement('div');
-        modalEl.id = modalId;
-        modalEl.style.position = 'fixed';
-        modalEl.style.top = '0';
-        modalEl.style.left = '0';
-        modalEl.style.width = '100%';
-        modalEl.style.height = '100%';
-        modalEl.style.backgroundColor = 'rgba(15, 23, 42, 0.6)';
-        modalEl.style.backdropFilter = 'blur(8px)';
-        modalEl.style.display = 'flex';
-        modalEl.style.alignItems = 'center';
-        modalEl.style.justifyContent = 'center';
-        modalEl.style.zIndex = '9999';
-        modalEl.style.opacity = '0';
-        modalEl.style.transition = 'opacity 0.3s ease';
-
-        modalEl.innerHTML = `
-            <div style="background: white; border-radius: 16px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); width: 90%; max-width: 420px; padding: 2rem; border: 1px solid rgba(226, 232, 240, 0.8); text-align: center; transform: scale(0.9); transition: transform 0.3s ease;">
-                <div style="font-size: 3rem; margin-bottom: 1rem;">🔑</div>
-                <h3 style="color: var(--primary); font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">
-                    \${this.currentLang === 'en' ? 'Recover Password' : 'Recuperar Contraseña'}
-                </h3>
-                <p style="color: var(--gray-dark); font-size: 0.9rem; margin-bottom: 1.5rem; line-height: 1.5;">
-                    \${this.currentLang === 'en' 
-                        ? 'Enter your registered email address to receive your password.' 
-                        : 'Ingresa tu correo electrónico registrado para enviarte tu contraseña.'}
-                </p>
-                <div style="margin-bottom: 1.5rem; text-align: left;">
-                    <label style="font-size: 11px; font-weight: 600; color: var(--primary); text-transform: uppercase;">\${this.currentLang === 'en' ? 'Email Address' : 'Correo Electrónico'}</label>
-                    <input type="email" id="recovery-email-input" placeholder="tu@correo.com" style="width: 100%; font-size: 1rem; padding: 0.75rem; border: 1px solid var(--gray-light); border-radius: 8px; outline: none; margin-top: 4px; transition: border-color 0.2s;" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--gray-light)'">
-                </div>
-                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                    <button id="btn-submit-recovery" class="btn-primary" style="width: 100%; padding: 0.75rem; font-weight: 600;">
-                        \${this.currentLang === 'en' ? 'Send Password' : 'Enviar Contraseña'}
-                    </button>
-                    <button id="btn-cancel-recovery" class="btn-outline" style="width: 100%; padding: 0.75rem; font-weight: 600; background: transparent; border: 1px solid var(--gray-light); color: var(--gray-dark);">
-                        \${this.currentLang === 'en' ? 'Cancel' : 'Cancelar'}
-                    </button>
-                </div>
-            </div>
-        `;
-
-        document.body.appendChild(modalEl);
-
-        // Animación de entrada
-        modalEl.offsetHeight;
-        modalEl.style.opacity = '1';
-        modalEl.querySelector('div').style.transform = 'scale(1)';
-
-        const submitBtn = document.getElementById('btn-submit-recovery');
-        const emailInput = document.getElementById('recovery-email-input');
-        const cancelBtn = document.getElementById('btn-cancel-recovery');
-
-        submitBtn.onclick = async () => {
-            const email = emailInput.value.trim().toLowerCase();
-            if (!email) {
-                alert(this.currentLang === 'en' ? 'Please enter your email.' : 'Por favor ingresa tu correo.');
-                return;
-            }
-
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = this.currentLang === 'en' ? 'Processing...' : 'Procesando...';
-
-            try {
-                // Consultar en la base de datos si existe el correo
-                const { data, error } = await supabaseClient
-                    .from('usuarios')
-                    .select('*')
-                    .eq('email', email);
-
-                if (error) throw error;
-
-                if (!data || data.length === 0) {
-                    alert(this.currentLang === 'en' ? 'Email not registered.' : 'El correo electrónico no se encuentra registrado.');
-                } else {
-                    const user = data[0];
-                    console.log("📧 Enviando contraseña por correo a:", email);
-
-                    // Enviar correo vía EmailJS
-                    const templateParams = {
-                        nombre: user.nombre,
-                        password: user.password,
-                        to_email: email
-                    };
-
-                    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_RECOVERY_TPL, templateParams);
-                    alert(this.currentLang === 'en' 
-                        ? 'Your password has been sent to your email.' 
-                        : 'Tu contraseña ha sido enviada a tu correo electrónico.');
-
-                    modalEl.style.opacity = '0';
-                    modalEl.querySelector('div').style.transform = 'scale(0.9)';
-                    setTimeout(() => modalEl.remove(), 300);
-                }
-            } catch (err) {
-                console.error("❌ Error al recuperar contraseña:", err);
-                alert(this.currentLang === 'en'
-                    ? 'Error recovering password: EmailJS template or service not configured.'
-                    : 'Error al recuperar contraseña: el servicio o plantilla EmailJS no está configurado.');
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = this.currentLang === 'en' ? 'Send Password' : 'Enviar Contraseña';
-            }
-        };
-
-        cancelBtn.onclick = () => {
-            modalEl.style.opacity = '0';
-            modalEl.querySelector('div').style.transform = 'scale(0.9)';
-            setTimeout(() => modalEl.remove(), 300);
-        };
-    }
+     const emailInput = document.getElementById('login-email');
+     const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+     const passwordInput = document.getElementById('login-password');
+     const password = passwordInput ? passwordInput.value : '';
+ 
+     const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
+ 
+     if (email === '' || password === '') {
+         alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
+         return;
+     }
+ 
+     // Caso A: Es un Administrador estático
+     if (adminEmails.includes(email) && password !== '') {
+         this.isAdmin = true;
+         this.isCajero = false;
+         this.isLoggedIn = true;
+         const adminLink = document.getElementById('nav-admin-link');
+         if (adminLink) adminLink.style.display = 'inline-block';
+         const cajeroLink = document.getElementById('nav-cajero-link');
+         if (cajeroLink) cajeroLink.style.display = 'none';
+         this.toggleNavForLogin(true);
+         alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
+         
+         // Limpiamos los campos tras iniciar sesión con éxito
+         if (emailInput) emailInput.value = '';
+         if (passwordInput) passwordInput.value = '';
+ 
+         if (this.pendingSearch) {
+             this.pendingSearch = false;
+             await this.buscarViajesEnBaseDeDatos();
+             this.navigate('results');
+         } else {
+             this.navigate('admin');
+         }
+     } 
+     // Caso B: Es un usuario normal -> Buscamos con los nombres exactos de tus columnas
+     else {
+         const { data, error } = await supabaseClient
+             .from('usuarios')
+             .select('*')
+             .eq('email', email)
+             .eq('password', password); // Ambos campos en minúscula, tal como en tu CREATE TABLE
+ 
+         console.log("🔍 Diagnóstico - Datos:", data, "Error:", error);
+ 
+         if (error || !data || data.length === 0) {
+             alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
+         } else {
+             const usuarioLogueado = data[0];
+             // --- LIMPIEZA Y SOBREESCRITURA ---
+             localStorage.removeItem('usuario_id_activo');
+             localStorage.removeItem('usuario_nombre_activo');
+             
+             // Ahora guardamos la identidad del usuario nuevo
+             localStorage.setItem('usuario_id_activo', usuarioLogueado.id);
+             localStorage.setItem('usuario_nombre_activo', usuarioLogueado.nombre);
+             // ---------------------------------
+             
+             // Evaluamos el rol guardado en Supabase
+             this.isAdmin = (usuarioLogueado.rol === 'admin');
+             this.isCajero = (usuarioLogueado.rol === 'cajero');
+             this.isLoggedIn = true;
+             
+             const adminLink = document.getElementById('nav-admin-link');
+             if (adminLink) {
+                 adminLink.style.display = this.isAdmin ? 'inline-block' : 'none';
+             }
+             const cajeroLink = document.getElementById('nav-cajero-link');
+             if (cajeroLink) {
+                 cajeroLink.style.display = this.isCajero ? 'inline-block' : 'none';
+             }
+             
+             this.toggleNavForLogin(true);
+             alert(this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!');
+             
+             // Limpiamos los campos tras iniciar sesión con éxito
+             if (emailInput) emailInput.value = '';
+             if (passwordInput) passwordInput.value = '';
+             
+             if (this.isCajero) {
+                 this.navigate('cajero');
+             } else if (this.pendingSearch) {
+                 this.pendingSearch = false;
+                 await this.buscarViajesEnBaseDeDatos();
+                 this.navigate('results');
+             } else {
+                 this.navigate('home');
+             }
+         }
+     }
+  }
 /*async handleLogin() {
     const email = document.getElementById('login-email').value.trim().toLowerCase();
     const password = document.getElementById('login-password').value;
@@ -1178,6 +964,15 @@ class AppState {
         this.navigate('login');
         return;
     }
+    if (viewId === 'cajero' && !this.isCajero) {
+        alert(this.currentLang === 'en' ? 'Restricted access.' : 'Acceso restringido: Solo cajeros.');
+        this.navigate('login');
+        return;
+    }
+    if (this.isCajero && viewId !== 'cajero' && viewId !== 'login') {
+        this.navigate('cajero');
+        return;
+    }
     if (viewId === 'trips' && !this.isLoggedIn) {
         alert(this.currentLang === 'en' ? 'Please log in.' : 'Por favor inicie sesión para ver sus viajes.');
         this.navigate('login');
@@ -1187,6 +982,9 @@ class AppState {
     // 2. Lógica específica de carga antes de mostrar la vista
     if (viewId === 'admin') {
         this.cargarDatosAdmin(); // Ahora sí se llamará correctamente
+    }
+    if (viewId === 'cajero') {
+        this.cargarDatosCajero();
     }
     if (viewId === 'ayuda') {
         this.cargarAyudaView();
@@ -3284,6 +3082,7 @@ procesarYRenderizarViajes(data) {
    handleLogout() {
     // 1. Resetear estados de la clase
     this.isAdmin = false;
+    this.isCajero = false;
     this.isLoggedIn = false;
     
     // 2. Limpiar TODA la información del usuario en el navegador
@@ -3295,6 +3094,8 @@ procesarYRenderizarViajes(data) {
     // 3. Resetear elementos de la interfaz
     const adminLink = document.getElementById('nav-admin-link');
     if (adminLink) adminLink.style.display = 'none';
+    const cajeroLink = document.getElementById('nav-cajero-link');
+    if (cajeroLink) cajeroLink.style.display = 'none';
     
     this.toggleNavForLogin(false);
     
@@ -4058,16 +3859,27 @@ async handleConductorSubmit(e) {
         const logoutLink = document.getElementById('nav-logout-link');
         const tripsLink = document.getElementById('nav-trips-link');
         const helpLink = document.getElementById('nav-help-link');
+        const adminLink = document.getElementById('nav-admin-link');
+        const cajeroLink = document.getElementById('nav-cajero-link');
         
         if (loginLink) loginLink.style.display = isLoggedIn ? 'none' : 'inline-block';
         if (logoutLink) logoutLink.style.display = isLoggedIn ? 'inline-block' : 'none';
         
-        if (this.isAdmin) {
+        if (this.isCajero) {
             if (tripsLink) tripsLink.style.display = 'none';
             if (helpLink) helpLink.style.display = 'none';
+            if (adminLink) adminLink.style.display = 'none';
+            if (cajeroLink) cajeroLink.style.display = 'inline-block';
+        } else if (this.isAdmin) {
+            if (tripsLink) tripsLink.style.display = 'none';
+            if (helpLink) helpLink.style.display = 'none';
+            if (adminLink) adminLink.style.display = 'inline-block';
+            if (cajeroLink) cajeroLink.style.display = 'none';
         } else {
             if (tripsLink) tripsLink.style.display = isLoggedIn ? 'inline-block' : 'none';
             if (helpLink) helpLink.style.display = 'inline-block';
+            if (adminLink) adminLink.style.display = 'none';
+            if (cajeroLink) cajeroLink.style.display = 'none';
         }
     }
 
@@ -4805,6 +4617,91 @@ async handleConductorSubmit(e) {
         // If previous destino is not valid, auto-select first
         if (!allowedDestinos.includes(savedDestino) && allowedDestinos.length > 0) {
             destinoEl.value = allowedDestinos[0];
+        }
+    }
+
+    async cargarDatosCajero() {
+        console.log("🚀 Cargando datos de taquilla para el cajero...");
+        try {
+            const { data: pendientes, error: pendientesError } = await supabaseClient
+                .from('boletos')
+                .select(`
+                    *,
+                    viajes (
+                        fecha_salida,
+                        rutas (
+                            origen,
+                            destino
+                        )
+                    )
+                `)
+                .eq('estado', 'Pendiente');
+
+            if (pendientesError) throw pendientesError;
+            this.renderTablaCajero(pendientes || []);
+        } catch (err) {
+            console.error("Error al cargar boletos en taquilla:", err);
+            const tbody = document.getElementById('cajero-table-body');
+            if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Error al cargar datos.</td></tr>';
+        }
+    }
+
+    renderTablaCajero(pendientes) {
+        const tbody = document.getElementById('cajero-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        
+        if (!pendientes || pendientes.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay boletos pendientes de pago en taquilla.</td></tr>';
+            return;
+        }
+        
+        pendientes.forEach(p => {
+            const viaje = p.viajes || {};
+            const ruta = viaje.rutas ? `${viaje.rutas.origen} ➔ ${viaje.rutas.destino}` : 'Desconocida';
+            const pasajeroNombreCompleto = (() => {
+                let partes = [];
+                if (p.nombre_pasajero) partes.push(p.nombre_pasajero);
+                if (p.ApellidoP) partes.push(p.ApellidoP);
+                if (p.ApellidoM) partes.push(p.ApellidoM);
+                return partes.length > 0 ? partes.join(' ') : 'Principal';
+            })();
+            const pasajero = `${pasajeroNombreCompleto} (${p.tipo_pasajero || 'Adulto'})`;
+            const fechaViaje = viaje.fecha_salida ? this.formatTripDate(viaje.fecha_salida, this.currentLang) : '-';
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${p.id}</td>
+                <td><strong>${pasajero}</strong></td>
+                <td>${ruta}</td>
+                <td>${fechaViaje}</td>
+                <td>${p.asiento}</td>
+                <td>$${parseFloat(p.precio_pagado || 0).toFixed(2)}</td>
+                <td>
+                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #10b981; border: none; border-radius: 4px;" onclick="app.marcarBoletoPagadoCajero('${p.id}')">
+                        Marcar como Pagado
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async marcarBoletoPagadoCajero(id) {
+        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to mark this ticket as Paid?" : "¿Está seguro de que desea marcar este boleto como Pagado?")) return;
+        
+        console.log("🚀 Cajero marcando boleto como Pagado ID:", id);
+        const { error } = await supabaseClient
+            .from('boletos')
+            .update({ estado: 'Pagado' })
+            .eq('id', id);
+            
+        if (error) {
+            console.error("Error al actualizar estado del boleto:", error);
+            alert("Error: " + error.message);
+        } else {
+            alert(this.currentLang === 'en' ? "Ticket updated successfully!" : "¡Boleto actualizado con éxito!");
+            await this.cargarDatosCajero();
         }
     }
 }

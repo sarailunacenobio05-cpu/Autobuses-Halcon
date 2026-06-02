@@ -78,6 +78,7 @@
                 <a href="#" id="nav-help-link" class="action-link" onclick="app.navigate('ayuda')">Ayuda</a>
                 <a href="#" id="nav-trips-link" class="action-link" style="display: none;" onclick="app.navigate('trips')">Mis viajes</a>
                 <a href="#" id="nav-admin-link" class="action-link" style="display: none;" onclick="app.navigate('admin')">Admin Panel</a>
+                <a href="#" id="nav-cajero-link" class="action-link" style="display: none;" onclick="app.navigate('cajero')">Caja</a>
                 <a href="#" id="nav-login-link" class="action-link" onclick="app.navigate('login')">Iniciar sesión</a>
                 <a href="#" id="nav-logout-link" class="action-link" style="display: none;" onclick="app.handleLogout()">Cerrar sesión</a>
             </div>
@@ -634,9 +635,6 @@
                     <div class="input-group-auth mt-3">
                         <label>Contraseña</label>
                         <input type="password" id="login-password" placeholder="••••••••">
-                        <div style="text-align: right; margin-top: 8px;">
-                            <a href="javascript:void(0)" onclick="app.handleForgotPassword()" style="font-size: 12px; color: var(--primary); text-decoration: none; font-weight: 500;">¿Olvidaste tu contraseña?</a>
-                        </div>
                     </div>
                     <button class="btn-primary full-width mt-4" onclick="app.handleLogin()">Ingresar</button>
                 </div>
@@ -881,6 +879,38 @@
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CAJERO VIEW -->
+        <div id="cajero-view" class="view">
+            <div class="container">
+                <div class="view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+                    <h2 class="view-title" style="margin: 0;">Panel de Caja (Taquilla)</h2>
+                    <button class="btn-back" onclick="app.handleLogout()" style="background-color: var(--primary); border: none; font-weight: 600; padding: 0.5rem 1rem;">Cerrar sesión</button>
+                </div>
+                
+                <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-light);">
+                    <h3 style="margin-top: 0; margin-bottom: 1.5rem; color: var(--primary); font-weight: 700;">Aprobación de Boletos en Taquilla</h3>
+                    <div class="results-table-container">
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>ID Boleto</th>
+                                    <th>Pasajero</th>
+                                    <th>Ruta</th>
+                                    <th>Fecha Viaje</th>
+                                    <th>Asiento</th>
+                                    <th>Precio</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cajero-table-body">
+                                <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando boletos pendientes de pago...</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
