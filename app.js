@@ -2457,6 +2457,25 @@ procesarYRenderizarViajes(data) {
         const backHomeBtn = document.querySelector('#confirmation-view .btn-link');
         if (backHomeBtn) backHomeBtn.textContent = lang === 'en' ? 'Back to Home' : 'Volver al inicio';
 
+        // ── Cashier panel translations ──────────────────────────────────────────
+        const cajeroTitle = document.querySelector('#cajero-view .view-title');
+        if (cajeroTitle) cajeroTitle.textContent = lang === 'en' ? 'Cashier Panel (Ticket Office)' : 'Panel de Caja (Taquilla)';
+        const cajeroH3 = document.querySelector('#cajero-view h3');
+        if (cajeroH3) cajeroH3.textContent = lang === 'en' ? 'Box Office Ticket Approval' : 'Aprobación de Boletos en Taquilla';
+
+        // Cajero table headers
+        document.querySelectorAll('#cajero-view thead th').forEach((th, idx) => {
+            const headers = lang === 'en'
+                ? ['Ticket ID', 'Passenger', 'Route', 'Trip Date', 'Seat', `Price (${this.currentCurrency})`, 'Actions']
+                : ['ID Boleto', 'Pasajero', 'Ruta', 'Fecha Viaje', 'Asiento', `Precio (${this.currentCurrency})`, 'Acciones'];
+            if (headers[idx] !== undefined) th.textContent = headers[idx];
+        });
+
+        // Re-render cashier table if in cashier view (so button/status labels update)
+        if (this.currentView === 'cajero') {
+            this.cargarDatosCajero();
+        }
+
         // ── Admin panel translations ──────────────────────────────────────────
         const adminTitle = document.querySelector('#admin-view .view-title');
         if (adminTitle) adminTitle.textContent = lang === 'en' ? 'Administration Panel' : 'Panel de Administración';
@@ -2572,6 +2591,14 @@ procesarYRenderizarViajes(data) {
             thPrice.childNodes.forEach(n => { if (n.nodeType === 3) n.originalText = thPrice.textContent; });
         }
 
+        // Update cashier table headers on currency change
+        document.querySelectorAll('#cajero-view thead th').forEach((th, idx) => {
+            const headers = this.currentLang === 'en'
+                ? ['Ticket ID', 'Passenger', 'Route', 'Trip Date', 'Seat', `Price (${curr})`, 'Actions']
+                : ['ID Boleto', 'Pasajero', 'Ruta', 'Fecha Viaje', 'Asiento', `Precio (${curr})`, 'Acciones'];
+            if (headers[idx] !== undefined) th.textContent = headers[idx];
+        });
+
         this.updatePrices();
         this.toggleDropdown('curr-menu');
     }
@@ -2598,6 +2625,8 @@ procesarYRenderizarViajes(data) {
             }
         } else if (this.currentView === 'results') {
             this.renderResultadosViajes();
+        } else if (this.currentView === 'cajero') {
+            this.cargarDatosCajero();
         }
     }
 
@@ -3141,19 +3170,12 @@ procesarYRenderizarViajes(data) {
                 .select('*, viajes(fecha_salida, rutas(origen, destino))')
                 .eq('estado', 'Solicitado Cancelar');
 
-            // 3. Consultar boletos pendientes de pago
-            const { data: pendientes, error: errPen } = await supabaseClient
-                .from('boletos')
-                .select('*, viajes(fecha_salida, rutas(origen, destino))')
-                .eq('estado', 'Pendiente');
-
             if (errS) console.error("Error cargando socios:", errS);
             if (errU) console.error("Error cargando unidades:", errU);
             if (errC) console.error("Error cargando conductores:", errC);
             if (errV) console.error("Error cargando viajes:", errV);
             if (errQ) console.error("Error cargando quejas:", errQ);
             if (errCan) console.error("Error cargando cancelaciones:", errCan);
-            if (errPen) console.error("Error cargando boletos pendientes:", errPen);
 
             this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'], 'socio');
             this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
@@ -3162,10 +3184,9 @@ procesarYRenderizarViajes(data) {
             // Renderizar la tabla de viajes
             this.renderTablaViajes(viajes || []);
             
-            // 3. Renderizar las quejas, solicitudes de cancelación y pendientes
+            // 3. Renderizar las quejas y solicitudes de cancelación
             this.renderTablaQuejas(quejas || []);
             this.renderTablaCancelaciones(cancelaciones || []);
-            this.renderTablaPendientes(pendientes || []);
 
             // 4. Mostrar insignia de notificación (punto rojo) si hay quejas no leídas
             const unreadCount = quejas ? quejas.filter(q => !q.leido).length : 0;
@@ -3441,64 +3462,7 @@ procesarYRenderizarViajes(data) {
         });
     }
 
-    renderTablaPendientes(pendientes) {
-        const tbody = document.getElementById('pendientes-table-body');
-        if (!tbody) return;
-        tbody.innerHTML = '';
-        
-        if (!pendientes || pendientes.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay boletos pendientes de pago.</td></tr>';
-            return;
-        }
-        
-        pendientes.forEach(p => {
-            const viaje = p.viajes || {};
-            const ruta = viaje.rutas ? `${viaje.rutas.origen} ➔ ${viaje.rutas.destino}` : 'Desconocida';
-            const pasajeroNombreCompleto = (() => {
-                let partes = [];
-                if (p.nombre_pasajero) partes.push(p.nombre_pasajero);
-                if (p.ApellidoP) partes.push(p.ApellidoP);
-                if (p.ApellidoM) partes.push(p.ApellidoM);
-                return partes.length > 0 ? partes.join(' ') : 'Principal';
-            })();
-            const pasajero = `${pasajeroNombreCompleto} (${p.tipo_pasajero || 'Adulto'})`;
-            const fechaViaje = viaje.fecha_salida ? this.formatTripDate(viaje.fecha_salida, this.currentLang) : '-';
 
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${p.id}</td>
-                <td><strong>${pasajero}</strong></td>
-                <td>${ruta}</td>
-                <td>${fechaViaje}</td>
-                <td>${p.asiento}</td>
-                <td>$${parseFloat(p.precio_pagado || 0).toFixed(2)}</td>
-                <td>
-                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #10b981; border: none; border-radius: 4px;" onclick="app.marcarBoletoPagadoAdmin('${p.id}')">
-                        Marcar como Pagado
-                    </button>
-                </td>
-            `;
-            tbody.appendChild(tr);
-        });
-    }
-
-    async marcarBoletoPagadoAdmin(id) {
-        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to mark this ticket as Paid?" : "¿Está seguro de que desea marcar este boleto como Pagado?")) return;
-        
-        console.log("🚀 Marcando boleto como Pagado ID:", id);
-        const { error } = await supabaseClient
-            .from('boletos')
-            .update({ estado: 'Pagado' })
-            .eq('id', id);
-            
-        if (error) {
-            console.error("Error al actualizar estado del boleto:", error);
-            alert("Error: " + error.message);
-        } else {
-            alert(this.currentLang === 'en' ? "Ticket updated successfully!" : "¡Boleto actualizado con éxito!");
-            await this.cargarDatosAdmin();
-        }
-    }
 
     async marcarQuejaLeida(id) {
         console.log("🚀 Marcando queja como leída ID:", id);
@@ -3662,15 +3626,12 @@ procesarYRenderizarViajes(data) {
     switchQuejasSubTab(subTabId) {
         const quejasBtn = document.getElementById('subtab-quejas-btn');
         const cancelBtn = document.getElementById('subtab-cancelaciones-btn');
-        const pendientesBtn = document.getElementById('subtab-pendientes-btn');
         
         const quejasContent = document.getElementById('quejas-subtab-content');
         const cancelContent = document.getElementById('cancelaciones-subtab-content');
-        const pendientesContent = document.getElementById('pendientes-subtab-content');
         
         if (quejasContent) quejasContent.style.display = 'none';
         if (cancelContent) cancelContent.style.display = 'none';
-        if (pendientesContent) pendientesContent.style.display = 'none';
         
         if (quejasBtn) {
             quejasBtn.style.borderBottom = 'none';
@@ -3679,10 +3640,6 @@ procesarYRenderizarViajes(data) {
         if (cancelBtn) {
             cancelBtn.style.borderBottom = 'none';
             cancelBtn.style.color = 'var(--gray-dark)';
-        }
-        if (pendientesBtn) {
-            pendientesBtn.style.borderBottom = 'none';
-            pendientesBtn.style.color = 'var(--gray-dark)';
         }
         
         if (subTabId === 'quejas') {
@@ -3696,12 +3653,6 @@ procesarYRenderizarViajes(data) {
             if (cancelBtn) {
                 cancelBtn.style.borderBottom = '2px solid var(--primary)';
                 cancelBtn.style.color = 'var(--text-color)';
-            }
-        } else if (subTabId === 'pendientes') {
-            if (pendientesContent) pendientesContent.style.display = 'block';
-            if (pendientesBtn) {
-                pendientesBtn.style.borderBottom = '2px solid var(--primary)';
-                pendientesBtn.style.color = 'var(--text-color)';
             }
         }
     }
@@ -4652,7 +4603,7 @@ async handleConductorSubmit(e) {
         tbody.innerHTML = '';
         
         if (!pendientes || pendientes.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay boletos pendientes de pago en taquilla.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">' + (this.currentLang === 'en' ? 'No tickets pending payment at the box office.' : 'No hay boletos pendientes de pago en taquilla.') + '</td></tr>';
             return;
         }
         
@@ -4676,10 +4627,10 @@ async handleConductorSubmit(e) {
                 <td>${ruta}</td>
                 <td>${fechaViaje}</td>
                 <td>${p.asiento}</td>
-                <td>$${parseFloat(p.precio_pagado || 0).toFixed(2)}</td>
+                <td>${this.formatCurrency(p.precio_pagado || 0)}</td>
                 <td>
                     <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #10b981; border: none; border-radius: 4px;" onclick="app.marcarBoletoPagadoCajero('${p.id}')">
-                        Marcar como Pagado
+                        ${this.currentLang === 'en' ? 'Mark as Paid' : 'Marcar como Pagado'}
                     </button>
                 </td>
             `;

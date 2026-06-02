@@ -845,7 +845,6 @@
                     <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--gray-light); flex-wrap: wrap;">
                         <h4 id="subtab-quejas-btn" style="margin-bottom: 0; padding-bottom: 0.5rem; border-bottom: 2px solid var(--primary); color: var(--text-color); cursor: pointer; font-size: 1rem;" onclick="app.switchQuejasSubTab('quejas')">Quejas y Sugerencias</h4>
                         <h4 id="subtab-cancelaciones-btn" style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; font-size: 1rem;" onclick="app.switchQuejasSubTab('cancelaciones')">Solicitudes de Cancelación</h4>
-                        <h4 id="subtab-pendientes-btn" style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; font-size: 1rem;" onclick="app.switchQuejasSubTab('pendientes')">Boletos Pendientes de Pago</h4>
                     </div>
 
                     <!-- SUB-TAB QUEJAS -->
@@ -891,28 +890,6 @@
                             </table>
                         </div>
                     </div>
-
-                    <!-- SUB-TAB PENDIENTES -->
-                    <div id="pendientes-subtab-content" style="display: none;">
-                        <div class="results-table-container">
-                            <table class="results-table">
-                                <thead>
-                                    <tr>
-                                        <th>ID Boleto</th>
-                                        <th>Pasajero</th>
-                                        <th>Ruta</th>
-                                        <th>Fecha Viaje</th>
-                                        <th>Asiento</th>
-                                        <th>Precio</th>
-                                        <th>Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="pendientes-table-body">
-                                    <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando boletos pendientes de pago...</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -922,7 +899,6 @@
             <div class="container">
                 <div class="view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
                     <h2 class="view-title" style="margin: 0;">Panel de Caja (Taquilla)</h2>
-                    <button class="btn-back" onclick="app.handleLogout()" style="background-color: var(--primary); border: none; font-weight: 600; padding: 0.5rem 1rem;">Cerrar sesión</button>
                 </div>
                 
                 <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-light);">
