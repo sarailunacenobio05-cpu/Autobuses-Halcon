@@ -1463,3 +1463,288 @@ input[type="radio"]:checked + .radio-custom::after {
     from { opacity: 0; }
     to { opacity: 1; }
 }
+
+
+/* =============================================
+   MONITOREO VIEW - GPS / ESP32 Tracking
+   ============================================= */
+
+.monitoreo-tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 1.5rem;
+    background: var(--white);
+    border-radius: var(--radius-xl);
+    padding: 4px;
+    box-shadow: var(--shadow-sm);
+    width: fit-content;
+}
+
+.monitoreo-tab {
+    padding: 10px 20px;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-gray);
+    cursor: pointer;
+    border-radius: var(--radius-xl);
+    transition: all 0.25s ease;
+    white-space: nowrap;
+}
+
+.monitoreo-tab.active {
+    background: var(--primary);
+    color: var(--white);
+    box-shadow: 0 2px 8px rgba(43,59,112,0.2);
+}
+
+.monitoreo-tab:hover:not(.active) {
+    background: var(--bg-color);
+    color: var(--primary);
+}
+
+.monitoreo-tab-content {
+    display: none;
+}
+
+.monitoreo-tab-content.active {
+    display: block;
+    animation: fadeIn 0.3s ease-out;
+}
+
+.monitoreo-subtitle {
+    margin-bottom: 1.5rem;
+}
+
+.monitoreo-subtitle span:first-child {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-gray);
+}
+
+.monitoreo-actualizado {
+    font-size: 13px;
+    color: var(--text-gray);
+    font-weight: 400;
+}
+
+.monitoreo-layout {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 2rem;
+    align-items: start;
+}
+
+.monitoreo-table-section {
+    min-width: 0;
+}
+
+.monitoreo-mapa-section {
+    min-width: 0;
+}
+
+.monitoreo-mapa-container {
+    background: var(--white);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    box-shadow: var(--shadow-sm);
+    position: relative;
+}
+
+.monitoreo-mapa-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.bus-marker-circle {
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+    transition: all 0.5s ease;
+}
+
+.monitoreo-mapa-leyenda {
+    display: flex;
+    gap: 1.5rem;
+    justify-content: flex-end;
+    margin-top: 12px;
+    padding: 8px 12px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    width: fit-content;
+    margin-left: auto;
+}
+
+.leyenda-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-gray);
+}
+
+.leyenda-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+/* Estado badges en monitoreo */
+.badge-en-camino {
+    background: #E8F5E9;
+    color: #2E7D32;
+}
+
+.badge-en-terminal {
+    background: #E3F2FD;
+    color: #1565C0;
+}
+
+.badge-retraso {
+    background: #FFF3CD;
+    color: #856404;
+}
+
+.badge-cancelado {
+    background: #FFEBEE;
+    color: #C62828;
+}
+
+.btn-ver-mapa {
+    background: var(--primary);
+    color: white;
+    border: none;
+    padding: 6px 16px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-ver-mapa:hover {
+    background: var(--primary-hover);
+    transform: translateY(-1px);
+}
+
+.btn-sin-ubicacion {
+    background: #F1F5F9;
+    color: #94A3B8;
+    border: 1px solid #E2E8F0;
+    padding: 6px 16px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: not-allowed;
+}
+
+/* Pasajero tracking card */
+.monitoreo-pasajero-card {
+    background: var(--white);
+    border-radius: var(--radius-lg);
+    padding: 2rem;
+    box-shadow: var(--shadow-sm);
+    max-width: 600px;
+}
+
+.pasajero-tracking-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.pasajero-tracking-info {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.tracking-info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tracking-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-gray);
+    text-transform: uppercase;
+}
+
+.tracking-value {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.tracking-progress-bar {
+    width: 100%;
+    height: 8px;
+    background: #E2E8F0;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.tracking-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #28C76F, #2B3B70);
+    border-radius: 10px;
+    transition: width 1s ease;
+}
+
+/* Cobertura zonas */
+.cobertura-zonas {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.zona-card {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--bg-color);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+}
+
+.zona-icon {
+    font-size: 2rem;
+    flex-shrink: 0;
+}
+
+.zona-card h4 {
+    margin: 0 0 4px;
+    color: var(--primary);
+    font-size: 15px;
+}
+
+.zona-card p {
+    margin: 0;
+    color: var(--text-gray);
+    font-size: 13px;
+}
+
+/* Responsive monitoreo */
+@media (max-width: 900px) {
+    .monitoreo-layout {
+        grid-template-columns: 1fr;
+    }
+    .monitoreo-tabs {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+    .pasajero-tracking-info {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

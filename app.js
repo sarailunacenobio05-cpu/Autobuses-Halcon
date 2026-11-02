@@ -470,7 +470,9 @@ class AppState {
          const adminLink = document.getElementById('nav-admin-link');
          if (adminLink) adminLink.style.display = 'inline-block';
          const cajeroLink = document.getElementById('nav-cajero-link');
+        const monitoreoLink = document.getElementById('nav-monitoreo-link');
          if (cajeroLink) cajeroLink.style.display = 'none';
+         if (monitoreoLink) monitoreoLink.style.display = 'inline-block';
          this.toggleNavForLogin(true);
          alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
          
@@ -519,6 +521,7 @@ class AppState {
                  adminLink.style.display = this.isAdmin ? 'inline-block' : 'none';
              }
              const cajeroLink = document.getElementById('nav-cajero-link');
+        const monitoreoLink = document.getElementById('nav-monitoreo-link');
              if (cajeroLink) {
                  cajeroLink.style.display = this.isCajero ? 'inline-block' : 'none';
              }
@@ -988,6 +991,9 @@ class AppState {
     }
     if (viewId === 'ayuda') {
         this.cargarAyudaView();
+    }
+    if (viewId === 'monitoreo') {
+        this.initMonitoreo();
     }
     
     if (viewId === 'results') {
@@ -3124,7 +3130,9 @@ procesarYRenderizarViajes(data) {
     const adminLink = document.getElementById('nav-admin-link');
     if (adminLink) adminLink.style.display = 'none';
     const cajeroLink = document.getElementById('nav-cajero-link');
+    const monitoreoLink = document.getElementById('nav-monitoreo-link');
     if (cajeroLink) cajeroLink.style.display = 'none';
+    if (monitoreoLink) monitoreoLink.style.display = 'none';
     
     this.toggleNavForLogin(false);
     
@@ -3812,6 +3820,7 @@ async handleConductorSubmit(e) {
         const helpLink = document.getElementById('nav-help-link');
         const adminLink = document.getElementById('nav-admin-link');
         const cajeroLink = document.getElementById('nav-cajero-link');
+        const monitoreoLink = document.getElementById('nav-monitoreo-link');
         
         if (loginLink) loginLink.style.display = isLoggedIn ? 'none' : 'inline-block';
         if (logoutLink) logoutLink.style.display = isLoggedIn ? 'inline-block' : 'none';
@@ -3821,16 +3830,19 @@ async handleConductorSubmit(e) {
             if (helpLink) helpLink.style.display = 'none';
             if (adminLink) adminLink.style.display = 'none';
             if (cajeroLink) cajeroLink.style.display = 'inline-block';
+            if (monitoreoLink) monitoreoLink.style.display = 'none';
         } else if (this.isAdmin) {
             if (tripsLink) tripsLink.style.display = 'none';
             if (helpLink) helpLink.style.display = 'none';
             if (adminLink) adminLink.style.display = 'inline-block';
             if (cajeroLink) cajeroLink.style.display = 'none';
+            if (monitoreoLink) monitoreoLink.style.display = 'inline-block';
         } else {
             if (tripsLink) tripsLink.style.display = isLoggedIn ? 'inline-block' : 'none';
             if (helpLink) helpLink.style.display = 'inline-block';
             if (adminLink) adminLink.style.display = 'none';
             if (cajeroLink) cajeroLink.style.display = 'none';
+            if (monitoreoLink) monitoreoLink.style.display = isLoggedIn ? 'inline-block' : 'none';
         }
     }
 
@@ -4638,6 +4650,176 @@ async handleConductorSubmit(e) {
         });
     }
 
+
+    // =============================================
+    // MONITOREO DE UNIDADES (SIMULACIÓN ESP32 / GPS)
+    // =============================================
+    initMonitoreo() {
+        console.log("📡 Inicializando vista de monitoreo...");
+        this.monitoreoTimerSeconds = 8;
+        
+        // Ajustar visibilidad de pestañas según rol (Admin vs Pasajero/User)
+        const adminTabBtn = document.getElementById('monitoreo-admin-tab-btn');
+        const pasajeroTabBtn = document.getElementById('monitoreo-pasajero-tab-btn');
+        
+        if (this.isAdmin) {
+            if (adminTabBtn) adminTabBtn.style.display = 'inline-block';
+            this.switchMonitoreoTab('admin-tab', adminTabBtn);
+        } else {
+            // Usuario pasajero: si no es admin, ocultar pestaña admin o permitirle ver pasajero
+            if (adminTabBtn) adminTabBtn.style.display = 'none';
+            this.switchMonitoreoTab('pasajero-tab', pasajeroTabBtn);
+        }
+
+        this.renderMonitoreoTable();
+        this.iniciarSimulacionESP32();
+    }
+
+    switchMonitoreoTab(tabName, btnElement) {
+        // Remover clase activa de botones
+        document.querySelectorAll('.monitoreo-tab').forEach(b => b.classList.remove('active'));
+        if (btnElement) btnElement.classList.add('active');
+
+        // Ocultar todos los contenidos
+        document.querySelectorAll('.monitoreo-tab-content').forEach(c => c.classList.remove('active'));
+
+        // Activar el tab deseado
+        const target = document.getElementById(`monitoreo-${tabName}`);
+        if (target) {
+            target.classList.add('active');
+        }
+    }
+
+    renderMonitoreoTable() {
+        const tbody = document.getElementById('monitoreo-table-body');
+        if (!tbody) return;
+
+        // Datos basados exactamente en la interfaz de referencia (imagen)
+        const unidades = [
+            {
+                salida: '08:00 AM',
+                unidad: 'HLCN-07',
+                conductor: 'J. Cruz',
+                estado: 'En camino',
+                estadoClass: 'badge-en-camino',
+                velocidad: '82 km/h',
+                tieneUbicacion: true,
+                posX: 220,
+                posY: 190
+            },
+            {
+                salida: '10:30 AM',
+                unidad: 'HLCN-03',
+                conductor: 'L. García',
+                estado: 'En terminal',
+                estadoClass: 'badge-en-terminal',
+                velocidad: '0 km/h',
+                tieneUbicacion: true,
+                posX: 65,
+                posY: 275
+            },
+            {
+                salida: '12:00 PM',
+                unidad: 'HLCN-11',
+                conductor: 'M. Sánchez',
+                estado: 'Retraso 25 min',
+                estadoClass: 'badge-retraso',
+                velocidad: '54 km/h',
+                tieneUbicacion: true,
+                posX: 300,
+                posY: 120
+            },
+            {
+                salida: '02:00 PM',
+                unidad: 'HLCN-05',
+                conductor: 'C. Santiago',
+                estado: 'Cancelado',
+                estadoClass: 'badge-cancelado',
+                velocidad: '—',
+                tieneUbicacion: false,
+                posX: null,
+                posY: null
+            }
+        ];
+
+        tbody.innerHTML = unidades.map(u => `
+            <tr>
+                <td><strong>${u.salida}</strong></td>
+                <td><strong>${u.unidad}</strong></td>
+                <td>${u.conductor}</td>
+                <td><span class="badge ${u.estadoClass}">● ${u.estado}</span></td>
+                <td>${u.velocidad}</td>
+                <td>
+                    ${u.tieneUbicacion 
+                        ? `<button class="btn-ver-mapa" onclick="app.enfocarUnidadEnMapa('${u.unidad}', ${u.posX}, ${u.posY})">Ver mapa</button>` 
+                        : `<button class="btn-sin-ubicacion" disabled>Sin ubicación</button>`}
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    enfocarUnidadEnMapa(unidad, x, y) {
+        if (!x || !y) return;
+        console.log(`📍 Enfocando unidad ${unidad} en coordenadas (${x}, ${y})`);
+        
+        // Efecto visual en el mapa
+        const markers = document.querySelectorAll('.bus-marker-circle');
+        markers.forEach(m => {
+            m.style.stroke = '#FFFFFF';
+            m.style.strokeWidth = '0px';
+        });
+
+        // Buscar marcador específico si existe o resaltar
+        const busMarkersGroup = document.getElementById('monitoreo-bus-markers');
+        if (busMarkersGroup) {
+            // Pulso temporal
+            const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            pulse.setAttribute('cx', x);
+            pulse.setAttribute('cy', y);
+            pulse.setAttribute('r', '24');
+            pulse.setAttribute('fill', 'none');
+            pulse.setAttribute('stroke', '#28C76F');
+            pulse.setAttribute('stroke-width', '3');
+            pulse.setAttribute('opacity', '0.8');
+            busMarkersGroup.appendChild(pulse);
+            
+            setTimeout(() => {
+                if (pulse.parentNode) pulse.parentNode.removeChild(pulse);
+            }, 1500);
+        }
+    }
+
+    iniciarSimulacionESP32() {
+        if (this.monitoreoInterval) {
+            clearInterval(this.monitoreoInterval);
+        }
+
+        const timerEl = document.getElementById('monitoreo-timer');
+        let segundos = 8;
+
+        this.monitoreoInterval = setInterval(() => {
+            segundos++;
+            if (timerEl) {
+                timerEl.textContent = `· Actualizado hace ${segundos} s`;
+            }
+
+            // Simular actualización periódica cada 15 segundos recibida del ESP32
+            if (segundos >= 15) {
+                segundos = 0;
+                if (timerEl) timerEl.textContent = `· Actualizado hace 0 s`;
+                this.actualizarTelemetriaESP32();
+            }
+        }, 1000);
+    }
+
+    actualizarTelemetriaESP32() {
+        // Simular pequeñas variaciones de velocidad y avance de unidades simuladas por ESP32
+        const velEl = document.querySelector('#monitoreo-table-body tr:first-child td:nth-child(5)');
+        if (velEl) {
+            const randomVel = Math.floor(78 + Math.random() * 10);
+            velEl.textContent = `${randomVel} km/h`;
+        }
+    }
     async marcarBoletoPagadoCajero(id) {
         if (!confirm(this.currentLang === 'en' ? "Are you sure you want to mark this ticket as Paid?" : "¿Está seguro de que desea marcar este boleto como Pagado?")) return;
         

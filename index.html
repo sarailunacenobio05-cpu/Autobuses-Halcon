@@ -49,6 +49,7 @@
                 <a href="#" id="nav-trips-link" class="action-link" style="display: none;" onclick="app.navigate('trips')">Mis viajes</a>
                 <a href="#" id="nav-admin-link" class="action-link" style="display: none;" onclick="app.navigate('admin')">Admin Panel</a>
                 <a href="#" id="nav-cajero-link" class="action-link" style="display: none;" onclick="app.navigate('cajero')">Caja</a>
+                <a href="#" id="nav-monitoreo-link" class="action-link" style="display: none;" onclick="app.navigate('monitoreo')">📡 Monitoreo</a>
                 <a href="#" id="nav-login-link" class="action-link" onclick="app.navigate('login')">Iniciar sesión</a>
                 <a href="#" id="nav-logout-link" class="action-link" style="display: none;" onclick="app.handleLogout()">Cerrar sesión</a>
             </div>
@@ -889,6 +890,217 @@
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MONITOREO VIEW -->
+        <div id="monitoreo-view" class="view">
+            <div class="container" style="max-width: 1300px;">
+                <div class="view-header" style="margin-bottom: 20px;">
+                    <button class="btn-back" onclick="app.navigate('home')">← Volver al inicio</button>
+                    <h2 class="view-title" style="margin: 0;">Monitoreo de unidades en ruta</h2>
+                </div>
+
+                <!-- TABS DE MONITOREO -->
+                <div class="monitoreo-tabs">
+                    <button class="monitoreo-tab active" onclick="app.switchMonitoreoTab('admin-tab', this)" id="monitoreo-admin-tab-btn" style="display: none;">Monitoreo (Admin)</button>
+                    <button class="monitoreo-tab" onclick="app.switchMonitoreoTab('pasajero-tab', this)" id="monitoreo-pasajero-tab-btn">Seguimiento (Pasajero)</button>
+                    <button class="monitoreo-tab" onclick="app.switchMonitoreoTab('dispositivo-tab', this)">Estado del dispositivo</button>
+                    <button class="monitoreo-tab" onclick="app.switchMonitoreoTab('cobertura-tab', this)">Sin cobertura</button>
+                </div>
+
+                <!-- ADMIN MONITOREO TAB -->
+                <div id="monitoreo-admin-tab" class="monitoreo-tab-content active">
+                    <div class="monitoreo-subtitle">
+                        <span id="monitoreo-ruta-label">Ruta Oaxaca → Ciudad de México</span>
+                        <span class="monitoreo-actualizado" id="monitoreo-timer">· Actualizado hace 0 s</span>
+                    </div>
+
+                    <div class="monitoreo-layout">
+                        <!-- TABLA -->
+                        <div class="monitoreo-table-section">
+                            <div class="results-table-container">
+                                <table class="results-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Salida</th>
+                                            <th>Unidad</th>
+                                            <th>Conductor</th>
+                                            <th>Estado</th>
+                                            <th>Velocidad</th>
+                                            <th>Acción</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="monitoreo-table-body">
+                                        <!-- Datos simulados del ESP32 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- MAPA VISUAL -->
+                        <div class="monitoreo-mapa-section">
+                            <div class="monitoreo-mapa-container">
+                                <svg viewBox="0 0 400 350" class="monitoreo-mapa-svg">
+                                    <!-- Ruta punteada de fondo -->
+                                    <path d="M60 280 Q120 240 180 210 Q240 180 280 140 Q320 100 360 60" 
+                                          stroke="#CBD5E1" stroke-width="3" fill="none" stroke-dasharray="8,6"/>
+                                    <!-- Ruta principal -->
+                                    <path d="M60 280 Q120 240 180 210 Q240 180 280 140 Q320 100 360 60" 
+                                          stroke="#2B3B70" stroke-width="4" fill="none" id="monitoreo-ruta-path"/>
+                                    
+                                    <!-- Puntos de las unidades (se actualizan dinámicamente) -->
+                                    <g id="monitoreo-bus-markers">
+                                        <!-- Bus HLCN-07: En camino (~60% del recorrido) -->
+                                        <circle cx="220" cy="190" r="18" fill="#2B3B70" class="bus-marker-circle"/>
+                                        <text x="220" y="195" text-anchor="middle" fill="white" font-size="11" font-weight="700">07</text>
+                                        
+                                        <!-- Bus HLCN-11: Retraso (~75% del recorrido) -->
+                                        <circle cx="300" cy="120" r="18" fill="#F59E0B" class="bus-marker-circle"/>
+                                        <text x="300" y="125" text-anchor="middle" fill="white" font-size="11" font-weight="700">11</text>
+                                    </g>
+                                    
+                                    <!-- Etiquetas de ciudades -->
+                                    <text x="60" y="310" text-anchor="middle" fill="#2B3B70" font-size="14" font-weight="700">Oaxaca</text>
+                                    <text x="370" y="40" text-anchor="end" fill="#2B3B70" font-size="14" font-weight="700">CDMX</text>
+                                    
+                                    <!-- Punto de destino -->
+                                    <circle cx="370" cy="50" r="6" fill="#2B3B70"/>
+                                    <!-- Punto de origen -->
+                                    <circle cx="55" cy="285" r="6" fill="#2B3B70"/>
+                                </svg>
+                                <!-- Leyenda -->
+                                <div class="monitoreo-mapa-leyenda">
+                                    <span class="leyenda-item"><span class="leyenda-dot" style="background:#28C76F;"></span> En camino</span>
+                                    <span class="leyenda-item"><span class="leyenda-dot" style="background:#F59E0B;"></span> Retraso</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PASAJERO TAB -->
+                <div id="monitoreo-pasajero-tab" class="monitoreo-tab-content">
+                    <div class="monitoreo-subtitle">
+                        <span>Seguimiento de tu autobús</span>
+                    </div>
+                    <div class="monitoreo-pasajero-card">
+                        <div class="pasajero-tracking-header">
+                            <div>
+                                <h3 style="margin: 0 0 4px; color: var(--primary);">Tu próximo viaje</h3>
+                                <p style="margin: 0; color: var(--text-gray); font-size: 14px;">Oaxaca → Ciudad de México</p>
+                            </div>
+                            <span class="badge available">En camino</span>
+                        </div>
+                        <div class="pasajero-tracking-info">
+                            <div class="tracking-info-item">
+                                <span class="tracking-label">Unidad</span>
+                                <span class="tracking-value">HLCN-07</span>
+                            </div>
+                            <div class="tracking-info-item">
+                                <span class="tracking-label">Salida</span>
+                                <span class="tracking-value">08:00 AM</span>
+                            </div>
+                            <div class="tracking-info-item">
+                                <span class="tracking-label">Llegada est.</span>
+                                <span class="tracking-value">02:30 PM</span>
+                            </div>
+                            <div class="tracking-info-item">
+                                <span class="tracking-label">Velocidad</span>
+                                <span class="tracking-value">82 km/h</span>
+                            </div>
+                        </div>
+                        <div class="tracking-progress-bar">
+                            <div class="tracking-progress-fill" style="width: 60%;"></div>
+                        </div>
+                        <p style="text-align: center; color: var(--text-gray); font-size: 13px; margin-top: 8px;">Progreso estimado: 60% del recorrido</p>
+                    </div>
+                </div>
+
+                <!-- DISPOSITIVO TAB -->
+                <div id="monitoreo-dispositivo-tab" class="monitoreo-tab-content">
+                    <div class="monitoreo-subtitle"><span>Estado de los dispositivos ESP32</span></div>
+                    <div class="results-table-container">
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>Dispositivo</th>
+                                    <th>Unidad asignada</th>
+                                    <th>Señal GPS</th>
+                                    <th>Batería</th>
+                                    <th>Última conexión</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>ESP32-001</strong></td>
+                                    <td>HLCN-07</td>
+                                    <td><span class="badge available">Fuerte</span></td>
+                                    <td>92%</td>
+                                    <td>Hace 8 s</td>
+                                    <td><span class="badge available">● Conectado</span></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>ESP32-002</strong></td>
+                                    <td>HLCN-03</td>
+                                    <td><span class="badge available">Fuerte</span></td>
+                                    <td>100% (cargando)</td>
+                                    <td>Hace 3 s</td>
+                                    <td><span class="badge available">● Conectado</span></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>ESP32-003</strong></td>
+                                    <td>HLCN-11</td>
+                                    <td><span class="badge" style="background:#FFF3CD; color:#856404;">Débil</span></td>
+                                    <td>67%</td>
+                                    <td>Hace 45 s</td>
+                                    <td><span class="badge" style="background:#FFF3CD; color:#856404;">● Intermitente</span></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>ESP32-004</strong></td>
+                                    <td>HLCN-05</td>
+                                    <td><span class="badge sold-out">Sin señal</span></td>
+                                    <td>—</td>
+                                    <td>Hace 2 hrs</td>
+                                    <td><span class="badge sold-out">● Desconectado</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- SIN COBERTURA TAB -->
+                <div id="monitoreo-cobertura-tab" class="monitoreo-tab-content">
+                    <div class="monitoreo-subtitle"><span>Zonas sin cobertura GPS</span></div>
+                    <div style="background: white; border-radius: 12px; padding: 2rem; box-shadow: var(--shadow-sm);">
+                        <p style="color: var(--text-gray); margin-bottom: 1.5rem;">Cuando las unidades atraviesan zonas montañosas o túneles, la señal GPS del ESP32 puede perderse temporalmente. Estas son las zonas conocidas:</p>
+                        <div class="cobertura-zonas">
+                            <div class="zona-card">
+                                <div class="zona-icon">🏔️</div>
+                                <div>
+                                    <h4>Sierra Norte de Oaxaca</h4>
+                                    <p>Km 85 - Km 120 · Pérdida aprox. 15 min</p>
+                                </div>
+                            </div>
+                            <div class="zona-card">
+                                <div class="zona-icon">🚇</div>
+                                <div>
+                                    <h4>Túnel de Maltrata</h4>
+                                    <p>Km 210 - Km 215 · Pérdida aprox. 3 min</p>
+                                </div>
+                            </div>
+                            <div class="zona-card">
+                                <div class="zona-icon">🌄</div>
+                                <div>
+                                    <h4>Cumbres de Acultzingo</h4>
+                                    <p>Km 195 - Km 225 · Pérdida intermitente</p>
+                                </div>
+                            </div>
+                        </div>
+                        <p style="color: var(--text-gray); font-size: 13px; margin-top: 1.5rem;">💡 En estas zonas, la última ubicación conocida del autobús se mantiene visible hasta que se restablezca la señal del ESP32.</p>
                     </div>
                 </div>
             </div>
