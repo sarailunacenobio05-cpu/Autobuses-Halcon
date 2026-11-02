@@ -4655,21 +4655,12 @@ async handleConductorSubmit(e) {
     // MONITOREO DE UNIDADES (SIMULACIÓN ESP32 / GPS)
     // =============================================
     initMonitoreo() {
-        console.log("📡 Inicializando vista de monitoreo...");
+        console.log("Inicializando vista de monitoreo...");
         this.monitoreoTimerSeconds = 8;
         
-        // Ajustar visibilidad de pestañas según rol (Admin vs Pasajero/User)
+        // El mapa y la tabla de unidades están disponibles para todos los usuarios y admins
         const adminTabBtn = document.getElementById('monitoreo-admin-tab-btn');
-        const pasajeroTabBtn = document.getElementById('monitoreo-pasajero-tab-btn');
-        
-        if (this.isAdmin) {
-            if (adminTabBtn) adminTabBtn.style.display = 'inline-block';
-            this.switchMonitoreoTab('admin-tab', adminTabBtn);
-        } else {
-            // Usuario pasajero: si no es admin, ocultar pestaña admin o permitirle ver pasajero
-            if (adminTabBtn) adminTabBtn.style.display = 'none';
-            this.switchMonitoreoTab('pasajero-tab', pasajeroTabBtn);
-        }
+        this.switchMonitoreoTab('admin-tab', adminTabBtn);
 
         this.renderMonitoreoTable();
         this.iniciarSimulacionESP32();
