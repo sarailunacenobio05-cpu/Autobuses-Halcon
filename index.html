@@ -907,7 +907,7 @@
                 <div class="monitoreo-tabs">
                     <button class="monitoreo-tab active" onclick="app.switchMonitoreoTab('admin-tab', this)" id="monitoreo-admin-tab-btn">Monitoreo de Unidades</button>
                     <button class="monitoreo-tab" onclick="app.switchMonitoreoTab('pasajero-tab', this)" id="monitoreo-pasajero-tab-btn">Seguimiento (Pasajero)</button>
-                    <button class="monitoreo-tab" onclick="app.switchMonitoreoTab('dispositivo-tab', this)">Estado del dispositivo</button>
+                    <button class="monitoreo-tab" onclick="app.switchMonitoreoTab('dispositivo-tab', this)" id="monitoreo-dispositivo-tab-btn" style="display: none;">Estado del dispositivo</button>
                     <button class="monitoreo-tab" onclick="app.switchMonitoreoTab('cobertura-tab', this)">Sin cobertura</button>
                 </div>
 
@@ -984,44 +984,83 @@
                 <!-- PASAJERO TAB -->
                 <div id="monitoreo-pasajero-tab" class="monitoreo-tab-content">
                     <div class="monitoreo-subtitle">
-                        <span>Seguimiento de tu autobús</span>
+                        <span>Seguimiento de tu autobús en ruta</span>
+                        <span class="monitoreo-actualizado" id="monitoreo-timer-pasajero">· Actualizado hace 0 s</span>
                     </div>
-                    <div class="monitoreo-pasajero-card">
-                        <div class="pasajero-tracking-header">
-                            <div>
-                                <h3 style="margin: 0 0 4px; color: var(--primary);">Tu próximo viaje</h3>
-                                <p style="margin: 0; color: var(--text-gray); font-size: 14px;">Oaxaca → Ciudad de México</p>
+
+                    <div class="monitoreo-layout">
+                        <!-- TARJETA DE VIAJE DEL PASAJERO -->
+                        <div>
+                            <div class="monitoreo-pasajero-card" style="max-width: 100%;">
+                                <div class="pasajero-tracking-header">
+                                    <div>
+                                        <h3 style="margin: 0 0 4px; color: var(--primary);">Tu próximo viaje</h3>
+                                        <p style="margin: 0; color: var(--text-gray); font-size: 14px;">Ruta Oaxaca → Ciudad de México</p>
+                                    </div>
+                                    <span class="badge available">● En camino</span>
+                                </div>
+                                <div class="pasajero-tracking-info">
+                                    <div class="tracking-info-item">
+                                        <span class="tracking-label">Unidad</span>
+                                        <span class="tracking-value">HLCN-07</span>
+                                    </div>
+                                    <div class="tracking-info-item">
+                                        <span class="tracking-label">Salida</span>
+                                        <span class="tracking-value">08:00 AM</span>
+                                    </div>
+                                    <div class="tracking-info-item">
+                                        <span class="tracking-label">Llegada est.</span>
+                                        <span class="tracking-value">02:30 PM</span>
+                                    </div>
+                                    <div class="tracking-info-item">
+                                        <span class="tracking-label">Velocidad</span>
+                                        <span class="tracking-value" id="pasajero-velocidad">82 km/h</span>
+                                    </div>
+                                </div>
+                                <div class="tracking-progress-bar">
+                                    <div class="tracking-progress-fill" style="width: 60%;"></div>
+                                </div>
+                                <p style="text-align: center; color: var(--text-gray); font-size: 13px; margin-top: 10px;">Progreso estimado: 60% del recorrido</p>
                             </div>
-                            <span class="badge available">En camino</span>
                         </div>
-                        <div class="pasajero-tracking-info">
-                            <div class="tracking-info-item">
-                                <span class="tracking-label">Unidad</span>
-                                <span class="tracking-value">HLCN-07</span>
-                            </div>
-                            <div class="tracking-info-item">
-                                <span class="tracking-label">Salida</span>
-                                <span class="tracking-value">08:00 AM</span>
-                            </div>
-                            <div class="tracking-info-item">
-                                <span class="tracking-label">Llegada est.</span>
-                                <span class="tracking-value">02:30 PM</span>
-                            </div>
-                            <div class="tracking-info-item">
-                                <span class="tracking-label">Velocidad</span>
-                                <span class="tracking-value">82 km/h</span>
+
+                        <!-- MAPA VISUAL DEL PASAJERO -->
+                        <div class="monitoreo-mapa-section">
+                            <div class="monitoreo-mapa-container">
+                                <svg viewBox="0 0 400 350" class="monitoreo-mapa-svg">
+                                    <!-- Ruta punteada de fondo -->
+                                    <path d="M60 280 Q120 240 180 210 Q240 180 280 140 Q320 100 360 60" 
+                                          stroke="#CBD5E1" stroke-width="3" fill="none" stroke-dasharray="8,6"/>
+                                    <!-- Ruta principal -->
+                                    <path d="M60 280 Q120 240 180 210 Q240 180 280 140 Q320 100 360 60" 
+                                          stroke="#2B3B70" stroke-width="4" fill="none"/>
+                                    
+                                    <!-- Tu Autobus (HLCN-07) -->
+                                    <g>
+                                        <circle cx="220" cy="190" r="22" fill="#28C76F" opacity="0.25"/>
+                                        <circle cx="220" cy="190" r="18" fill="#28C76F" class="bus-marker-circle"/>
+                                        <text x="220" y="195" text-anchor="middle" fill="white" font-size="11" font-weight="700">07</text>
+                                    </g>
+                                    
+                                    <!-- Ciudades -->
+                                    <text x="60" y="310" text-anchor="middle" fill="#2B3B70" font-size="14" font-weight="700">Oaxaca</text>
+                                    <text x="370" y="40" text-anchor="end" fill="#2B3B70" font-size="14" font-weight="700">CDMX</text>
+                                    
+                                    <!-- Puntos terminales -->
+                                    <circle cx="370" cy="50" r="6" fill="#2B3B70"/>
+                                    <circle cx="55" cy="285" r="6" fill="#2B3B70"/>
+                                </svg>
+                                <div class="monitoreo-mapa-leyenda">
+                                    <span class="leyenda-item"><span class="leyenda-dot" style="background:#28C76F;"></span> Tu autobús (HLCN-07)</span>
+                                </div>
                             </div>
                         </div>
-                        <div class="tracking-progress-bar">
-                            <div class="tracking-progress-fill" style="width: 60%;"></div>
-                        </div>
-                        <p style="text-align: center; color: var(--text-gray); font-size: 13px; margin-top: 8px;">Progreso estimado: 60% del recorrido</p>
                     </div>
                 </div>
 
                 <!-- DISPOSITIVO TAB -->
                 <div id="monitoreo-dispositivo-tab" class="monitoreo-tab-content">
-                    <div class="monitoreo-subtitle"><span>Estado de los dispositivos ESP32</span></div>
+                    <div class="monitoreo-subtitle"><span>Estado de los dispositivos GPS</span></div>
                     <div class="results-table-container">
                         <table class="results-table">
                             <thead>
@@ -1036,7 +1075,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td><strong>ESP32-001</strong></td>
+                                    <td><strong>GPS-001</strong></td>
                                     <td>HLCN-07</td>
                                     <td><span class="badge available">Fuerte</span></td>
                                     <td>92%</td>
@@ -1044,7 +1083,7 @@
                                     <td><span class="badge available">● Conectado</span></td>
                                 </tr>
                                 <tr>
-                                    <td><strong>ESP32-002</strong></td>
+                                    <td><strong>GPS-002</strong></td>
                                     <td>HLCN-03</td>
                                     <td><span class="badge available">Fuerte</span></td>
                                     <td>100% (cargando)</td>
@@ -1052,7 +1091,7 @@
                                     <td><span class="badge available">● Conectado</span></td>
                                 </tr>
                                 <tr>
-                                    <td><strong>ESP32-003</strong></td>
+                                    <td><strong>GPS-003</strong></td>
                                     <td>HLCN-11</td>
                                     <td><span class="badge" style="background:#FFF3CD; color:#856404;">Débil</span></td>
                                     <td>67%</td>
@@ -1060,7 +1099,7 @@
                                     <td><span class="badge" style="background:#FFF3CD; color:#856404;">● Intermitente</span></td>
                                 </tr>
                                 <tr>
-                                    <td><strong>ESP32-004</strong></td>
+                                    <td><strong>GPS-004</strong></td>
                                     <td>HLCN-05</td>
                                     <td><span class="badge sold-out">Sin señal</span></td>
                                     <td>—</td>
@@ -1076,7 +1115,7 @@
                 <div id="monitoreo-cobertura-tab" class="monitoreo-tab-content">
                     <div class="monitoreo-subtitle"><span>Zonas sin cobertura GPS</span></div>
                     <div style="background: white; border-radius: 12px; padding: 2rem; box-shadow: var(--shadow-sm);">
-                        <p style="color: var(--text-gray); margin-bottom: 1.5rem;">Cuando las unidades atraviesan zonas montañosas o túneles, la señal GPS del ESP32 puede perderse temporalmente. Estas son las zonas conocidas:</p>
+                        <p style="color: var(--text-gray); margin-bottom: 1.5rem;">Cuando las unidades atraviesan zonas montañosas o túneles, la señal del GPS puede no funcionar o perderse temporalmente. Estas son las zonas conocidas:</p>
                         <div class="cobertura-zonas">
                             <div class="zona-card">
                                 <div class="zona-icon">🏔️</div>
@@ -1100,7 +1139,7 @@
                                 </div>
                             </div>
                         </div>
-                        <p style="color: var(--text-gray); font-size: 13px; margin-top: 1.5rem;">💡 En estas zonas, la última ubicación conocida del autobús se mantiene visible hasta que se restablezca la señal del ESP32.</p>
+                        <p style="color: var(--text-gray); font-size: 13px; margin-top: 1.5rem;">💡 En estas zonas, la última ubicación conocida del autobús se mantiene visible hasta que se restablezca la señal del GPS.</p>
                     </div>
                 </div>
             </div>

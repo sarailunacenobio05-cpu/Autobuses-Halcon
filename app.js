@@ -4658,12 +4658,26 @@ async handleConductorSubmit(e) {
         console.log("Inicializando vista de monitoreo...");
         this.monitoreoTimerSeconds = 8;
         
-        // El mapa y la tabla de unidades están disponibles para todos los usuarios y admins
+        // Control de pestañas según rol:
+        // 'Estado del dispositivo' solo está disponible para el administrador
+        const dispTabBtn = document.getElementById('monitoreo-dispositivo-tab-btn');
+        if (dispTabBtn) {
+            dispTabBtn.style.display = this.isAdmin ? 'inline-block' : 'none';
+        }
+
+        // Si es admin, puede ver la pestaña de flota completa por defecto;
+        // Si es usuario/pasajero, inicia en la pestaña de seguimiento con mapa de su autobús
         const adminTabBtn = document.getElementById('monitoreo-admin-tab-btn');
-        this.switchMonitoreoTab('admin-tab', adminTabBtn);
+        const pasajeroTabBtn = document.getElementById('monitoreo-pasajero-tab-btn');
+
+        if (this.isAdmin) {
+            this.switchMonitoreoTab('admin-tab', adminTabBtn);
+        } else {
+            this.switchMonitoreoTab('pasajero-tab', pasajeroTabBtn);
+        }
 
         this.renderMonitoreoTable();
-        this.iniciarSimulacionESP32();
+        this.iniciarSimulacionGPS();
     }
 
     switchMonitoreoTab(tabName, btnElement) {
@@ -4780,7 +4794,7 @@ async handleConductorSubmit(e) {
         }
     }
 
-    iniciarSimulacionESP32() {
+    iniciarSimulacionGPS() {
         if (this.monitoreoInterval) {
             clearInterval(this.monitoreoInterval);
         }
@@ -4793,22 +4807,31 @@ async handleConductorSubmit(e) {
             if (timerEl) {
                 timerEl.textContent = `· Actualizado hace ${segundos} s`;
             }
+            const timerPasajero = document.getElementById('monitoreo-timer-pasajero');
+            if (timerPasajero) {
+                timerPasajero.textContent = `· Actualizado hace ${segundos} s`;
+            }
 
-            // Simular actualización periódica cada 15 segundos recibida del ESP32
+            // Simular actualización periódica cada 15 segundos recibida por el GPS
             if (segundos >= 15) {
                 segundos = 0;
                 if (timerEl) timerEl.textContent = `· Actualizado hace 0 s`;
-                this.actualizarTelemetriaESP32();
+                if (timerPasajero) timerPasajero.textContent = `· Actualizado hace 0 s`;
+                this.actualizarTelemetriaGPS();
             }
         }, 1000);
     }
 
-    actualizarTelemetriaESP32() {
-        // Simular pequeñas variaciones de velocidad y avance de unidades simuladas por ESP32
+    actualizarTelemetriaGPS() {
+        // Simular pequeñas variaciones de velocidad recibidas del GPS
+        const randomVel = Math.floor(78 + Math.random() * 10);
         const velEl = document.querySelector('#monitoreo-table-body tr:first-child td:nth-child(5)');
         if (velEl) {
-            const randomVel = Math.floor(78 + Math.random() * 10);
             velEl.textContent = `${randomVel} km/h`;
+        }
+        const pasVelEl = document.getElementById('pasajero-velocidad');
+        if (pasVelEl) {
+            pasVelEl.textContent = `${randomVel} km/h`;
         }
     }
     async marcarBoletoPagadoCajero(id) {
