@@ -467,6 +467,8 @@ class AppState {
          this.isAdmin = true;
          this.isCajero = false;
          this.isLoggedIn = true;
+         localStorage.setItem('usuario_id_activo', '1');
+         localStorage.setItem('usuario_nombre_activo', 'Administrador');
          const adminLink = document.getElementById('nav-admin-link');
          if (adminLink) adminLink.style.display = 'inline-block';
          const cajeroLink = document.getElementById('nav-cajero-link');
@@ -780,6 +782,29 @@ class AppState {
         }
     }
 }
+    // --- REGISTRO EN BITÁCORA ---
+    async registrarBitacora(accion, tablaAfectada, detalles = '') {
+        try {
+            const rawUserId = localStorage.getItem('usuario_id_activo');
+            const uid = rawUserId ? parseInt(rawUserId, 10) : 1;
+            const logEntry = {
+                usuario_id: isNaN(uid) ? 1 : uid,
+                accion: String(accion),
+                tabla_afectada: String(tablaAfectada),
+                detalles: typeof detalles === 'object' ? JSON.stringify(detalles) : String(detalles),
+                fecha_hora: new Date().toISOString()
+            };
+            const { error } = await supabaseClient.from('bitacora').insert([logEntry]);
+            if (error) {
+                console.warn("[Bitacora] Aviso al registrar log:", error.message);
+            } else {
+                console.log("[Bitacora] Registrado:", accion, tablaAfectada);
+            }
+        } catch (e) {
+            console.warn("[Bitacora] Excepción al registrar log:", e);
+        }
+    }
+
     // --- GUARDAR SOCIO ---
   async saveSocio() {
      const mode = document.getElementById('socio-mode').value; // 'add' o 'edit'
@@ -806,6 +831,7 @@ class AppState {
          } else {
              console.log("¡Socio actualizado con éxito!");
              alert("✅ Socio actualizado.");
+             await this.registrarBitacora('UPDATE', 'socios', `Actualización de socio ID ${id}: ${socioData.nombre}`);
          }
      } else {
          if (id && id.trim() !== '') {
@@ -820,6 +846,7 @@ class AppState {
              alert("Error al insertar: " + error.message);
          } else {
              alert("🎉 Socio registrado exitosamente.");
+             await this.registrarBitacora('INSERT', 'socios', `Registro de nuevo socio: ${socioData.nombre} ${socioData.ApellidoP}`);
          }
      }
 
@@ -907,6 +934,11 @@ class AppState {
         if (error) throw error;
 
         alert(mode === 'add' ? "🎉 Unidad agregada con éxito." : "✅ Unidad actualizada.");
+        await this.registrarBitacora(
+            mode === 'add' ? 'INSERT' : 'UPDATE',
+            'unidades',
+            mode === 'add' ? `Registro de nueva unidad Eco ${numero_eco}` : `Actualización de unidad Eco ${numero_eco}`
+        );
         
         // Limpiamos y cerramos
         document.getElementById('form-unidad').reset();
@@ -1158,20 +1190,35 @@ class AppState {
 
       if (viajeId) {
           try {
+              let asientosRes = { data: [] };
+              try {
+                  asientosRes = await supabaseClient.from('asientos').select('numero_asiento, estado').eq('viaje_id', viajeId);
+              } catch (eAs) {
+                  console.warn("[Seats Grid] Consulta tabla asientos:", eAs);
+              }
+
               const [boletosRes, viajeRes] = await Promise.all([
                   supabaseClient.from('boletos').select('asiento, estado').eq('viaje_id', viajeId),
                   supabaseClient.from('viajes').select('unidad_id, capacidad').eq('id', viajeId).maybeSingle()
               ]);
 
+              const ocupadosSet = new Set();
+              if (boletosRes.data && Array.isArray(boletosRes.data)) {
+                  boletosRes.data
+                      .filter(b => b.estado !== 'Cancelado')
+                      .forEach(b => { if (b.asiento) ocupadosSet.add(parseInt(b.asiento, 10)); });
+              }
+              if (asientosRes && asientosRes.data && Array.isArray(asientosRes.data)) {
+                  asientosRes.data
+                      .filter(a => a.estado === 'Ocupado')
+                      .forEach(a => { if (a.numero_asiento) ocupadosSet.add(parseInt(a.numero_asiento, 10)); });
+              }
               if (boletosRes.error) {
                   console.error("[Seats Grid] Error al traer asientos ocupados:", boletosRes.error.message);
-              } else if (boletosRes.data && Array.isArray(boletosRes.data)) {
-                  asientosOcupados = boletosRes.data
-                      .filter(b => b.estado !== 'Cancelado')
-                      .map(b => b.asiento ? parseInt(b.asiento, 10) : null)
-                      .filter(n => n !== null);
-                  console.log("[Seats Grid] 🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
+              } else {
+                  asientosOcupados = Array.from(ocupadosSet);
               }
+                  console.log("[Seats Grid] 🛋️ Asientos ocupados reales en este viaje:", asientosOcupados);
 
               if (viajeRes.error) {
                   console.error("[Seats Grid] Error al traer información del viaje:", viajeRes.error.message);
@@ -2003,10 +2050,16 @@ class AppState {
     }
 }*/
 async guardarCompraEnBaseDeDatos() {
-    const userId = localStorage.getItem('usuario_id_activo');
+    let userId = localStorage.getItem('usuario_id_activo');
     if (!userId) {
-        alert("Tu sesión no está activa. Por favor, inicia sesión de nuevo.");
-        return false;
+        if (this.isAdmin) {
+            userId = '1';
+            localStorage.setItem('usuario_id_activo', '1');
+            localStorage.setItem('usuario_nombre_activo', 'Administrador');
+        } else {
+            alert("Tu sesión no está activa. Por favor, inicia sesión de nuevo.");
+            return false;
+        }
     }
 
     const viajeId = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo') || 1;
@@ -2113,7 +2166,7 @@ async guardarCompraEnBaseDeDatos() {
             return {
                 id: dynamicId, // <-- El folio dinámico es el ID en la tabla
                 viaje_id: parseInt(viajeId, 10),
-                usuario_id: userId,
+                usuario_id: userId ? parseInt(userId, 10) : null,
                 asiento: parseInt(asiento, 10),
                 estado: estadoPago,
                 precio_pagado: precio,
@@ -2136,6 +2189,62 @@ async guardarCompraEnBaseDeDatos() {
         const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
         this.tripDetails.precioPagado = precioTotalConfirmacion;
         this.tripDetails.folio = boletosIds.join(', ');
+
+        // 1. Registrar en tabla 'ordenes_pago'
+        try {
+            const rawUid = localStorage.getItem('usuario_id_activo');
+            const uidNum = rawUid ? parseInt(rawUid, 10) : 1;
+            const ordenPago = {
+                usuario_id: isNaN(uidNum) ? 1 : uidNum,
+                monto_total: precioTotalConfirmacion,
+                metodo_pago: esEfectivo ? 'Efectivo' : 'Tarjeta / Digital',
+                estado: estadoPago,
+                fecha_creacion: new Date().toISOString()
+            };
+            const { error: errOrden } = await supabaseClient.from('ordenes_pago').insert([ordenPago]);
+            if (errOrden) {
+                console.warn("[Ordenes de Pago] Aviso al registrar orden:", errOrden.message);
+            } else {
+                console.log("💳 [Ordenes de Pago] Orden registrada con éxito.");
+            }
+        } catch (eOrd) {
+            console.warn("[Ordenes de Pago] Excepción:", eOrd);
+        }
+
+        // 2. Sincronizar en tabla 'asientos'
+        try {
+            for (const b of boletos) {
+                const numAsiento = parseInt(b.asiento, 10);
+                const vId = parseInt(viajeId, 10);
+                const { data: seatRows } = await supabaseClient
+                    .from('asientos')
+                    .select('id')
+                    .eq('viaje_id', vId)
+                    .eq('numero_asiento', numAsiento)
+                    .limit(1);
+
+                if (seatRows && seatRows.length > 0) {
+                    await supabaseClient
+                        .from('asientos')
+                        .update({ estado: 'Ocupado' })
+                        .eq('id', seatRows[0].id);
+                } else {
+                    await supabaseClient
+                        .from('asientos')
+                        .insert([{
+                            viaje_id: vId,
+                            numero_asiento: numAsiento,
+                            estado: 'Ocupado'
+                        }]);
+                }
+            }
+            console.log("🛋️ [Asientos] Sincronizados como Ocupado en tabla 'asientos'.");
+        } catch (eAs) {
+            console.warn("[Asientos] Aviso al sincronizar asientos:", eAs);
+        }
+
+        // 3. Registrar en bitácora
+        await this.registrarBitacora('COMPRA_BOLETO', 'boletos', `Compra de ${boletos.length} boleto(s) para viaje #${viajeId}. Asiento(s): ${asientos.join(', ')}. Total: $${precioTotalConfirmacion}`);
 
         console.log(`🎉 ¡${boletos.length} boleto(s) registrado(s)!`);
         return true;
@@ -2199,6 +2308,37 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
         const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
         this.tripDetails.precioPagado = precioTotalConfirmacion;
         this.tripDetails.folio = boletosIds.join(', ');
+
+        // 1. Registrar en tabla 'ordenes_pago'
+        try {
+            const rawUid = localStorage.getItem('usuario_id_activo');
+            const uidNum = rawUid ? parseInt(rawUid, 10) : 1;
+            await supabaseClient.from('ordenes_pago').insert([{
+                usuario_id: isNaN(uidNum) ? 1 : uidNum,
+                monto_total: precioTotalConfirmacion,
+                metodo_pago: esEfectivo ? 'Efectivo' : 'Tarjeta / Digital',
+                estado: estadoPago,
+                fecha_creacion: new Date().toISOString()
+            }]);
+        } catch (eOrd) { console.warn("[Ordenes de Pago] Fallback simple:", eOrd); }
+
+        // 2. Sincronizar en tabla 'asientos'
+        try {
+            for (const b of boletos) {
+                const numAsiento = parseInt(b.asiento, 10);
+                const vId = parseInt(viajeId, 10);
+                const { data: seatRows } = await supabaseClient.from('asientos').select('id').eq('viaje_id', vId).eq('numero_asiento', numAsiento).limit(1);
+                if (seatRows && seatRows.length > 0) {
+                    await supabaseClient.from('asientos').update({ estado: 'Ocupado' }).eq('id', seatRows[0].id);
+                } else {
+                    await supabaseClient.from('asientos').insert([{ viaje_id: vId, numero_asiento: numAsiento, estado: 'Ocupado' }]);
+                }
+            }
+        } catch (eAs) { console.warn("[Asientos] Fallback simple:", eAs); }
+
+        // 3. Registrar en bitácora
+        await this.registrarBitacora('COMPRA_BOLETO', 'boletos', `Compra simple de ${boletos.length} boleto(s) para viaje #${viajeId}. Total: $${precioTotalConfirmacion}`);
+
         console.log(`✅ Boletos guardados (sin nombre/tipo en BD).`);
         return true;
     } catch (err) {
@@ -3387,6 +3527,31 @@ procesarYRenderizarViajes(data) {
             console.error("Error al solicitar cancelación:", error);
             alert("Error: " + error.message);
         } else {
+            // Registrar formalmente en la tabla 'solicitudes_cancelacion'
+            try {
+                const parsedId = isNaN(Number(id)) ? id : Number(id);
+                const solPayload = {
+                    boleto_id: parsedId,
+                    motivo: 'Solicitud del usuario desde el portal de ayuda',
+                    estado: 'Pendiente'
+                };
+                let { error: errSol } = await supabaseClient
+                    .from('solicitudes_cancelacion')
+                    .insert([{ ...solPayload, fecha_solicitud: new Date().toISOString() }]);
+
+                if (errSol) {
+                    await supabaseClient
+                        .from('solicitudes_cancelacion')
+                        .insert([solPayload]);
+                }
+                console.log("📋 [Solicitudes Cancelacion] Registrado en solicitudes_cancelacion");
+            } catch (errSc) {
+                console.warn("[Solicitudes Cancelacion] Aviso al insertar:", errSc);
+            }
+
+            // Registrar en bitácora
+            await this.registrarBitacora('SOLICITAR_CANCELACION', 'solicitudes_cancelacion', `Solicitud de cancelación enviada para boleto #${id}`);
+
             alert(this.currentLang === 'en' ? "Cancellation requested successfully! The administrator will review it shortly." : "¡Solicitud de cancelación enviada con éxito! El administrador la revisará a la brevedad.");
             await this.cargarAyudaView();
         }
@@ -3483,6 +3648,7 @@ procesarYRenderizarViajes(data) {
             console.error("Error al marcar queja como leída:", error);
             alert("Error: " + error.message);
         } else {
+            await this.registrarBitacora('MARCAR_LEIDA', 'quejas', `Queja #${id} marcada como leída`);
             await this.cargarDatosAdmin();
         }
     }
@@ -3500,6 +3666,7 @@ procesarYRenderizarViajes(data) {
             console.error("Error al eliminar queja:", error);
             alert("Error: " + error.message);
         } else {
+            await this.registrarBitacora('ELIMINAR', 'quejas', `Queja #${id} eliminada`);
             await this.cargarDatosAdmin();
         }
     }
@@ -3526,6 +3693,35 @@ procesarYRenderizarViajes(data) {
                 .update({ estado: 'Cancelado' })
                 .eq('id', id);
             if (updateErr) throw updateErr;
+
+            // Actualizar tabla 'solicitudes_cancelacion' a 'Aprobada'
+            try {
+                const parsedId = isNaN(Number(id)) ? id : Number(id);
+                await supabaseClient
+                    .from('solicitudes_cancelacion')
+                    .update({ estado: 'Aprobada' })
+                    .eq('boleto_id', parsedId);
+                console.log("📋 [Solicitudes Cancelacion] Solicitud aprobada en BD.");
+            } catch (errSc) {
+                console.warn("[Solicitudes Cancelacion] Aviso al actualizar solicitud:", errSc);
+            }
+
+            // Liberar asiento en tabla 'asientos'
+            try {
+                if (boleto.viaje_id && boleto.asiento) {
+                    await supabaseClient
+                        .from('asientos')
+                        .update({ estado: 'Disponible' })
+                        .eq('viaje_id', parseInt(boleto.viaje_id, 10))
+                        .eq('numero_asiento', parseInt(boleto.asiento, 10));
+                    console.log("🛋️ [Asientos] Asiento liberado en tabla 'asientos':", boleto.asiento);
+                }
+            } catch (errAs) {
+                console.warn("[Asientos] Aviso al liberar asiento:", errAs);
+            }
+
+            // Registrar en bitácora
+            await this.registrarBitacora('APROBAR_CANCELACION', 'solicitudes_cancelacion', `Cancelación aprobada para boleto #${id}. Asiento #${boleto.asiento || '-'} liberado.`);
 
             // 3. Try to get user email for notification
             let userEmail = '';
@@ -4190,6 +4386,11 @@ async handleConductorSubmit(e) {
             if (error) throw error;
 
             alert(mode === 'add' ? "🎉 Conductor registrado exitosamente." : "✅ Conductor actualizado.");
+            await this.registrarBitacora(
+                mode === 'add' ? 'INSERT' : 'UPDATE',
+                'conductores',
+                mode === 'add' ? `Registro de nuevo conductor: ${nombre} (Lic: ${licencia})` : `Actualización de conductor ${nombre} (Lic: ${licencia})`
+            );
             
             // 3. Limpiamos formulario y cerramos modal
             document.getElementById('form-conductor').reset();
@@ -4298,6 +4499,11 @@ async handleConductorSubmit(e) {
             if (error) throw error;
 
             alert(mode === 'add' ? '🎉 Viaje agregado exitosamente.' : '✅ Viaje actualizado.');
+            await this.registrarBitacora(
+                mode === 'add' ? 'INSERT' : 'UPDATE',
+                'viajes',
+                mode === 'add' ? `Creación de nuevo viaje Ruta ${datosViaje.ruta_id}, Unidad ${datosViaje.unidad_id}` : `Actualización de viaje ID ${viajeId}`
+            );
             document.getElementById('form-viaje').reset();
             this.closeAdminModal('modal-viaje');
             this.cargarDatosAdmin();
