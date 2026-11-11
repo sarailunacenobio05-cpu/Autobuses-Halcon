@@ -44,12 +44,19 @@ class AppState {
             origen: 'Ciudad de México',
             destino: 'Oaxaca, Oax.',
             fecha: '2026-04-14',
+            tipoViaje: 'ida', // 'ida' o 'redondo'
+            fechaRegreso: '2026-04-16',
+            viajeRegreso_id: null,
+            horaRegreso: null,
+            precioVuelta: 0,
             pasajeros: 1,
             time: null,
             basePrice: 0,
             passengerInfo: null
-            
         };
+        this.viajesEncontradosIda = [];
+        this.viajesEncontradosVuelta = [];
+        this.currentRoundStep = 'ida';
         //probarConexion();
         this.selectedSeats = [];
         this.currentLang = 'es';
@@ -782,6 +789,72 @@ class AppState {
         }
     }
 }
+    // --- GESTIÓN DE VIAJES DE IDA Y VUELTA (REDONDOS) ---
+    setTipoViaje(tipo) {
+        this.tripDetails.tipoViaje = tipo;
+        const btnIda = document.getElementById('btn-tipo-ida');
+        const btnRedondo = document.getElementById('btn-tipo-redondo');
+        const fieldRegreso = document.getElementById('field-fecha-regreso');
+        const labelSalida = document.getElementById('label-fecha-salida');
+        const fechaSalidaInput = document.getElementById('fecha');
+        const fechaRegresoInput = document.getElementById('fecha-regreso');
+
+        if (tipo === 'redondo') {
+            if (btnIda) btnIda.classList.remove('active');
+            if (btnRedondo) btnRedondo.classList.add('active');
+            if (fieldRegreso) fieldRegreso.style.display = 'flex';
+            if (labelSalida) labelSalida.textContent = this.currentLang === 'en' ? 'DEPARTURE DATE' : 'FECHA SALIDA';
+            if (fechaSalidaInput && fechaRegresoInput) {
+                fechaRegresoInput.min = fechaSalidaInput.value;
+                if (!fechaRegresoInput.value || fechaRegresoInput.value < fechaSalidaInput.value) {
+                    fechaRegresoInput.value = fechaSalidaInput.value;
+                }
+            }
+        } else {
+            if (btnIda) btnIda.classList.add('active');
+            if (btnRedondo) btnRedondo.classList.remove('active');
+            if (fieldRegreso) fieldRegreso.style.display = 'none';
+            if (labelSalida) labelSalida.textContent = this.currentLang === 'en' ? 'DATE' : 'FECHA';
+            this.tripDetails.viajeRegreso_id = null;
+            this.tripDetails.horaRegreso = null;
+            this.tripDetails.precioVuelta = 0;
+            this.currentRoundStep = 'ida';
+        }
+    }
+
+    onFechaSalidaChange() {
+        const fechaSalidaInput = document.getElementById('fecha');
+        const fechaRegresoInput = document.getElementById('fecha-regreso');
+        if (fechaSalidaInput && fechaRegresoInput) {
+            fechaRegresoInput.min = fechaSalidaInput.value;
+            if (fechaRegresoInput.value && fechaRegresoInput.value < fechaSalidaInput.value) {
+                fechaRegresoInput.value = fechaSalidaInput.value;
+            }
+        }
+    }
+
+    switchRoundTripStep(step) {
+        this.currentRoundStep = step;
+        const tabIda = document.getElementById('step-tab-ida');
+        const tabVuelta = document.getElementById('step-tab-vuelta');
+        const instrEl = document.getElementById('round-trip-instruction');
+
+        if (step === 'vuelta') {
+            if (tabIda) tabIda.classList.remove('active');
+            if (tabVuelta) tabVuelta.classList.add('active');
+            if (instrEl) instrEl.textContent = this.currentLang === 'en'
+                ? '👉 Select departure time for your RETURN trip:'
+                : '👉 Selecciona el horario para tu viaje de REGRESO:';
+        } else {
+            if (tabIda) tabIda.classList.add('active');
+            if (tabVuelta) tabVuelta.classList.remove('active');
+            if (instrEl) instrEl.textContent = this.currentLang === 'en'
+                ? '👉 Select departure time for your OUTBOUND trip:'
+                : '👉 Selecciona el horario para tu viaje de IDA:';
+        }
+        this.renderResultadosViajes();
+    }
+
     // --- REGISTRO EN BITÁCORA ---
     async registrarBitacora(accion, tablaAfectada, detalles = '') {
         try {
@@ -1030,7 +1103,10 @@ class AppState {
     
     if (viewId === 'results') {
         const pasEl = document.getElementById('pasajeros');
-        if (pasEl) this.tripDetails.pasajeros = parseInt(pasEl.value);
+        if (pasEl) {
+            let val = parseInt(pasEl.value, 10);
+            this.tripDetails.pasajeros = (!isNaN(val) && val > 0) ? val : 1;
+        }
     }
 
     if (data && viewId === 'seats') {
@@ -1081,7 +1157,8 @@ class AppState {
         if (viewId === 'results') {
             const pasEl = document.getElementById('pasajeros');
             if (pasEl) {
-                this.tripDetails.pasajeros = parseInt(pasEl.value);
+                let val = parseInt(pasEl.value, 10);
+                this.tripDetails.pasajeros = (!isNaN(val) && val > 0) ? val : 1;
             }
         }
 
@@ -1340,25 +1417,26 @@ class AppState {
         return seat;
     }*/
  async seleccionarViajeReal(viajeId, hora, precio) {
-    // 1. Pescamos el ID real que mandó el botón
     let idFinal = viajeId;
 
-    // Si por alguna razón llegó como texto o congelado, lo limpiamos
     if (!idFinal || idFinal === 'undefined' || typeof idFinal === 'object') {
         idFinal = localStorage.getItem('viaje_id_respaldo');
     }
 
-    // Validación extra: comprobar si el viaje ha pasado o no está disponible
+    const isRedondo = this.tripDetails.tipoViaje === 'redondo';
+    const listaActual = (isRedondo && this.currentRoundStep === 'vuelta')
+        ? (this.viajesEncontradosVuelta || [])
+        : (this.viajesEncontradosIda || this.viajesEncontrados || []);
+
     if (idFinal) {
-        const viaje = this.viajesEncontrados ? this.viajesEncontrados.find(v => v.id === parseInt(idFinal, 10)) : null;
+        const viaje = listaActual.find(v => v.id === parseInt(idFinal, 10));
         if (viaje) {
             let haPasadoHora = false;
             if (viaje.fecha_salida && viaje.hora_salida) {
                 const [yyyy, mm, dd] = viaje.fecha_salida.split('-');
                 const [hour, min] = viaje.hora_salida.split(':');
                 const tripDate = new Date(parseInt(yyyy, 10), parseInt(mm, 10) - 1, parseInt(dd, 10), parseInt(hour, 10), parseInt(min, 10), 0);
-                const now = new Date();
-                haPasadoHora = tripDate < now;
+                haPasadoHora = tripDate < new Date();
             }
             
             const esNoDisponible = viaje.estado === 'No Disponible' || viaje.estado === 'Agotado' || viaje.capacidad <= 0 || haPasadoHora;
@@ -1369,14 +1447,43 @@ class AppState {
         }
     }
 
-    // 2. Guardamos los datos puros en el estado global (asegurando que sea un número entero)
-    this.tripDetails.time = hora;
-    this.tripDetails.basePrice = precio || 450;
-    this.tripDetails.viaje_id = idFinal ? parseInt(idFinal, 10) : null;
+    // PASO 1 EN VIAJE REDONDO: Selección de Ida
+    if (isRedondo && this.currentRoundStep === 'ida') {
+        this.tripDetails.time = hora;
+        this.tripDetails.basePrice = precio || 450;
+        this.tripDetails.viaje_id = idFinal ? parseInt(idFinal, 10) : null;
+        if (idFinal) localStorage.setItem('viaje_id_respaldo', idFinal);
 
-    // 3. Lo respaldamos en el almacenamiento local por seguridad
-    if (idFinal) {
-        localStorage.setItem('viaje_id_respaldo', idFinal);
+        const checkIda = document.getElementById('step-ida-check');
+        const tabIda = document.getElementById('step-tab-ida');
+        const textIda = document.getElementById('step-ida-text');
+        if (checkIda) checkIda.style.display = 'inline';
+        if (tabIda) tabIda.classList.add('completed');
+        if (textIda) textIda.innerHTML = `${this.tripDetails.origen} ➔ ${this.tripDetails.destino} <span style="color:#0f766e;font-weight:700;">(${hora.slice(0, 5)})</span>`;
+
+        this.switchRoundTripStep('vuelta');
+        return;
+    }
+
+    // PASO 2 EN VIAJE REDONDO: Selección de Regreso
+    if (isRedondo && this.currentRoundStep === 'vuelta') {
+        this.tripDetails.horaRegreso = hora;
+        this.tripDetails.precioVuelta = precio || 450;
+        this.tripDetails.viajeRegreso_id = idFinal ? parseInt(idFinal, 10) : null;
+        if (idFinal) localStorage.setItem('viaje_regreso_id_respaldo', idFinal);
+
+        const checkVuelta = document.getElementById('step-vuelta-check');
+        const tabVuelta = document.getElementById('step-tab-vuelta');
+        const textVuelta = document.getElementById('step-vuelta-text');
+        if (checkVuelta) checkVuelta.style.display = 'inline';
+        if (tabVuelta) tabVuelta.classList.add('completed');
+        if (textVuelta) textVuelta.innerHTML = `${this.tripDetails.destino} ➔ ${this.tripDetails.origen} <span style="color:#0f766e;font-weight:700;">(${hora.slice(0, 5)})</span>`;
+    } else {
+        // Viaje de solo ida tradicional
+        this.tripDetails.time = hora;
+        this.tripDetails.basePrice = precio || 450;
+        this.tripDetails.viaje_id = idFinal ? parseInt(idFinal, 10) : null;
+        if (idFinal) localStorage.setItem('viaje_id_respaldo', idFinal);
     }
 
     console.log(`📌 ID Real enviado a la sesión: ${this.tripDetails.viaje_id} | Hora: ${hora}`);
@@ -1482,8 +1589,34 @@ class AppState {
             radio.addEventListener('change', () => {
                 options.forEach(opt => opt.classList.remove('active-option'));
                 options[index].classList.add('active-option');
+                this.updatePaymentButtonText();
             });
         });
+        options.forEach((opt, index) => {
+            opt.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'INPUT' && radios[index] && !radios[index].disabled) {
+                    radios[index].checked = true;
+                    options.forEach(o => o.classList.remove('active-option'));
+                    opt.classList.add('active-option');
+                    this.updatePaymentButtonText();
+                }
+            });
+        });
+        this.updatePaymentButtonText();
+    }
+
+    updatePaymentButtonText() {
+        const btn = document.getElementById('btn-confirm-payment') || document.querySelector('#checkout-view .btn-primary');
+        if (!btn) return;
+        const radios = document.querySelectorAll('input[name="payment"]');
+        const esEfectivo = radios.length >= 2 && radios[1].checked;
+        const en = this.currentLang === 'en';
+        
+        if (esEfectivo) {
+            btn.innerHTML = en ? 'Confirm' : 'Confirmar';
+        } else {
+            btn.innerHTML = en ? '🔒 Confirm & Pay' : '🔒 Confirmar y Pagar';
+        }
     }
 
     setupPassengerForms() {
@@ -1495,59 +1628,240 @@ class AppState {
         const en = this.currentLang === 'en';
         const passengerList = this.tripDetails.passengerInfo || [];
 
+        // Obtener correo previo si existe (para aplicar a todos los pasajeros)
+        let sharedEmailVal = this.tripDetails.contactoEmail || '';
+        if (!sharedEmailVal && passengerList.length > 0 && passengerList[0].email) {
+            sharedEmailVal = passengerList[0].email;
+        }
+        if (!sharedEmailVal && this.currentUser && this.currentUser.email) {
+            sharedEmailVal = this.currentUser.email;
+        }
+
         console.log("📝 [Passenger Forms] Re-renderizando formularios para asientos:", this.selectedSeats);
         console.log("📝 [Passenger Forms] Fichas en memoria para auto-rellenar:", passengerList);
         
+        // 1. Tarjeta de Correo Compartido (un solo correo aplica para todos los pasajeros)
+        const sharedEmailHtml = `
+            <div class="shared-contact-card">
+                <h4>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                    </svg>
+                    ${en ? 'Contact Email & Ticket Delivery' : 'Correo de Contacto y Envío de Boletos'}
+                </h4>
+                <p>${en ? 'This email will be applied to all passengers in this purchase. All tickets and receipts will be sent here.' : 'Este correo se aplicará a todos los pasajeros de esta compra. Aquí se enviarán las confirmaciones y los boletos con código QR.'}</p>
+                <div class="input-group-auth">
+                    <label for="pass-shared-email">${en ? 'Email Address *' : 'Correo Electrónico *'}</label>
+                    <input type="email" id="pass-shared-email" placeholder="${en ? 'you@email.com' : 'tu@correo.com'}" value="${sharedEmailVal}" required autocomplete="email">
+                    <span class="field-error-msg" id="err-shared-email" style="display: none;"></span>
+                </div>
+            </div>
+        `;
+        container.insertAdjacentHTML('beforeend', sharedEmailHtml);
+
+        // 2. Tarjetas de datos para cada pasajero
         for (let i = 0; i < count; i++) {
             const num = i + 1;
             const seatNum = this.selectedSeats[i] || 'N/A';
             
-            // Buscar si ya tenemos datos guardados para este asiento
-            const existingPas = passengerList.find(p => Number(p.seat) === Number(seatNum)) || {};
+            // Buscar si ya tenemos datos guardados para este asiento o índice
+            const existingPas = passengerList.find(p => Number(p.seat) === Number(seatNum)) || passengerList[i] || {};
             
             const nameVal = existingPas.name || '';
             const apellidoPVal = existingPas.ApellidoP || '';
             const apellidoMVal = existingPas.ApellidoM || '';
-            const emailVal = existingPas.email || '';
             const phoneVal = existingPas.phone || '';
             const typeVal = existingPas.type || 'Adulto';
             
             const html = `
-                <div class="passenger-form-group" style="margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem;">
-                    <h4 style="margin-bottom: 1rem; color: var(--primary);">${en ? `Passenger ${num} (Seat ${seatNum})` : `Pasajero ${num} (Asiento ${seatNum})`}</h4>
+                <div class="passenger-form-group" style="margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1.5rem;">
+                    <h4 style="margin-bottom: 1rem; color: var(--primary); display: flex; align-items: center; justify-content: space-between;">
+                        <span>👤 ${en ? `Passenger ${num} (Seat #${seatNum})` : `Pasajero ${num} (Asiento #${seatNum})`}</span>
+                        <span style="font-size: 12px; color: var(--text-gray); font-weight: normal;">${en ? 'Seat' : 'Asiento'}: #${seatNum}</span>
+                    </h4>
+                    
                     <div class="input-group-auth">
-                        <label>${en ? 'First Name(s)' : 'Nombre(s)'}</label>
-                        <input type="text" id="pass-name-${i}" placeholder="${en ? 'First Name(s)' : 'Nombre(s)'}" value="${nameVal}" required>
+                        <label for="pass-name-${i}">${en ? 'First Name(s) *' : 'Nombre(s) *'}</label>
+                        <input type="text" id="pass-name-${i}" placeholder="${en ? 'First name(s)' : 'Nombre(s) como en identificación'}" value="${nameVal}" required autocomplete="given-name">
+                        <span class="field-error-msg" id="err-name-${i}" style="display: none;"></span>
                     </div>
+
                     <div class="input-group-auth mt-3">
-                        <label>${en ? 'Paternal Surname' : 'Apellido Paterno'}</label>
-                        <input type="text" id="pass-apellidoP-${i}" placeholder="${en ? 'Paternal surname' : 'Apellido paterno'}" value="${apellidoPVal}" required>
+                        <label for="pass-apellidoP-${i}">${en ? 'Paternal Surname *' : 'Apellido Paterno *'}</label>
+                        <input type="text" id="pass-apellidoP-${i}" placeholder="${en ? 'Paternal surname' : 'Primer apellido'}" value="${apellidoPVal}" required autocomplete="family-name">
+                        <span class="field-error-msg" id="err-apellidoP-${i}" style="display: none;"></span>
                     </div>
+
                     <div class="input-group-auth mt-3">
-                        <label>${en ? 'Maternal Surname' : 'Apellido Materno'}</label>
-                        <input type="text" id="pass-apellidoM-${i}" placeholder="${en ? 'Maternal surname' : 'Apellido materno'}" value="${apellidoMVal}" required>
+                        <label for="pass-apellidoM-${i}">${en ? 'Maternal Surname *' : 'Apellido Materno *'}</label>
+                        <input type="text" id="pass-apellidoM-${i}" placeholder="${en ? 'Maternal surname' : 'Segundo apellido'}" value="${apellidoMVal}" required autocomplete="additional-name">
+                        <span class="field-error-msg" id="err-apellidoM-${i}" style="display: none;"></span>
                     </div>
+
                     <div class="input-group-auth mt-3">
-                        <label>${en ? 'Email Address' : 'Correo Electrónico'}</label>
-                        <input type="email" id="pass-email-${i}" placeholder="${en ? 'you@email.com' : 'tu@correo.com'}" value="${emailVal}" required>
+                        <label for="pass-phone-${i}">${en ? 'Phone (10 digits) *' : 'Teléfono de Contacto (10 dígitos) *'}</label>
+                        <input type="tel" id="pass-phone-${i}" placeholder="${en ? '10 digits' : '10 dígitos (ej: 9511234567)'}" value="${phoneVal}" maxlength="10" required autocomplete="tel">
+                        <span class="field-error-msg" id="err-phone-${i}" style="display: none;"></span>
                     </div>
+
                     <div class="input-group-auth mt-3">
-                        <label>${en ? 'Phone' : 'Teléfono'}</label>
-                        <input type="tel" id="pass-phone-${i}" placeholder="${en ? '10 digits' : '10 dígitos'}" value="${phoneVal}" required pattern="[0-9]{10}">
-                    </div>
-                    <div class="input-group-auth mt-3">
-                        <label>${en ? 'Passenger Type' : 'Tipo de Pasajero'}</label>
+                        <label for="pass-type-${i}">${en ? 'Passenger Type' : 'Tipo de Pasajero'}</label>
                         <select id="pass-type-${i}" style="width: 100%; padding: 0.8rem; border: 1px solid var(--border); border-radius: 8px; font-family: inherit;" onchange="if(window.app && window.app.currentView === 'checkout') window.app.updateCheckoutPrice()">
-                            <option value="Adulto" ${typeVal === 'Adulto' ? 'selected' : ''}>${en ? 'Adult' : 'Adulto'}</option>
-                            <option value="Niño" ${typeVal === 'Niño' ? 'selected' : ''}>${en ? 'Child (50% off)' : 'Niño (50% desc.)'}</option>
-                            <option value="INAPAM" ${typeVal === 'INAPAM' ? 'selected' : ''}>${en ? 'INAPAM (50% off)' : 'INAPAM (50% desc.)'}</option>
-                            <option value="Estudiante" ${typeVal === 'Estudiante' ? 'selected' : ''}>${en ? 'Student (50% off)' : 'Estudiante (50% desc.)'}</option>
-                            <option value="Maestro" ${typeVal === 'Maestro' ? 'selected' : ''}>${en ? 'Teacher (30% off)' : 'Maestro (30% desc.)'}</option>
+                            <option value="Adulto" ${typeVal === 'Adulto' ? 'selected' : ''}>${en ? 'Adult (Regular fare)' : 'Adulto (Tarifa regular)'}</option>
+                            <option value="Estudiante" ${typeVal === 'Estudiante' ? 'selected' : ''}>${en ? 'Student (50% off)' : 'Estudiante (50% de descuento)'}</option>
+                            <option value="Niño" ${typeVal === 'Niño' ? 'selected' : ''}>${en ? 'Child (Regular fare)' : 'Niño (Tarifa regular)'}</option>
+                            <option value="INAPAM" ${typeVal === 'INAPAM' ? 'selected' : ''}>${en ? 'Senior / INAPAM (Regular fare)' : 'Adulto Mayor / INAPAM (Tarifa regular)'}</option>
                         </select>
                     </div>
                 </div>
             `;
             container.insertAdjacentHTML('beforeend', html);
+        }
+
+        // 3. Activar validaciones en tiempo real
+        this.asociarValidacionesPasajeros(count);
+    }
+
+    // --- MÉTODOS DE VALIDACIÓN EN TIEMPO REAL ---
+    asociarValidacionesPasajeros(count) {
+        // Validación del correo compartido
+        const sharedEmailEl = document.getElementById('pass-shared-email');
+        const errSharedEmailEl = document.getElementById('err-shared-email');
+        if (sharedEmailEl) {
+            sharedEmailEl.addEventListener('input', () => {
+                this.validarCampoEmail(sharedEmailEl, errSharedEmailEl);
+            });
+            sharedEmailEl.addEventListener('blur', () => {
+                this.validarCampoEmail(sharedEmailEl, errSharedEmailEl);
+            });
+        }
+
+        // Validación en tiempo real para cada pasajero
+        for (let i = 0; i < count; i++) {
+            const nameEl = document.getElementById(`pass-name-${i}`);
+            const errNameEl = document.getElementById(`err-name-${i}`);
+            const apPEl = document.getElementById(`pass-apellidoP-${i}`);
+            const errApPEl = document.getElementById(`err-apellidoP-${i}`);
+            const apMEl = document.getElementById(`pass-apellidoM-${i}`);
+            const errApMEl = document.getElementById(`err-apellidoM-${i}`);
+            const phoneEl = document.getElementById(`pass-phone-${i}`);
+            const errPhoneEl = document.getElementById(`err-phone-${i}`);
+
+            if (nameEl) {
+                nameEl.addEventListener('input', () => {
+                    this.validarCampoTexto(nameEl, errNameEl, 'nombre', 2);
+                });
+                nameEl.addEventListener('blur', () => {
+                    this.validarCampoTexto(nameEl, errNameEl, 'nombre', 2);
+                });
+            }
+
+            if (apPEl) {
+                apPEl.addEventListener('input', () => {
+                    this.validarCampoTexto(apPEl, errApPEl, 'apellido paterno', 2);
+                });
+                apPEl.addEventListener('blur', () => {
+                    this.validarCampoTexto(apPEl, errApPEl, 'apellido paterno', 2);
+                });
+            }
+
+            if (apMEl) {
+                apMEl.addEventListener('input', () => {
+                    this.validarCampoTexto(apMEl, errApMEl, 'apellido materno', 2);
+                });
+                apMEl.addEventListener('blur', () => {
+                    this.validarCampoTexto(apMEl, errApMEl, 'apellido materno', 2);
+                });
+            }
+
+            if (phoneEl) {
+                phoneEl.addEventListener('input', () => {
+                    this.validarCampoTelefono(phoneEl, errPhoneEl);
+                });
+                phoneEl.addEventListener('blur', () => {
+                    this.validarCampoTelefono(phoneEl, errPhoneEl);
+                });
+            }
+        }
+    }
+
+    validarCampoTexto(inputEl, errorEl, nombreCampo, minLongitud = 2) {
+        if (!inputEl) return false;
+        // Sanitización en tiempo real: remover números y caracteres que no sean letras, acentos o espacios
+        inputEl.value = inputEl.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]/g, '');
+        const val = inputEl.value.trim();
+        const en = this.currentLang === 'en';
+
+        if (!val) {
+            this.mostrarErrorCampo(inputEl, errorEl, en ? `The ${nombreCampo} is required.` : `El ${nombreCampo} es obligatorio.`);
+            return false;
+        }
+        if (val.length < minLongitud) {
+            this.mostrarErrorCampo(inputEl, errorEl, en ? `Must be at least ${minLongitud} characters.` : `Debe contener al menos ${minLongitud} letras.`);
+            return false;
+        }
+        this.limpiarErrorCampo(inputEl, errorEl);
+        return true;
+    }
+
+    validarCampoTelefono(inputEl, errorEl) {
+        if (!inputEl) return false;
+        // Sanitización en tiempo real: no permitir más de 10 dígitos y solo números
+        inputEl.value = inputEl.value.replace(/\D/g, '').slice(0, 10);
+        const val = inputEl.value;
+        const en = this.currentLang === 'en';
+
+        if (!val) {
+            this.mostrarErrorCampo(inputEl, errorEl, en ? 'Phone number is required.' : 'El número telefónico es obligatorio.');
+            return false;
+        }
+        if (val.length < 10) {
+            this.mostrarErrorCampo(inputEl, errorEl, en 
+                ? `Must be exactly 10 digits (missing ${10 - val.length}).` 
+                : `Debe contener exactamente 10 dígitos (faltan ${10 - val.length}).`);
+            return false;
+        }
+        this.limpiarErrorCampo(inputEl, errorEl);
+        return true;
+    }
+
+    validarCampoEmail(inputEl, errorEl) {
+        if (!inputEl) return false;
+        const val = inputEl.value.trim();
+        const en = this.currentLang === 'en';
+        const regexEmail = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+        if (!val) {
+            this.mostrarErrorCampo(inputEl, errorEl, en ? 'Email address is required.' : 'El correo electrónico es obligatorio.');
+            return false;
+        }
+        if (!regexEmail.test(val)) {
+            this.mostrarErrorCampo(inputEl, errorEl, en ? 'Please enter a valid email address (e.g. user@email.com).' : 'Ingresa un correo electrónico válido (ejemplo: usuario@correo.com).');
+            return false;
+        }
+        this.limpiarErrorCampo(inputEl, errorEl);
+        return true;
+    }
+
+    mostrarErrorCampo(inputEl, errorEl, mensaje) {
+        if (inputEl) {
+            inputEl.classList.add('input-error');
+            inputEl.classList.remove('input-success');
+        }
+        if (errorEl) {
+            errorEl.textContent = mensaje;
+            errorEl.style.display = 'block';
+        }
+    }
+
+    limpiarErrorCampo(inputEl, errorEl) {
+        if (inputEl) {
+            inputEl.classList.remove('input-error');
+            inputEl.classList.add('input-success');
+        }
+        if (errorEl) {
+            errorEl.textContent = '';
+            errorEl.style.display = 'none';
         }
     }
 
@@ -1583,14 +1897,22 @@ class AppState {
 
         const rutaEl = document.getElementById('checkout-ruta');
         if (rutaEl) {
-            rutaEl.textContent = `${this.tripDetails.origen || 'Oaxaca'} ---> ${this.tripDetails.destino || 'CDMX'}`;
+            if (this.tripDetails.tipoViaje === 'redondo') {
+                rutaEl.innerHTML = `
+                    <div style="line-height: 1.4;">
+                        <div>🚌 <strong>${this.currentLang === 'en' ? 'Outbound' : 'Ida'}:</strong> ${this.tripDetails.origen} ➔ ${this.tripDetails.destino} (${this.tripDetails.time ? this.tripDetails.time.slice(0, 5) : ''})</div>
+                        <div style="margin-top: 4px; color: var(--primary);">🔄 <strong>${this.currentLang === 'en' ? 'Return' : 'Regreso'}:</strong> ${this.tripDetails.destino} ➔ ${this.tripDetails.origen} (${this.tripDetails.horaRegreso ? this.tripDetails.horaRegreso.slice(0, 5) : ''})</div>
+                    </div>
+                `;
+            } else {
+                rutaEl.textContent = `${this.tripDetails.origen || 'Oaxaca'} ---> ${this.tripDetails.destino || 'CDMX'}`;
+            }
         }
 
         // 🎟️ ENFORZAR PAGO EN EFECTIVO PARA PASAJEROS CON DESCUENTO
-        // Si hay algún pasajero que tenga descuento, deshabilitamos el pago con tarjeta
-        // y obligamos a que se seleccione "Pago en Efectivo (Taquilla)"
+        // Solo Estudiante tiene 50% de descuento
         const tieneDescuento = (this.tripDetails.passengerInfo || []).some(p => 
-            ['Niño', 'INAPAM', 'Estudiante', 'Maestro', 'Child', 'Student', 'Teacher'].includes(p.type)
+            ['Estudiante', 'Student'].includes(p.type)
         );
 
         const radios = document.querySelectorAll('input[name="payment"]');
@@ -1645,6 +1967,8 @@ class AppState {
             if (notice) notice.remove();
         }
 
+        this.updatePaymentButtonText();
+
         if (typeof this.updateCheckoutPrice === 'function') {
             this.updateCheckoutPrice();
         }
@@ -1662,19 +1986,35 @@ class AppState {
                 const pInfo = this.tripDetails.passengerInfo[i];
                 if (pInfo) {
                     const type = pInfo.type;
-                    // 50% descuento: Niño, INAPAM, Estudiante
-                    if (['Niño', 'INAPAM', 'Estudiante', 'Child', 'Student'].includes(type)) {
+                    // Solo Estudiante tiene 50% de descuento (niños y adultos mayores ya no tienen)
+                    if (['Estudiante', 'Student'].includes(type)) {
                         finalBasePrice = this.tripDetails.basePrice * 0.5;
-                    }
-                    // 30% descuento: Maestro
-                    else if (type === 'Maestro' || type === 'Teacher') {
-                        finalBasePrice = this.tripDetails.basePrice * 0.7;
                     }
                 }
                 total += finalBasePrice;
             }
         } else {
             total = this.tripDetails.basePrice * count;
+        }
+
+        // Si es viaje redondo, sumar el viaje de regreso con los mismos descuentos
+        if (this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.precioVuelta) {
+            const precioVBase = parseFloat(this.tripDetails.precioVuelta) || 450;
+            if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo)) {
+                for (let i = 0; i < count; i++) {
+                    let finalVPrice = precioVBase;
+                    const pInfo = this.tripDetails.passengerInfo[i];
+                    if (pInfo) {
+                        const type = pInfo.type;
+                        if (['Estudiante', 'Student'].includes(type)) {
+                            finalVPrice = precioVBase * 0.5;
+                        }
+                    }
+                    total += finalVPrice;
+                }
+            } else {
+                total += precioVBase * count;
+            }
         }
 
         const rate = this.currentCurrency === 'USD' ? 0.0588 : 1;
@@ -1721,56 +2061,19 @@ class AppState {
         } finally {
             if (btn) {
                 btn.disabled = false;
-                btn.innerHTML = originalHTML || '🔒 Confirmar y Pagar';
+                this.updatePaymentButtonText();
             }
         }
     }
 
     async setupConfirmation() {
-        // Asientos
-        const asientosPintar = (this.selectedSeats && this.selectedSeats.length > 0)
-            ? this.selectedSeats.join(', ')
-            : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]).join(', ');
-        
-        const seatContainer = document.getElementById('ticket-seat-container');
-        if (seatContainer) {
-            const seatsArray = (this.selectedSeats && this.selectedSeats.length > 0)
-                ? this.selectedSeats
-                : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]);
-            
-            seatContainer.innerHTML = seatsArray.map(seat => `
-                <span class="block-value highlight-bg text-blue" style="font-size: 12px; font-weight: 700; color: var(--primary); background: #e0f2fe; padding: 2px 8px; border-radius: 4px; display: inline-block;">#${seat}</span>
-            `).join(' ');
-        } else {
-            const seatEl = document.getElementById('ticket-seat');
-            if (seatEl) seatEl.textContent = asientosPintar;
-        }
-
-        const ticketTimeEl = document.getElementById('ticket-time');
-        if (ticketTimeEl) ticketTimeEl.textContent = this.tripDetails.time || '08:00 AM';
-
-        // Fecha de compra = HOY
-        const hoy = new Date();
-        const options = { day: 'numeric', month: 'short', year: 'numeric' };
-        const ticketDateEl = document.getElementById('ticket-date');
-        if (ticketDateEl) {
-            ticketDateEl.textContent = hoy.toLocaleDateString(
-                this.currentLang === 'en' ? 'en-US' : 'es-MX', options
-            );
-        }
-
-        // 🎟️ Fecha del Viaje
-        const ticketTripDateEl = document.getElementById('ticket-trip-date');
-        if (ticketTripDateEl && this.tripDetails.fecha) {
-            ticketTripDateEl.textContent = this.formatTripDate(this.tripDetails.fecha, this.currentLang);
-        }
-
-        // 🎟️ Estado de Pago Dinámico & Textos del Header
+        const en = this.currentLang === 'en';
         const esEfectivo = this.tripDetails.esEfectivo;
+
+        // 1. Estado de Pago / Encabezado
         const successTitleEl = document.querySelector('#confirmation-view .success-title');
         const successSubtitleEl = document.querySelector('#confirmation-view .success-subtitle');
         const successIconEl = document.querySelector('#confirmation-view .success-icon');
-        const en = this.currentLang === 'en';
 
         if (successTitleEl && successSubtitleEl) {
             if (esEfectivo) {
@@ -1780,100 +2083,243 @@ class AppState {
                     : 'Tu viaje ha sido reservado. Por favor realiza tu pago en taquilla antes de abordar.';
                 if (successIconEl) {
                     successIconEl.textContent = '💵';
-                    successIconEl.style.background = '#f59e0b'; // Amber warning color
+                    successIconEl.style.background = '#f59e0b';
                 }
             } else {
                 successTitleEl.textContent = en ? 'Payment Successful!' : '¡Pago Exitoso!';
                 successSubtitleEl.textContent = en 
                     ? 'Your trip has been confirmed and your ticket generated.' 
-                    : 'Tu viaje ha sido confirmado y tu boleto generado.';
+                    : 'Tu viaje ha sido confirmado y tus boletos han sido generados.';
                 if (successIconEl) {
                     successIconEl.textContent = '✓';
-                    successIconEl.style.background = '#10b981'; // Green success color
+                    successIconEl.style.background = '#10b981';
                 }
             }
         }
 
-        const statusEl = document.getElementById('ticket-status');
-        if (statusEl) {
-            if (esEfectivo) {
-                statusEl.textContent = en ? 'PENDING' : 'PENDIENTE';
-                statusEl.className = 'badge';
-                statusEl.style.background = '#fef3c7';
-                statusEl.style.color = '#d97706';
-                statusEl.style.border = '1px solid #fde68a';
-            } else {
-                statusEl.textContent = en ? 'PAID' : 'PAGADO';
-                statusEl.className = 'badge available';
-                statusEl.style.background = '';
-                statusEl.style.color = '';
-                statusEl.style.border = '';
-            }
-        }
+        // 2. Extraer pasajeros y asientos
+        const passengers = (this.tripDetails.passengerInfo && this.tripDetails.passengerInfo.length > 0)
+            ? this.tripDetails.passengerInfo
+            : [{ name: this.tripDetails.pasajeroNombre || (en ? 'Main Passenger' : 'Pasajero Principal'), type: 'Adulto' }];
 
-        // Origen y Destino dinamicos con iniciales personalizadas
+        const seatsArray = (this.selectedSeats && this.selectedSeats.length > 0)
+            ? this.selectedSeats
+            : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]);
+
+        const baseOutbound = parseFloat(this.tripDetails.basePrice) || 450.00;
+        const baseReturn = parseFloat(this.tripDetails.precioVuelta) || baseOutbound;
+
+        const calcTicketPrice = (base, type) => {
+            if (['Estudiante', 'Student'].includes(type)) return base * 0.5;
+            return base;
+        };
+
         const getAbbreviatedName = (name) => {
             if (!name) return '';
             const lower = name.toLowerCase();
-            if (lower.includes('oaxaca')) return 'Oax';
+            if (lower.includes('oaxaca')) return 'OAX';
             if (lower.includes('ciudad de') || lower.includes('cdmx')) return 'CDMX';
             if (lower.includes('san pablo')) return 'SPH';
-            // Fallback: split and take first 3 chars
             return name.split(',')[0].trim().toUpperCase().slice(0, 3);
         };
-        const origenAbrev = getAbbreviatedName(this.tripDetails.origen);
-        const destinoAbrev = getAbbreviatedName(this.tripDetails.destino);
 
-        const origenCodeEl = document.querySelector('#confirmation-view .route-point:first-child .point-code');
-        const origenNameEl = document.querySelector('#confirmation-view .route-point:first-child .point-name');
-        const destinoCodeEl = document.querySelector('#confirmation-view .route-point.text-right .point-code');
-        const destinoNameEl = document.querySelector('#confirmation-view .route-point.text-right .point-name');
-        if (origenCodeEl) origenCodeEl.textContent = origenAbrev;
-        if (origenNameEl) origenNameEl.textContent = this.tripDetails.origen || 'Origen';
-        if (destinoCodeEl) destinoCodeEl.textContent = destinoAbrev;
-        if (destinoNameEl) destinoNameEl.textContent = this.tripDetails.destino || 'Destino';
+        const origAb = getAbbreviatedName(this.tripDetails.origen);
+        const destAb = getAbbreviatedName(this.tripDetails.destino);
+        const origName = this.tripDetails.origen || 'Origen';
+        const destName = this.tripDetails.destino || 'Destino';
+        const fechaSalidaFormat = this.tripDetails.fecha ? this.formatTripDate(this.tripDetails.fecha, this.currentLang) : 'Hoy';
+        const horaSalida = this.tripDetails.time || '08:00 AM';
 
-        // Pasajero(s) - mostrar ANTES del await para no perder el dato
-        const passengerEl = document.getElementById('ticket-passenger');
-        if (passengerEl) {
-            // Translation map for passenger types
-            const typeTranslations = { 'en': { 'adulto': 'Adult', 'niño': 'Child', 'estudiante': 'Student', 'inapam': 'INAPAM', 'maestro': 'Teacher' }, 'es': { 'adult': 'Adulto', 'child': 'Niño', 'student': 'Estudiante', 'teacher': 'Maestro' } };
-            const translateType = (type) => {
-                if (!type) return this.currentLang === 'en' ? 'Adult' : 'Adulto';
-                const lower = type.toLowerCase();
-                return (this.currentLang === 'en' ? typeTranslations.en[lower] : typeTranslations.es[lower]) || type;
-            };
-            if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo) && this.tripDetails.passengerInfo.length > 0) {
-                passengerEl.innerHTML = this.tripDetails.passengerInfo.map(p => {
-                    const cleanType = translateType(p.type);
-                    return `<div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
-                        <span style="color: var(--primary); font-weight: 600;">• ${p.name}</span>
-                        <span style="font-size: 10px; color: var(--primary); background: #e0f2fe; padding: 1px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">${cleanType}</span>
-                     </div>`;
-                }).join('');
-            } else if (this.tripDetails.pasajeroNombre) {
-                passengerEl.innerHTML = `<div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="color: var(--primary); font-weight: 600;">• ${this.tripDetails.pasajeroNombre}</span>
-                 </div>`;
-            } else {
-                passengerEl.innerHTML = `<div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="color: var(--primary); font-weight: 600;">• ${this.currentLang === 'en' ? 'Main Passenger (Adult)' : 'Pasajero Principal (Adulto)'}</span>
-                 </div>`;
-            }
+        const isRedondo = this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.viajeRegreso_id;
+        const fechaRegresoFormat = this.tripDetails.fechaRegreso ? this.formatTripDate(this.tripDetails.fechaRegreso, this.currentLang) : '';
+        const horaRegreso = this.tripDetails.horaRegreso || '08:00 AM';
+
+        // 3. Renderizar cada boleto por separado
+        const listContainer = document.getElementById('individual-tickets-list');
+        if (listContainer) {
+            listContainer.innerHTML = '';
+
+            passengers.forEach((p, idx) => {
+                const seatNum = seatsArray[idx] || (idx + 1);
+                const nombrePasajero = `${p.name || ''} ${p.ApellidoP || ''} ${p.ApellidoM || ''}`.trim() || p.name || (en ? 'Passenger' : 'Pasajero');
+                const tipoPasajero = p.type || 'Adulto';
+                const precioOutbound = calcTicketPrice(baseOutbound, tipoPasajero);
+                const datePart = (this.tripDetails.fecha || '').replace(/-/g, '');
+                const folioOutbound = `HLCN-${origAb}${destAb}-${datePart}-A${seatNum}`;
+
+                const qrTextOutbound = `${folioOutbound} | Asiento: ${seatNum} | ${nombrePasajero}`;
+                let qrHtmlOutbound = '';
+                if (esEfectivo) {
+                    qrHtmlOutbound = `
+                        <div style="border: 2px dashed #f59e0b; border-radius: 8px; padding: 6px; background: #fffbeb; color: #d97706; text-align: center; font-size: 10px; font-weight: bold; width: 90px; height: 90px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                            <span style="font-size: 20px;">🔒</span>
+                            <span>BLOQUEADO</span>
+                            <span style="font-size: 8px; font-weight: normal; margin-top: 2px;">Pago en taquilla</span>
+                        </div>
+                    `;
+                } else {
+                    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(qrTextOutbound)}`;
+                    qrHtmlOutbound = `<img src="${qrUrl}" alt="QR Code" style="width: 90px; height: 90px; display: block; border-radius: 4px;">`;
+                }
+
+                // Generar tarjeta del viaje de ida
+                const ticketCardIda = `
+                    <div class="individual-ticket-card">
+                        <div class="ticket-card-header">
+                            <div class="ticket-card-brand">
+                                <img src="logo-halcon.png" alt="Halcón Logo" class="ticket-mini-logo">
+                                <span class="ticket-company-name">Autotransportes Halcón</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="ticket-leg-badge">${isRedondo ? (en ? 'Outbound Trip' : 'Viaje de Ida') : (en ? 'Direct Trip' : 'Viaje Directo')}</span>
+                                <span class="badge ${esEfectivo ? 'badge-pending' : 'available'}" style="font-size: 11px; padding: 2px 8px; font-weight: bold; border-radius: 4px; ${esEfectivo ? 'background: #fef3c7; color: #d97706; border: 1px solid #fde68a;' : ''}">
+                                    ${esEfectivo ? (en ? 'PENDING' : 'PENDIENTE') : (en ? 'PAID' : 'PAGADO')}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="ticket-card-main">
+                            <div class="ticket-card-details">
+                                <div class="ticket-route-row">
+                                    <div class="ticket-city">
+                                        <span class="city-code">${origAb}</span>
+                                        <span class="city-name">${origName}</span>
+                                    </div>
+                                    <div class="ticket-path-arrow">
+                                        <span style="font-size: 16px;">🚌</span>
+                                        <div class="route-line-dashed"></div>
+                                    </div>
+                                    <div class="ticket-city" style="text-align: right;">
+                                        <span class="city-code">${destAb}</span>
+                                        <span class="city-name">${destName}</span>
+                                    </div>
+                                </div>
+                                <div class="ticket-meta-grid">
+                                    <div class="meta-item">
+                                        <span class="meta-label">${en ? 'PASSENGER' : 'PASAJERO'}</span>
+                                        <span class="meta-val">${nombrePasajero}</span>
+                                    </div>
+                                    <div class="meta-item">
+                                        <span class="meta-label">${en ? 'TYPE' : 'TIPO'}</span>
+                                        <span class="meta-val" style="color: var(--primary); font-weight: 700;">${tipoPasajero}${tipoPasajero === 'Estudiante' ? ' (50% desc.)' : ''}</span>
+                                    </div>
+                                    <div class="meta-item">
+                                        <span class="meta-label">${en ? 'SEAT' : 'ASIENTO'}</span>
+                                        <span class="meta-val meta-seat">#${seatNum}</span>
+                                    </div>
+                                    <div class="meta-item">
+                                        <span class="meta-label">${en ? 'DATE' : 'FECHA VIAJE'}</span>
+                                        <span class="meta-val">${fechaSalidaFormat}</span>
+                                    </div>
+                                    <div class="meta-item">
+                                        <span class="meta-label">${en ? 'TIME' : 'HORA SALIDA'}</span>
+                                        <span class="meta-val">${horaSalida}</span>
+                                    </div>
+                                    <div class="meta-item">
+                                        <span class="meta-label">${en ? 'TICKET PRICE' : 'PRECIO DEL BOLETO'}</span>
+                                        <span class="meta-val meta-price">$${precioOutbound.toFixed(2)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="ticket-sidebar-info">
+                                <div class="ticket-qr-code">${qrHtmlOutbound}</div>
+                                <span class="ticket-folio-text">Folio: ${folioOutbound}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                listContainer.insertAdjacentHTML('beforeend', ticketCardIda);
+
+                // Si es viaje redondo, generar también la tarjeta del viaje de regreso
+                if (isRedondo) {
+                    const precioReturn = calcTicketPrice(baseReturn, tipoPasajero);
+                    const dateRegPart = (this.tripDetails.fechaRegreso || '').replace(/-/g, '');
+                    const folioReturn = `HLCN-${destAb}${origAb}-${dateRegPart}-A${seatNum}`;
+                    const qrTextReturn = `${folioReturn} | Asiento: ${seatNum} | ${nombrePasajero} (Regreso)`;
+                    let qrHtmlReturn = '';
+                    if (esEfectivo) {
+                        qrHtmlReturn = `
+                            <div style="border: 2px dashed #f59e0b; border-radius: 8px; padding: 6px; background: #fffbeb; color: #d97706; text-align: center; font-size: 10px; font-weight: bold; width: 90px; height: 90px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                                <span style="font-size: 20px;">🔒</span>
+                                <span>BLOQUEADO</span>
+                                <span style="font-size: 8px; font-weight: normal; margin-top: 2px;">Pago en taquilla</span>
+                            </div>
+                        `;
+                    } else {
+                        const qrUrlRet = `https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=${encodeURIComponent(qrTextReturn)}`;
+                        qrHtmlReturn = `<img src="${qrUrlRet}" alt="QR Code" style="width: 90px; height: 90px; display: block; border-radius: 4px;">`;
+                    }
+
+                    const ticketCardVuelta = `
+                        <div class="individual-ticket-card">
+                            <div class="ticket-card-header">
+                                <div class="ticket-card-brand">
+                                    <img src="logo-halcon.png" alt="Halcón Logo" class="ticket-mini-logo">
+                                    <span class="ticket-company-name">Autotransportes Halcón</span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span class="ticket-leg-badge return">${en ? 'Return Trip' : 'Viaje de Regreso'}</span>
+                                    <span class="badge ${esEfectivo ? 'badge-pending' : 'available'}" style="font-size: 11px; padding: 2px 8px; font-weight: bold; border-radius: 4px; ${esEfectivo ? 'background: #fef3c7; color: #d97706; border: 1px solid #fde68a;' : ''}">
+                                        ${esEfectivo ? (en ? 'PENDING' : 'PENDIENTE') : (en ? 'PAID' : 'PAGADO')}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="ticket-card-main">
+                                <div class="ticket-card-details">
+                                    <div class="ticket-route-row">
+                                        <div class="ticket-city">
+                                            <span class="city-code">${destAb}</span>
+                                            <span class="city-name">${destName}</span>
+                                        </div>
+                                        <div class="ticket-path-arrow">
+                                            <span style="font-size: 16px;">🔄</span>
+                                            <div class="route-line-dashed"></div>
+                                        </div>
+                                        <div class="ticket-city" style="text-align: right;">
+                                            <span class="city-code">${origAb}</span>
+                                            <span class="city-name">${origName}</span>
+                                        </div>
+                                    </div>
+                                    <div class="ticket-meta-grid">
+                                        <div class="meta-item">
+                                            <span class="meta-label">${en ? 'PASSENGER' : 'PASAJERO'}</span>
+                                            <span class="meta-val">${nombrePasajero}</span>
+                                        </div>
+                                        <div class="meta-item">
+                                            <span class="meta-label">${en ? 'TYPE' : 'TIPO'}</span>
+                                            <span class="meta-val" style="color: var(--primary); font-weight: 700;">${tipoPasajero}${tipoPasajero === 'Estudiante' ? ' (50% desc.)' : ''}</span>
+                                        </div>
+                                        <div class="meta-item">
+                                            <span class="meta-label">${en ? 'SEAT' : 'ASIENTO'}</span>
+                                            <span class="meta-val meta-seat">#${seatNum}</span>
+                                        </div>
+                                        <div class="meta-item">
+                                            <span class="meta-label">${en ? 'DATE' : 'FECHA REGRESO'}</span>
+                                            <span class="meta-val">${fechaRegresoFormat}</span>
+                                        </div>
+                                        <div class="meta-item">
+                                            <span class="meta-label">${en ? 'TIME' : 'HORA REGRESO'}</span>
+                                            <span class="meta-val">${horaRegreso}</span>
+                                        </div>
+                                        <div class="meta-item">
+                                            <span class="meta-label">${en ? 'TICKET PRICE' : 'PRECIO DEL BOLETO'}</span>
+                                            <span class="meta-val meta-price">$${precioReturn.toFixed(2)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="ticket-sidebar-info">
+                                    <div class="ticket-qr-code">${qrHtmlReturn}</div>
+                                    <span class="ticket-folio-text">Folio: ${folioReturn}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    listContainer.insertAdjacentHTML('beforeend', ticketCardVuelta);
+                }
+            });
         }
 
-        // Precio provisional
-        const precioEl = document.getElementById('ticket-price');
-        if (precioEl) {
-            const p = this.tripDetails.precioPagado || this.tripDetails.basePrice || 0;
-            if (typeof this.formatCurrency === 'function') {
-                precioEl.textContent = this.formatCurrency(p);
-            } else {
-                precioEl.textContent = '$' + parseFloat(p).toFixed(2);
-            }
-        }
-
-        // Historial local
+        // 4. Historial local de viajes
+        const asientosPintar = seatsArray.join(', ');
         if (this.tripDetails.origen && this.tripDetails.destino && this.tripDetails.fecha) {
             const newTrip = {
                 route: this.tripDetails.origen + ' -> ' + this.tripDetails.destino,
@@ -1886,78 +2332,11 @@ class AppState {
             }
         }
 
-        // Generar Folio Dinámico tomando en cuenta: ruta, fecha del viaje y número de asiento
-        const folioEl = document.getElementById('ticket-folio');
-        if (folioEl) {
-            const abrevs = {
-                'Oaxaca, Oax.': 'OAX',
-                'Ciudad de México': 'CDMX',
-                'San Pablo Huixtepec': 'SPH'
-            };
-            const origKey = this.tripDetails.origen || '';
-            const destKey = this.tripDetails.destino || '';
-            const origAb = abrevs[origKey] || origKey.split(',')[0].trim().toUpperCase().slice(0, 3);
-            const destAb = abrevs[destKey] || destKey.split(',')[0].trim().toUpperCase().slice(0, 3);
-            
-            const routePart = `${origAb}${destAb}`; // e.g. OAXCDMX
-            const datePart = (this.tripDetails.fecha || '').replace(/-/g, ''); // e.g. 20260414
-            const seatPart = asientosPintar.replace(/#/g, '').replace(/,\s*/g, '-'); // e.g. 15 or 5-6
-            
-            const dynamicFolio = this.tripDetails.folio || `HLCN-${routePart}-${datePart}-A${seatPart}`;
-            folioEl.textContent = `Folio: ${dynamicFolio}`;
-        }
-
-        // Generar Código QR Dinámico con el Asiento
-        const qrContainer = document.getElementById('ticket-qr');
-        if (qrContainer) {
-            if (esEfectivo) {
-                qrContainer.style.border = '2px dashed #f59e0b';
-                qrContainer.style.borderRadius = '8px';
-                qrContainer.style.padding = '10px';
-                qrContainer.style.background = '#fffbeb';
-                qrContainer.style.display = 'flex';
-                qrContainer.style.flexDirection = 'column';
-                qrContainer.style.alignItems = 'center';
-                qrContainer.style.justifyContent = 'center';
-                qrContainer.style.minHeight = '100px';
-                qrContainer.style.color = '#d97706';
-                qrContainer.style.fontWeight = 'bold';
-                qrContainer.style.fontSize = '11px';
-                qrContainer.style.textAlign = 'center';
-                qrContainer.innerHTML = `
-                    <div style="font-size: 24px; margin-bottom: 4px;">🔒</div>
-                    <div>BLOQUEADO</div>
-                    <div style="font-size: 9px; font-weight: normal; margin-top: 2px;">Requiere pago en taquilla</div>
-                `;
-            } else {
-                qrContainer.style.border = '';
-                qrContainer.style.borderRadius = '';
-                qrContainer.style.padding = '';
-                qrContainer.style.background = '';
-                qrContainer.style.display = '';
-                qrContainer.style.flexDirection = '';
-                qrContainer.style.alignItems = '';
-                qrContainer.style.justifyContent = '';
-                qrContainer.style.minHeight = '';
-                qrContainer.style.color = '';
-                qrContainer.style.fontWeight = '';
-                qrContainer.style.fontSize = '';
-                qrContainer.style.textAlign = '';
-                const qrText = `${asientosPintar}`;
-                const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(qrText)}`;
-                qrContainer.innerHTML = `<img src="${qrUrl}" alt="QR Code" style="width: 100px; height: 100px; display: block; margin: 0 auto;">`;
-            }
-        }
-
-        // Guardar en BD una sola vez (despues de pintar el DOM)
+        // 5. Guardar en BD una sola vez si no se guardó previamente
         if (!this.compraGuardada) {
             const éxito = await this.guardarCompraEnBaseDeDatos();
-            if (!éxito) return; // Detener si la compra falló o fue rechazada por duplicados
+            if (!éxito) return;
             this.compraGuardada = true;
-            // Actualizar precio con el valor real (con descuento)
-            if (precioEl && this.tripDetails.precioPagado) {
-                precioEl.textContent = '$' + parseFloat(this.tripDetails.precioPagado).toFixed(2);
-            }
         }
     }
     /*async guardarCompraEnBaseDeDatos() {
@@ -2072,12 +2451,10 @@ async guardarCompraEnBaseDeDatos() {
 
     // Función para calcular precio con descuento según tipo
     const calcularPrecio = (tipo) => {
-        if (['Niño', 'INAPAM', 'Estudiante', 'Child', 'Student'].includes(tipo)) {
-            return precioBase * 0.5; // 50% descuento
-        } else if (tipo === 'Maestro' || tipo === 'Teacher') {
-            return precioBase * 0.7; // 30% descuento
+        if (['Estudiante', 'Student'].includes(tipo)) {
+            return precioBase * 0.5; // Único con 50% de descuento
         }
-        return precioBase; // Adulto, sin descuento
+        return precioBase; // Adulto, Niño, Adulto Mayor sin descuento
     };
 
     try {
@@ -2185,8 +2562,76 @@ async guardarCompraEnBaseDeDatos() {
 
         if (error) throw error;
         
+        // Si es viaje redondo, registrar también los boletos del viaje de regreso
+        let boletosVueltaIds = [];
+        let precioTotalVuelta = 0;
+        if (this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.viajeRegreso_id) {
+            try {
+                const precioVueltaBase = parseFloat(this.tripDetails.precioVuelta) || precioBase;
+                const boletosVuelta = asientos.map((asiento, idx) => {
+                    const pasajero = pasajeros[idx] || {};
+                    const tipo = pasajero.type || 'Adulto';
+                    const nombre = pasajero.name || 'Pasajero Principal';
+                    const precioV = calcularPrecio(tipo); // Mismo porcentaje de descuento
+
+                    const origKey = this.tripDetails.destino || '';
+                    const destKey = this.tripDetails.origen || '';
+                    const origAb = abrevs[origKey] || origKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+                    const destAb = abrevs[destKey] || destKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+                    const routePart = `${origAb}${destAb}`;
+                    const datePart = (this.tripDetails.fechaRegreso || '').replace(/-/g, '');
+                    const seatPart = String(asiento).replace(/#/g, '').replace(/,\s*/g, '-');
+                    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+                    const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}-${randomSuffix}`;
+                    boletosVueltaIds.push(dynamicId);
+
+                    return {
+                        id: dynamicId,
+                        viaje_id: parseInt(this.tripDetails.viajeRegreso_id, 10),
+                        usuario_id: userId ? parseInt(userId, 10) : null,
+                        asiento: parseInt(asiento, 10),
+                        estado: estadoPago,
+                        precio_pagado: precioV,
+                        nombre_pasajero: nombre,
+                        ApellidoP: pasajero.ApellidoP || '',
+                        ApellidoM: pasajero.ApellidoM || '',
+                        tipo_pasajero: tipo
+                    };
+                });
+
+                const { error: errVuelta } = await supabaseClient.from('boletos').insert(boletosVuelta);
+                if (errVuelta) {
+                    console.warn("[Boletos Regreso] Aviso al insertar boletos de vuelta:", errVuelta.message);
+                } else {
+                    console.log(`🎉 ¡${boletosVuelta.length} boleto(s) de regreso registrados!`);
+                }
+
+                precioTotalVuelta = boletosVuelta.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
+
+                // Sincronizar en tabla 'asientos' para el viaje de regreso
+                for (const b of boletosVuelta) {
+                    const numAsiento = parseInt(String(b.asiento).replace(/[^0-9]/g, ''), 10);
+                    const vId = parseInt(this.tripDetails.viajeRegreso_id, 10);
+                    const { data: seatRowsV } = await supabaseClient
+                        .from('asientos')
+                        .select('id')
+                        .eq('viaje_id', vId)
+                        .eq('numero_asiento', numAsiento)
+                        .limit(1);
+
+                    if (seatRowsV && seatRowsV.length > 0) {
+                        await supabaseClient.from('asientos').update({ estado: 'Ocupado' }).eq('id', seatRowsV[0].id);
+                    } else {
+                        await supabaseClient.from('asientos').insert([{ viaje_id: vId, numero_asiento: numAsiento, estado: 'Ocupado' }]);
+                    }
+                }
+            } catch (eVueltas) {
+                console.warn("[Boletos Regreso] Excepción al procesar vuelta:", eVueltas);
+            }
+        }
+
         // Guardamos el precio total (la suma de todos los boletos comprados en esta transacción)
-        const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
+        const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0) + precioTotalVuelta;
         this.tripDetails.precioPagado = precioTotalConfirmacion;
         this.tripDetails.folio = boletosIds.join(', ');
 
@@ -2262,8 +2707,7 @@ async guardarCompraEnBaseDeDatos() {
 async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
     const userId = localStorage.getItem('usuario_id_activo');
     const calcularPrecio = (tipo) => {
-        if (['Niño', 'INAPAM', 'Estudiante', 'Child', 'Student'].includes(tipo)) return precioBase * 0.5;
-        if (tipo === 'Maestro' || tipo === 'Teacher') return precioBase * 0.7;
+        if (['Estudiante', 'Student'].includes(tipo)) return precioBase * 0.5;
         return precioBase;
     };
     try {
@@ -2923,7 +3367,12 @@ procesarYRenderizarViajes(data) {
         if (origenEl) this.tripDetails.origen = origenEl.value;
         if (destinoEl) this.tripDetails.destino = destinoEl.value;
         if (fechaEl) this.tripDetails.fecha = fechaEl.value;
-        if (pasajerosEl) this.tripDetails.pasajeros = parseInt(pasajerosEl.value);
+        if (pasajerosEl) {
+        let val = parseInt(pasajerosEl.value, 10);
+        if (isNaN(val) || val < 1) val = 1;
+        this.tripDetails.pasajeros = val;
+        pasajerosEl.value = val;
+    }
 
         if (this.isLoggedIn) {
             this.navigate('results');
@@ -2936,12 +3385,29 @@ procesarYRenderizarViajes(data) {
     const origenEl = document.getElementById('origen');
     const destinoEl = document.getElementById('destino');
     const fechaEl = document.getElementById('fecha');
+    const fechaRegresoEl = document.getElementById('fecha-regreso');
     const pasajerosEl = document.getElementById('pasajeros');
 
     if (origenEl) this.tripDetails.origen = origenEl.value;
     if (destinoEl) this.tripDetails.destino = destinoEl.value;
     if (fechaEl) this.tripDetails.fecha = fechaEl.value;
-    if (pasajerosEl) this.tripDetails.pasajeros = parseInt(pasajerosEl.value);
+    if (this.tripDetails.tipoViaje === 'redondo' && fechaRegresoEl) {
+        this.tripDetails.fechaRegreso = fechaRegresoEl.value;
+        if (!this.tripDetails.fechaRegreso) {
+            alert(this.currentLang === 'en' ? 'Please select a return date.' : 'Por favor seleccione una fecha de regreso.');
+            return;
+        }
+        if (this.tripDetails.fechaRegreso < this.tripDetails.fecha) {
+            alert(this.currentLang === 'en' ? 'Return date cannot be earlier than departure date.' : 'La fecha de regreso no puede ser anterior a la fecha de salida.');
+            return;
+        }
+    }
+    if (pasajerosEl) {
+        let val = parseInt(pasajerosEl.value, 10);
+        if (isNaN(val) || val < 1) val = 1;
+        this.tripDetails.pasajeros = val;
+        pasajerosEl.value = val;
+    }
 
     // Si no está logueado, lo mandamos a loguearse primero guardando la intención
     if (!this.isLoggedIn) {
@@ -2950,6 +3416,7 @@ procesarYRenderizarViajes(data) {
         return;
     }
 
+    this.currentRoundStep = 'ida';
     // Si ya está logueado, ejecutamos la consulta a Supabase antes de cambiar de vista
     await this.buscarViajesEnBaseDeDatos();
     this.navigate('results');
@@ -3069,7 +3536,69 @@ procesarYRenderizarViajes(data) {
      });
  
      this.viajesEncontrados = viajesConRuta;
- 
+     this.viajesEncontradosIda = viajesConRuta;
+
+     // Si es viaje redondo, consultar también los viajes de regreso (destino -> origen)
+     if (this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.fechaRegreso) {
+         try {
+             const { data: rutasVueltaData } = await supabaseClient
+                 .from('rutas')
+                 .select('*')
+                 .ilike('origen', destinoDB)
+                 .ilike('destino', origenDB);
+
+             let matchingRutaVuelta = rutasVueltaData && rutasVueltaData.length > 0 ? rutasVueltaData[0] : null;
+             if (!matchingRutaVuelta) {
+                 const normalizar = (str) => {
+                     if (!str) return "";
+                     return str.toLowerCase()
+                         .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                         .replace(/,\s*oax\.?/g, "")
+                         .replace(/ciudad de mexico/g, "cdmx")
+                         .replace(/\bmexico\b/g, "cdmx")
+                         .trim();
+                 };
+                 const origenVN = normalizar(destinoDB);
+                 const destinoVN = normalizar(origenDB);
+                 const { data: todasRutas } = await supabaseClient.from('rutas').select('*');
+                 matchingRutaVuelta = (todasRutas || []).find(r =>
+                     normalizar(r.origen) === origenVN && normalizar(r.destino) === destinoVN
+                 );
+             }
+
+             if (matchingRutaVuelta) {
+                 const { data: viajesVueltaData } = await supabaseClient
+                     .from('viajes')
+                     .select('*')
+                     .eq('ruta_id', matchingRutaVuelta.id)
+                     .eq('fecha_salida', this.tripDetails.fechaRegreso);
+
+                 this.viajesEncontradosVuelta = (viajesVueltaData || []).map(viaje => {
+                     let haPasadoHora = false;
+                     if (viaje.fecha_salida && viaje.hora_salida) {
+                         const [yyyy, mm, dd] = viaje.fecha_salida.split('-');
+                         const [hour, min] = viaje.hora_salida.split(':');
+                         const tripDate = new Date(parseInt(yyyy, 10), parseInt(mm, 10) - 1, parseInt(dd, 10), parseInt(hour, 10), parseInt(min, 10), 0);
+                         haPasadoHora = tripDate < new Date();
+                     }
+                     const boletosVendidos = boletosPorViaje[viaje.id] || 0;
+                     return {
+                         ...viaje,
+                         rutas: matchingRutaVuelta,
+                         boletosVendidos: boletosVendidos
+                     };
+                 });
+             } else {
+                 this.viajesEncontradosVuelta = [];
+             }
+         } catch (eVuelta) {
+             console.warn("Aviso al consultar viajes de regreso:", eVuelta);
+             this.viajesEncontradosVuelta = [];
+         }
+     } else {
+         this.viajesEncontradosVuelta = [];
+     }
+
      // Actualizamos dinámicamente el título del encabezado de la vista de resultados
      const headerTitle = document.querySelector('#results-view .view-title');
      if (headerTitle) {
@@ -3086,22 +3615,50 @@ procesarYRenderizarViajes(data) {
     const tbody = document.getElementById('results-table-body');
     if (!tbody) return;
 
+    const isRedondo = this.tripDetails.tipoViaje === 'redondo';
+    const stepperEl = document.getElementById('round-trip-stepper');
+
+    if (isRedondo && stepperEl) {
+        stepperEl.style.display = 'block';
+        const textIda = document.getElementById('step-ida-text');
+        const textVuelta = document.getElementById('step-vuelta-text');
+        if (textIda && !this.tripDetails.time) {
+            textIda.textContent = `${this.tripDetails.origen} ➔ ${this.tripDetails.destino} (${this.tripDetails.fecha})`;
+        }
+        if (textVuelta && !this.tripDetails.horaRegreso) {
+            textVuelta.textContent = `${this.tripDetails.destino} ➔ ${this.tripDetails.origen} (${this.tripDetails.fechaRegreso})`;
+        }
+    } else if (stepperEl) {
+        stepperEl.style.display = 'none';
+    }
+
+    // Lista de viajes a mostrar según el paso actual
+    let listaMostrar = this.viajesEncontrados || [];
+    if (isRedondo) {
+        listaMostrar = (this.currentRoundStep === 'vuelta')
+            ? (this.viajesEncontradosVuelta || [])
+            : (this.viajesEncontradosIda || this.viajesEncontrados || []);
+    }
+
     // 1. Limpiamos las filas anteriores
     tbody.innerHTML = '';
 
     // 2. Si no hay datos, mostramos mensaje de vacío
-    if (!this.viajesEncontrados || this.viajesEncontrados.length === 0) {
+    if (!listaMostrar || listaMostrar.length === 0) {
+        const mensajeVacio = (isRedondo && this.currentRoundStep === 'vuelta')
+            ? (this.currentLang === 'en' ? 'No return trips available for this route and date.' : 'No se encontraron viajes de regreso disponibles para esta fecha.')
+            : (this.currentLang === 'en' ? 'No trips available for this route and date.' : 'No se encontraron viajes disponibles para esta ruta y fecha.');
         tbody.innerHTML = `
             <tr>
                 <td colspan="6" style="text-align: center; color: var(--gray-dark); padding: 2rem;">
-                    ${this.currentLang === 'en' ? 'No trips available for this route and date.' : 'No se encontraron viajes disponibles para esta ruta y fecha.'}
+                    ${mensajeVacio}
                 </td>
             </tr>`;
         return;
     }
 
     // 3. Recorremos los viajes
-    this.viajesEncontrados.forEach(viaje => {
+    listaMostrar.forEach(viaje => {
         const tr = document.createElement('tr');
         
         // Manejo de precio: Ahora usamos viaje.precio directamente
@@ -3180,7 +3737,11 @@ procesarYRenderizarViajes(data) {
                 ${esNoDisponible
                     ? `<button class="btn-disabled" disabled style="cursor: not-allowed; opacity: 0.6;">${botonTexto}</button>`
                     : `<button onclick="window.app.seleccionarViajeReal(${viaje.id}, '${viaje.hora_salida}', ${precioReal})" class="btn-secondary">
-                        ${this.currentLang === 'en' ? 'Select Seats' : 'Seleccionar Asientos'}
+                        ${isRedondo && this.currentRoundStep === 'ida'
+                            ? (this.currentLang === 'en' ? 'Select Outbound' : 'Elegir Ida')
+                            : (isRedondo && this.currentRoundStep === 'vuelta'
+                                ? (this.currentLang === 'en' ? 'Select Return' : 'Elegir Regreso')
+                                : (this.currentLang === 'en' ? 'Select Seats' : 'Seleccionar Asientos'))}
                     </button>`
                 }
             </td>
@@ -4044,34 +4605,72 @@ async handleConductorSubmit(e) {
 
     submitPassengerInfo() {
         const count = this.tripDetails.pasajeros || 1;
-        this.tripDetails.passengerInfo = [];
+        const sharedEmailEl = document.getElementById('pass-shared-email');
+        const errSharedEmailEl = document.getElementById('err-shared-email');
         
+        let esValido = true;
+        let primerElementoInvalido = null;
+
+        // 1. Validar correo compartido (un correo para todos)
+        if (!this.validarCampoEmail(sharedEmailEl, errSharedEmailEl)) {
+            esValido = false;
+            primerElementoInvalido = sharedEmailEl;
+        }
+
+        const sharedEmail = sharedEmailEl ? sharedEmailEl.value.trim() : '';
+        const tempPassengers = [];
+
+        // 2. Validar cada pasajero
         for (let i = 0; i < count; i++) {
             const nameEl = document.getElementById(`pass-name-${i}`);
-            const apellidoPEl = document.getElementById(`pass-apellidoP-${i}`);
-            const apellidoMEl = document.getElementById(`pass-apellidoM-${i}`);
-            const emailEl = document.getElementById(`pass-email-${i}`);
+            const errNameEl = document.getElementById(`err-name-${i}`);
+            const apPEl = document.getElementById(`pass-apellidoP-${i}`);
+            const errApPEl = document.getElementById(`err-apellidoP-${i}`);
+            const apMEl = document.getElementById(`pass-apellidoM-${i}`);
+            const errApMEl = document.getElementById(`err-apellidoM-${i}`);
             const phoneEl = document.getElementById(`pass-phone-${i}`);
+            const errPhoneEl = document.getElementById(`err-phone-${i}`);
             const typeEl = document.getElementById(`pass-type-${i}`);
-            
-            if (nameEl && emailEl && phoneEl && typeEl) {
-                this.tripDetails.passengerInfo.push({
-                    name: nameEl.value,
-                    ApellidoP: apellidoPEl ? apellidoPEl.value : '',
-                    ApellidoM: apellidoMEl ? apellidoMEl.value : '',
-                    email: emailEl.value,
-                    phone: phoneEl.value,
+
+            const vName = this.validarCampoTexto(nameEl, errNameEl, 'nombre', 2);
+            const vApP = this.validarCampoTexto(apPEl, errApPEl, 'apellido paterno', 2);
+            const vApM = this.validarCampoTexto(apMEl, errApMEl, 'apellido materno', 2);
+            const vPhone = this.validarCampoTelefono(phoneEl, errPhoneEl);
+
+            if (!vName && !primerElementoInvalido) primerElementoInvalido = nameEl;
+            if (!vApP && !primerElementoInvalido) primerElementoInvalido = apPEl;
+            if (!vApM && !primerElementoInvalido) primerElementoInvalido = apMEl;
+            if (!vPhone && !primerElementoInvalido) primerElementoInvalido = phoneEl;
+
+            if (!vName || !vApP || !vApM || !vPhone) {
+                esValido = false;
+            }
+
+            if (nameEl && apPEl && apMEl && phoneEl && typeEl) {
+                tempPassengers.push({
+                    name: nameEl.value.trim(),
+                    ApellidoP: apPEl.value.trim(),
+                    ApellidoM: apMEl.value.trim(),
+                    email: sharedEmail, // Un solo correo aplicado a todos los pasajeros
+                    phone: phoneEl.value.trim(),
                     type: typeEl.value,
-                    seat: this.selectedSeats[i] // <-- Guardar el asiento para auto-rellenarlo en caso de conflicto de concurrencia
+                    seat: this.selectedSeats[i] || 'N/A'
                 });
             }
         }
 
-        if (this.tripDetails.passengerInfo.length === count) {
-            this.navigate('checkout');
-        } else {
-            alert('Por favor complete todos los datos.');
+        if (!esValido) {
+            if (primerElementoInvalido) {
+                primerElementoInvalido.focus();
+                primerElementoInvalido.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
         }
+
+        this.tripDetails.passengerInfo = tempPassengers;
+        this.tripDetails.contactoEmail = sharedEmail;
+
+        this.navigate('checkout');
     }
 
     // Upload PDF blob to Supabase Storage and return public URL
@@ -4110,16 +4709,16 @@ async handleConductorSubmit(e) {
     }
 
     downloadPDF() {
-        const ticketElement = document.querySelector('.ticket-container');
+        const ticketElement = document.getElementById('tickets-confirmation-wrapper') || document.querySelector('.ticket-container');
         if (!ticketElement) return;
 
         // Hide buttons for PDF
-        const actions = document.querySelector('.ticket-actions');
+        const actions = document.querySelector('.confirmation-actions-container') || document.querySelector('.ticket-actions');
         if (actions) actions.style.display = 'none';
 
         const opt = {
-            margin:       0.5,
-            filename:     'Boleto_Halcon.pdf',
+            margin:       0.3,
+            filename:     'Boletos_Halcon.pdf',
             image:        { type: 'jpeg', quality: 0.98 },
             html2canvas:  { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
             jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
@@ -4128,11 +4727,11 @@ async handleConductorSubmit(e) {
         // If html2pdf is available
         if (typeof html2pdf !== 'undefined') {
             html2pdf().set(opt).from(ticketElement).save().then(() => {
-                if (actions) actions.style.display = 'block';
+                if (actions) actions.style.display = 'flex';
             });
         } else {
             alert('Error: La librería para generar PDF no está disponible.');
-            if (actions) actions.style.display = 'block';
+            if (actions) actions.style.display = 'flex';
         }
     }
 
@@ -4164,6 +4763,9 @@ async handleConductorSubmit(e) {
                 if (data) defaultEmail = data.email;
             } catch (e) { console.error('Error fetching user email:', e); }
         }
+        if (!defaultEmail && this.tripDetails && this.tripDetails.contactoEmail) {
+            defaultEmail = this.tripDetails.contactoEmail;
+        }
 
         // ── 2. Ask for destination email ─────────────────────────────────────
         const promptMsg = en
@@ -4180,13 +4782,13 @@ async handleConductorSubmit(e) {
         }
 
         // ── 3. Find ticket element & collect data ────────────────────────────
-        const ticketElement = document.querySelector('.ticket-container');
+        const ticketElement = document.getElementById('tickets-confirmation-wrapper') || document.querySelector('.ticket-container');
         if (!ticketElement) {
             alert(en ? 'Error: ticket not found on page.' : 'Error: no se encontró el boleto en pantalla.');
             return;
         }
 
-        const actions = document.querySelector('.ticket-actions');
+        const actions = document.querySelector('.confirmation-actions-container') || document.querySelector('.ticket-actions');
         if (actions) actions.style.display = 'none';
 
         // Gather ticket data from tripDetails
@@ -4262,7 +4864,7 @@ async handleConductorSubmit(e) {
                 ? `Error sending email: ${err.message || err}`
                 : `Error al enviar el correo: ${err.message || err}`);
         } finally {
-            if (actions) actions.style.display = 'block';
+            if (actions) actions.style.display = 'flex';
         }
     }
 
@@ -5104,6 +5706,24 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('.dropdown-menu').forEach(menu => menu.classList.remove('show'));
         }
     });
+
+    const pasEl = document.getElementById('pasajeros');
+    if (pasEl) {
+        const syncPassengers = () => {
+            let val = parseInt(pasEl.value, 10);
+            if (!isNaN(val) && val > 0 && window.app && window.app.tripDetails) {
+                window.app.tripDetails.pasajeros = val;
+            }
+            if (window.app && window.app.currentView === 'checkout') {
+                window.app.updateCheckoutPrice();
+            }
+        };
+        pasEl.addEventListener('change', () => {
+            if (!pasEl.value || parseInt(pasEl.value, 10) < 1) pasEl.value = 1;
+            syncPassengers();
+        });
+        pasEl.addEventListener('input', syncPassengers);
+    }
 });
 
 function inhabilitarFechasAnteriores() {
