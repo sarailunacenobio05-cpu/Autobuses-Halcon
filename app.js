@@ -790,7 +790,9 @@ class AppState {
         const unidadEstado = document.getElementById('unidad-estado');
         if (unidadEstado && unidadEstado.options.length >= 2) {
             unidadEstado.options[0].text = en ? 'Active' : 'Activo';
-            unidadEstado.options[1].text = en ? 'Inactive' : 'Inactivo';
+            unidadEstado.options[0].value = 'Activo';
+            unidadEstado.options[1].text = en ? 'In Maintenance' : 'En Mantenimiento';
+            unidadEstado.options[1].value = 'En Mantenimiento';
         }
         document.querySelectorAll('#form-unidad button[type="submit"]').forEach(btn => btn.textContent = en ? 'Save' : 'Guardar');
         document.querySelectorAll('#form-unidad button[type="button"]').forEach(btn => btn.textContent = en ? 'Cancel' : 'Cancelar');
@@ -1284,6 +1286,8 @@ class AppState {
     if (mode === 'add') {
         titleEl.textContent = 'Agregar Unidad';
         document.getElementById('form-unidad').reset();
+        const estadoEl = document.getElementById('unidad-estado');
+        if (estadoEl) estadoEl.value = 'Activo';
     } else if (mode === 'edit' && btn) {
         titleEl.textContent = 'Editar Unidad';
         
@@ -1297,7 +1301,11 @@ class AppState {
             document.getElementById('unidad-placa').value = row.cells[1].textContent.trim();
             document.getElementById('unidad-capacidad').value = row.cells[2].textContent.trim();
             document.getElementById('unidad-servicio').value = row.cells[3].textContent.trim();
-            document.getElementById('unidad-estado').value = row.cells[4].textContent.trim();
+            
+            const rawEstado = row.cells[4].textContent.trim();
+            const estadoFinal = (rawEstado.includes('Mantenimiento') || rawEstado.includes('Inactivo')) ? 'En Mantenimiento' : 'Activo';
+            document.getElementById('unidad-estado').value = estadoFinal;
+
             document.getElementById('unidad-socio-id').value = row.cells[5].textContent.trim();
         }
     }
@@ -4269,6 +4277,9 @@ procesarYRenderizarViajes(data) {
             this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
             this.renderTablaAdmin('conductores-table-body', conductores, ['id', 'nombre', 'licencia', 'vencimiento_licencia', 'estado'], 'conductor');
             
+            // Verificar licencias próximas a vencer (con 1 mes de anticipación) o vencidas
+            this.verificarLicenciasPorVencer(conductores || []);
+            
             // Renderizar la tabla de viajes
             this.renderTablaViajes(viajes || []);
             
@@ -4873,12 +4884,18 @@ procesarYRenderizarViajes(data) {
     if (!tbody) return;
     tbody.innerHTML = '';
 
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+
     datos.forEach(item => {
         const tr = document.createElement('tr');
         let htmlContenido = '';
+        let licenciaPorVencer = false;
 
         columnas.forEach(col => {
             let valor = item[col] !== undefined ? item[col] : '-';
+            
+            // Formatear Nombre Completo para socios y conductores
             if (col === 'nombre' && (tipoEntidad === 'socio' || tipoEntidad === 'conductor')) {
                 let partes = [];
                 if (item.nombre) partes.push(item.nombre);
@@ -4886,32 +4903,236 @@ procesarYRenderizarViajes(data) {
                 if (item.ApellidoM) partes.push(item.ApellidoM);
                 if (partes.length > 0) valor = partes.join(' ');
             }
+
+            // Estado de Unidades (Activo vs En Mantenimiento)
+            if (tipoEntidad === 'unidad' && col === 'estado') {
+                const est = String(item.estado || '').trim();
+                if (est === 'En Mantenimiento' || est === 'Inactivo') {
+                    valor = `<span style="background: #FEF3C7; color: #B45309; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;">🛠️ En Mantenimiento</span>`;
+                } else if (est === 'Activo') {
+                    valor = `<span style="background: #DCFCE7; color: #166534; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;">✅ Activo</span>`;
+                }
+            }
+
+            // Vencimiento de Licencia de Conductores con cálculo de días
+            if (tipoEntidad === 'conductor' && col === 'vencimiento_licencia' && item.vencimiento_licencia) {
+                const fVenc = new Date(item.vencimiento_licencia + 'T00:00:00');
+                const diffDias = Math.ceil((fVenc - hoy) / (1000 * 60 * 60 * 24));
+
+                if (diffDias < 0) {
+                    licenciaPorVencer = true;
+                    valor = `<span title="Licencia vencida hace ${Math.abs(diffDias)} días" style="background: #FEE2E2; color: #991B1B; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;">🔴 ${item.vencimiento_licencia} (Vencida)</span>`;
+                } else if (diffDias <= 30) {
+                    licenciaPorVencer = true;
+                    valor = `<span title="Licencia por vencer con menos de 1 mes de anticipación" style="background: #FEF3C7; color: #92400E; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;">⚠️ ${item.vencimiento_licencia} (${diffDias} días)</span>`;
+                } else {
+                    valor = `<span style="color: #065F46; font-weight: 600;">✅ ${item.vencimiento_licencia}</span>`;
+                }
+            }
+
             htmlContenido += `<td>${valor}</td>`;
         });
 
-        // AQUÍ ESTÁ EL CAMBIO: Pasamos el nombre de la función tal cual
-        const nombreFunc = `open${tipoEntidad.charAt(0).toUpperCase() + tipoEntidad.slice(1)}Modal`;
-
-        /*htmlContenido += `
-            <td>
-                <button class="btn-secondary" 
-                        onclick="app['${nombreFunc}']('edit', ${item.id})">
-                    Editar
-                </button>
-            </td>`;*/
         const editLabel = this.currentLang === 'en' ? 'Edit' : 'Editar';
+        const notifBtn = (tipoEntidad === 'conductor' && licenciaPorVencer) ? `
+            <button class="btn-warning" 
+                    style="background: #F59E0B; color: white; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" 
+                    onclick="app.notificarConductorLicencia(${item.id})"
+                    title="Notificar al conductor">
+                🔔 Notificar
+            </button>
+        ` : '';
+
         htmlContenido += `
     <td>
-        <button class="btn-secondary" 
-                onclick="app.open${tipoEntidad.charAt(0).toUpperCase() + tipoEntidad.slice(1)}Modal('edit', this)">
-            ${editLabel}
-        </button>
+        <div style="display: flex; gap: 6px; align-items: center;">
+            <button class="btn-secondary" 
+                    onclick="app.open${tipoEntidad.charAt(0).toUpperCase() + tipoEntidad.slice(1)}Modal('edit', this)">
+                ${editLabel}
+            </button>
+            ${notifBtn}
+        </div>
     </td>`;
         
         tr.innerHTML = htmlContenido;
         tbody.appendChild(tr);
     });
-}
+ }
+
+ verificarLicenciasPorVencer(conductores) {
+    if (!conductores || !Array.isArray(conductores)) return;
+
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+
+    const licenciasAlerta = [];
+
+    conductores.forEach(c => {
+        if (!c.vencimiento_licencia) return;
+        const fVenc = new Date(c.vencimiento_licencia + 'T00:00:00');
+        const diffDias = Math.ceil((fVenc - hoy) / (1000 * 60 * 60 * 24));
+
+        let nombreCompleto = c.nombre || '';
+        if (c.ApellidoP) nombreCompleto += ' ' + c.ApellidoP;
+        if (c.ApellidoM) nombreCompleto += ' ' + c.ApellidoM;
+
+        if (diffDias < 0) {
+            licenciasAlerta.push({
+                conductor: c,
+                nombre: nombreCompleto,
+                licencia: c.licencia,
+                fecha: c.vencimiento_licencia,
+                dias: diffDias,
+                estado: 'vencida'
+            });
+        } else if (diffDias <= 30) {
+            licenciasAlerta.push({
+                conductor: c,
+                nombre: nombreCompleto,
+                licencia: c.licencia,
+                fecha: c.vencimiento_licencia,
+                dias: diffDias,
+                estado: 'por_vencer'
+            });
+        }
+    });
+
+    // 1. Mostrar banner interactivo en el tab de Conductores
+    const banner = document.getElementById('alerta-licencias-banner');
+    if (banner) {
+        if (licenciasAlerta.length > 0) {
+            banner.style.display = 'block';
+
+            let itemsHtml = licenciasAlerta.map(item => {
+                const esVencida = item.estado === 'vencida';
+                const badgeText = esVencida ? `🔴 Vencida hace ${Math.abs(item.dias)} días (${item.fecha})` : `⚠️ Vence en ${item.dias} días (${item.fecha})`;
+                const badgeBg = esVencida ? '#FEE2E2' : '#FEF3C7';
+                const badgeColor = esVencida ? '#991B1B' : '#92400E';
+
+                return `
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: white; border-radius: 8px; margin-top: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border: 1px solid #E2E8F0;">
+                        <div>
+                            <strong style="color: #1E293B;">${item.nombre}</strong> (Licencia: <code style="background: #F1F5F9; padding: 2px 6px; border-radius: 4px; font-weight: 700;">${item.licencia}</code>)
+                            <div style="font-size: 12px; margin-top: 3px;">
+                                <span style="background: ${badgeBg}; color: ${badgeColor}; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${badgeText}</span>
+                            </div>
+                        </div>
+                        <button class="btn-primary" style="padding: 6px 12px; font-size: 12px; background: #2B3B70; border-radius: 6px; cursor: pointer;" onclick="app.notificarConductorLicencia(${item.conductor.id})">
+                            🔔 Notificar Conductor
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            banner.innerHTML = `
+                <div style="background: #FFFBEB; border: 1px solid #FCD34D; border-left: 5px solid #F59E0B; border-radius: 10px; padding: 16px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 24px;">⚠️</span>
+                        <div>
+                            <h4 style="margin: 0; color: #92400E; font-size: 15px; font-weight: 700;">Alerta de Licencias por Vencer (1 Mes de Anticipación)</h4>
+                            <p style="margin: 2px 0 0; color: #B45309; font-size: 13px;">
+                                Hay <strong>${licenciasAlerta.length}</strong> conductor(es) cuya licencia está a punto de vencer (menos de 30 días) o ya se encuentra vencida.
+                            </p>
+                        </div>
+                    </div>
+                    <div style="margin-top: 10px;">
+                        ${itemsHtml}
+                    </div>
+                </div>
+            `;
+        } else {
+            banner.style.display = 'none';
+            banner.innerHTML = '';
+        }
+    }
+
+    // 2. Alerta visual SweetAlert preventiva al Administrador (una vez por sesión para no saturar)
+    if (licenciasAlerta.length > 0 && !this._alertaLicenciasAdminMostrada) {
+        this._alertaLicenciasAdminMostrada = true;
+        const listaNombres = licenciasAlerta.map(l => `• <b>${l.nombre}</b> (${l.licencia}): ${l.estado === 'vencida' ? '🔴 Vencida' : `⚠️ Vence en ${l.dias} días`}`).join('<br>');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Atención: Licencias por Vencer',
+            html: `Se detectaron <b>${licenciasAlerta.length} conductor(es)</b> con licencia vencida o por vencer en menos de 30 días:<br><br><div style="text-align: left; background: #F8FAFC; padding: 10px; border-radius: 6px; font-size: 13px; line-height: 1.6;">${listaNombres}</div><br>Puedes enviarles notificación oficial desde la sección de <b>Conductores</b>.`,
+            confirmButtonColor: '#2B3B70',
+            confirmButtonText: 'Entendido'
+        });
+    }
+ }
+
+ async notificarConductorLicencia(conductorId) {
+    try {
+        const { data: conductor, error } = await supabaseClient
+            .from('conductores')
+            .select('*')
+            .eq('id', conductorId)
+            .single();
+
+        if (error || !conductor) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: 'No se encontró la información del conductor.',
+                confirmButtonColor: '#2B3B70'
+            });
+            return;
+        }
+
+        let nombreCompleto = conductor.nombre || '';
+        if (conductor.ApellidoP) nombreCompleto += ' ' + conductor.ApellidoP;
+        if (conductor.ApellidoM) nombreCompleto += ' ' + conductor.ApellidoM;
+
+        const hoy = new Date();
+        hoy.setHours(0, 0, 0, 0);
+        const fVenc = new Date(conductor.vencimiento_licencia + 'T00:00:00');
+        const diffDias = Math.ceil((fVenc - hoy) / (1000 * 60 * 60 * 24));
+
+        const mensajeDias = diffDias < 0 
+            ? `se encuentra VENCIDA desde el ${conductor.vencimiento_licencia} (hace ${Math.abs(diffDias)} días)`
+            : `está a punto de vencer el ${conductor.vencimiento_licencia} (en ${diffDias} días)`;
+
+        const mensajeNotificacion = `Estimado(a) ${nombreCompleto}, Transportes Halcón le informa que su licencia de conducir (${conductor.licencia}) ${mensajeDias}. Es indispensable acudir a renovarla a la brevedad para mantener su estatus activo y asignación de viajes.`;
+
+        const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(mensajeNotificacion)}`;
+
+        Swal.fire({
+            title: 'Notificar al Conductor',
+            icon: 'info',
+            html: `
+                <div style="text-align: left; font-size: 14px;">
+                    <p><strong>Conductor:</strong> ${nombreCompleto}</p>
+                    <p><strong>Licencia:</strong> ${conductor.licencia}</p>
+                    <p><strong>Vencimiento:</strong> ${conductor.vencimiento_licencia} (${diffDias < 0 ? '<span style="color:red; font-weight:bold;">Vencida</span>' : `<span style="color:#B45309; font-weight:bold;">Faltan ${diffDias} días</span>`})</p>
+                    <div style="background: #F8FAFC; border: 1px solid #E2E8F0; padding: 12px; border-radius: 8px; margin-top: 10px;">
+                        <strong>Mensaje oficial generado:</strong>
+                        <p style="margin: 6px 0 0; color: #475569; font-style: italic; line-height: 1.4;">"${mensajeNotificacion}"</p>
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '📲 Enviar por WhatsApp / Mensaje',
+            cancelButtonText: 'Cerrar',
+            confirmButtonColor: '#25D366',
+            cancelButtonColor: '#64748B'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                window.open(whatsappUrl, '_blank');
+                await this.registrarBitacora('NOTIFICAR_LICENCIA', 'conductores', `Notificación enviada a conductor #${conductor.id} (${nombreCompleto}) por licencia ${diffDias < 0 ? 'vencida' : 'por vencer'}.`);
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Aviso Enviado',
+                    text: 'El aviso de vencimiento fue generado y registrado en la bitácora del sistema.',
+                    confirmButtonColor: '#2B3B70',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+            }
+        });
+
+    } catch (e) {
+        console.error("Error al notificar conductor:", e);
+    }
+ }
     // =========================================================================
 // 1. GUARDAR SOCIO
 // =========================================================================
@@ -5616,8 +5837,8 @@ async handleConductorSubmit(e) {
         // Cargar selects dinámicos
         const [rutasRes, unidadesRes, conductoresRes] = await Promise.all([
             supabaseClient.from('rutas').select('id, origen, destino'),
-            supabaseClient.from('unidades').select('id, numero_eco, placa'),
-            supabaseClient.from('conductores').select('id, nombre, ApellidoP, ApellidoM')
+            supabaseClient.from('unidades').select('id, numero_eco, placa, estado'),
+            supabaseClient.from('conductores').select('id, nombre, ApellidoP, ApellidoM, vencimiento_licencia, estado')
         ]);
 
         const selRuta = document.getElementById('viaje-ruta-id');
@@ -5630,15 +5851,38 @@ async handleConductorSubmit(e) {
         }
         if (selUnidad && unidadesRes.data) {
             selUnidad.innerHTML = '<option value="" disabled>Selecciona una unidad</option>' +
-                unidadesRes.data.map(u => `<option value="${u.id}">${u.numero_eco} - ${u.placa}</option>`).join('');
+                unidadesRes.data.map(u => {
+                    const enMant = u.estado === 'En Mantenimiento' || u.estado === 'Inactivo';
+                    const etiqueta = enMant ? `${u.numero_eco} - ${u.placa} (🛠️ En Mantenimiento)` : `${u.numero_eco} - ${u.placa}`;
+                    return `<option value="${u.id}" ${enMant ? 'disabled style="color: #94A3B8;"' : ''}>${etiqueta}</option>`;
+                }).join('');
         }
         if (selConductor && conductoresRes.data) {
+            const hoy = new Date();
+            hoy.setHours(0, 0, 0, 0);
             selConductor.innerHTML = '<option value="" disabled>Selecciona un conductor</option>' +
                 conductoresRes.data.map(c => {
                     let full = c.nombre || '';
                     if (c.ApellidoP) full += ' ' + c.ApellidoP;
                     if (c.ApellidoM) full += ' ' + c.ApellidoM;
-                    return `<option value="${c.id}">${full}</option>`;
+
+                    let aviso = '';
+                    let bloq = false;
+                    if (c.vencimiento_licencia) {
+                        const fVenc = new Date(c.vencimiento_licencia + 'T00:00:00');
+                        const diff = Math.ceil((fVenc - hoy) / (1000 * 60 * 60 * 24));
+                        if (diff < 0) {
+                            aviso = ' (🔴 Licencia Vencida)';
+                            bloq = true;
+                        } else if (diff <= 30) {
+                            aviso = ` (⚠️ Lic. vence en ${diff}d)`;
+                        }
+                    }
+                    if (c.estado === 'Inactivo') {
+                        aviso += ' [Inactivo]';
+                        bloq = true;
+                    }
+                    return `<option value="${c.id}" ${bloq ? 'disabled style="color: #94A3B8;"' : ''}>${full}${aviso}</option>`;
                 }).join('');
         }
 
@@ -6302,6 +6546,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.actualizarIdConductorAutomatico = () => {
         if (app && app.actualizarIdConductorAutomatico) app.actualizarIdConductorAutomatico();
+    };
+
+    window.notificarConductorLicencia = (id) => {
+        if (app && app.notificarConductorLicencia) app.notificarConductorLicencia(id);
     };
 });
 

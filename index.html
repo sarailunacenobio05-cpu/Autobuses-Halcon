@@ -793,6 +793,7 @@
                         <h3>Gestión de Conductores</h3>
                         <button class="btn-primary" onclick="app.openConductorModal('add')">+ Nuevo Conductor</button>
                     </div>
+                    <div id="alerta-licencias-banner" style="display: none; margin-bottom: 1.25rem;"></div>
                     <div class="results-table-container">
                         <table class="results-table">
                             <thead>
@@ -1255,7 +1256,7 @@
                         <label>Estado</label>
                         <select id="unidad-estado" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="Activo">Activo</option>
-                            <option value="Inactivo">Inactivo</option>
+                            <option value="En Mantenimiento">En Mantenimiento</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
