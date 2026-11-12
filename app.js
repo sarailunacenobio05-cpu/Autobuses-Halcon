@@ -6234,30 +6234,330 @@ async handleConductorSubmit(e) {
         }
     }
 
+    // =============================================
+    // TAQUILLA Y PUNTO DE VENTA (VENTANILLA)
+    // =============================================
+    switchTaquillaTab(tab) {
+        const subtabVenta = document.getElementById('taquilla-subtab-venta');
+        const subtabPendientes = document.getElementById('taquilla-subtab-pendientes');
+        const btnVenta = document.getElementById('btn-tab-taquilla-venta');
+        const btnPendientes = document.getElementById('btn-tab-taquilla-pendientes');
+
+        if (tab === 'venta') {
+            if (subtabVenta) subtabVenta.style.display = 'block';
+            if (subtabPendientes) subtabPendientes.style.display = 'none';
+            if (btnVenta) btnVenta.classList.add('active');
+            if (btnPendientes) btnPendientes.classList.remove('active');
+        } else {
+            if (subtabVenta) subtabVenta.style.display = 'none';
+            if (subtabPendientes) subtabPendientes.style.display = 'block';
+            if (btnVenta) btnVenta.classList.remove('active');
+            if (btnPendientes) btnPendientes.classList.add('active');
+        }
+    }
+
     async cargarDatosCajero() {
         console.log("🚀 Cargando datos de taquilla para el cajero...");
         try {
+            // 1. Cargar catálogo de viajes en el selector de ventanilla
+            await this.cargarViajesTaquilla();
+
+            // 2. Cargar boletos pendientes de cobro en efectivo
             const { data: pendientes, error: pendientesError } = await supabaseClient
                 .from('boletos')
                 .select(`
                     *,
                     viajes (
                         fecha_salida,
+                        hora_salida,
+                        unidades (
+                            numero_eco,
+                            placa
+                        ),
                         rutas (
                             origen,
                             destino
                         )
                     )
                 `)
-                .eq('estado', 'Pendiente');
+                .eq('estado', 'Pendiente')
+                .order('id', { ascending: false });
 
             if (pendientesError) throw pendientesError;
+
+            // Actualizar contador del badge
+            const countEl = document.getElementById('cajero-pendientes-count');
+            if (countEl) {
+                countEl.textContent = (pendientes || []).length;
+            }
+
             this.renderTablaCajero(pendientes || []);
         } catch (err) {
             console.error("Error al cargar boletos en taquilla:", err);
             const tbody = document.getElementById('cajero-table-body');
             if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Error al cargar datos.</td></tr>';
         }
+    }
+
+    async cargarViajesTaquilla() {
+        const viajeSelect = document.getElementById('taquilla-viaje-select');
+        if (!viajeSelect) return;
+
+        try {
+            const { data: viajes, error } = await supabaseClient
+                .from('viajes')
+                .select(`
+                    id,
+                    fecha_salida,
+                    hora_salida,
+                    precio,
+                    capacidad,
+                    tipo_servicio,
+                    estado,
+                    rutas (
+                        origen,
+                        destino
+                    ),
+                    unidades (
+                        numero_eco,
+                        placa,
+                        estado
+                    )
+                `)
+                .neq('estado', 'Cancelado')
+                .order('fecha_salida', { ascending: true });
+
+            if (error) throw error;
+
+            this.taquillaViajes = viajes || [];
+            const previousVal = viajeSelect.value;
+            viajeSelect.innerHTML = '<option value="" disabled selected>-- Selecciona un viaje disponible --</option>';
+
+            if (this.taquillaViajes.length === 0) {
+                viajeSelect.innerHTML = '<option value="" disabled selected>No hay viajes activos disponibles</option>';
+                return;
+            }
+
+            this.taquillaViajes.forEach(v => {
+                const origen = v.rutas?.origen || 'Origen';
+                const destino = v.rutas?.destino || 'Destino';
+                const fecha = v.fecha_salida || '';
+                const hora = v.hora_salida ? ` - ${v.hora_salida}` : '';
+                const precio = parseFloat(v.precio || 0).toFixed(2);
+                const eco = v.unidades?.numero_eco ? ` (Eco #${v.unidades.numero_eco})` : '';
+
+                const opt = document.createElement('option');
+                opt.value = v.id;
+                opt.textContent = `[${origen} ➔ ${destino}] | ${fecha}${hora} | $${precio} MXN${eco}`;
+                viajeSelect.appendChild(opt);
+            });
+
+            // Si ya había uno seleccionado, mantenerlo; sino seleccionar el primero
+            if (previousVal && this.taquillaViajes.some(v => String(v.id) === String(previousVal))) {
+                viajeSelect.value = previousVal;
+            } else if (this.taquillaViajes.length > 0) {
+                viajeSelect.value = this.taquillaViajes[0].id;
+            }
+
+            await this.onTaquillaViajeChange();
+        } catch (err) {
+            console.error("Error al cargar viajes en selector de taquilla:", err);
+            viajeSelect.innerHTML = '<option value="" disabled selected>Error al cargar viajes</option>';
+        }
+    }
+
+    async onTaquillaViajeChange() {
+        const viajeSelect = document.getElementById('taquilla-viaje-select');
+        const asientoSelect = document.getElementById('taquilla-asiento-select');
+        if (!viajeSelect || !asientoSelect) return;
+
+        const viajeId = viajeSelect.value;
+        if (!viajeId) {
+            asientoSelect.innerHTML = '<option value="" disabled selected>Elige un viaje primero</option>';
+            this.actualizarResumenVentaTaquilla();
+            return;
+        }
+
+        const trip = (this.taquillaViajes || []).find(v => String(v.id) === String(viajeId));
+        const capacidad = (trip && trip.capacidad) ? parseInt(trip.capacidad, 10) : 40;
+
+        try {
+            // Consultar asientos ocupados para este viaje
+            const { data: boletosOcupados, error } = await supabaseClient
+                .from('boletos')
+                .select('asiento')
+                .eq('viaje_id', viajeId)
+                .neq('estado', 'Cancelado');
+
+            if (error) console.warn("Aviso al obtener boletos ocupados:", error);
+
+            const occupiedSet = new Set((boletosOcupados || []).map(b => parseInt(b.asiento, 10)));
+            const disponibles = [];
+            for (let i = 1; i <= capacidad; i++) {
+                if (!occupiedSet.has(i)) {
+                    disponibles.push(i);
+                }
+            }
+
+            asientoSelect.innerHTML = '';
+            if (disponibles.length === 0) {
+                asientoSelect.innerHTML = '<option value="" disabled selected>⚠️ Autobús lleno (Sin asientos disponibles)</option>';
+            } else {
+                disponibles.forEach(num => {
+                    const opt = document.createElement('option');
+                    opt.value = num;
+                    opt.textContent = `Asiento #${num}`;
+                    asientoSelect.appendChild(opt);
+                });
+            }
+
+            this.actualizarResumenVentaTaquilla();
+        } catch (err) {
+            console.error("Error al calcular asientos disponibles:", err);
+            asientoSelect.innerHTML = '<option value="" disabled selected>Error al cargar asientos</option>';
+        }
+    }
+
+    actualizarResumenVentaTaquilla() {
+        const viajeSelect = document.getElementById('taquilla-viaje-select');
+        const asientoSelect = document.getElementById('taquilla-asiento-select');
+        const tipoSelect = document.getElementById('taquilla-pasajero-tipo');
+        const nombreInp = document.getElementById('taquilla-pasajero-nombre');
+        const apPInp = document.getElementById('taquilla-pasajero-apP');
+        const apMInp = document.getElementById('taquilla-pasajero-apM');
+
+        const rutaEl = document.getElementById('taquilla-resumen-ruta');
+        const fechaEl = document.getElementById('taquilla-resumen-fecha');
+        const unidadEl = document.getElementById('taquilla-resumen-unidad');
+        const pasajeroEl = document.getElementById('taquilla-resumen-pasajero');
+        const asientoEl = document.getElementById('taquilla-resumen-asiento');
+        const precioBaseEl = document.getElementById('taquilla-resumen-precio-base');
+        const descuentoEl = document.getElementById('taquilla-resumen-descuento');
+        const totalEl = document.getElementById('taquilla-resumen-total');
+
+        const viajeId = viajeSelect ? viajeSelect.value : null;
+        const trip = (this.taquillaViajes || []).find(v => String(v.id) === String(viajeId));
+        const asiento = (asientoSelect && asientoSelect.value) ? asientoSelect.value : '-';
+        const tipo = tipoSelect ? tipoSelect.value : 'Adulto';
+
+        const nom = nombreInp ? nombreInp.value.trim() : '';
+        const apP = apPInp ? apPInp.value.trim() : '';
+        const apM = apMInp ? apMInp.value.trim() : '';
+        const nombreCompleto = [nom, apP, apM].filter(Boolean).join(' ');
+
+        if (rutaEl) {
+            rutaEl.textContent = trip?.rutas ? `${trip.rutas.origen} ➔ ${trip.rutas.destino}` : 'Selecciona viaje';
+        }
+        if (fechaEl) {
+            fechaEl.textContent = trip ? `${trip.fecha_salida || ''} ${trip.hora_salida || ''}`.trim() : '-';
+        }
+        if (unidadEl) {
+            unidadEl.textContent = trip?.unidades?.numero_eco ? `Eco #${trip.unidades.numero_eco}` : 'Autobús asignado';
+        }
+        if (pasajeroEl) {
+            pasajeroEl.textContent = nombreCompleto ? `${nombreCompleto} (${tipo})` : `Por ingresar (${tipo})`;
+        }
+        if (asientoEl) {
+            asientoEl.textContent = asiento && asiento !== '-' ? `#${asiento}` : '-';
+        }
+
+        const base = trip ? parseFloat(trip.precio || 0) : 0;
+        // Solo estudiantes tienen 50% de descuento
+        const descuento = (tipo === 'Estudiante') ? (base * 0.5) : 0;
+        const total = Math.max(0, base - descuento);
+
+        if (precioBaseEl) precioBaseEl.textContent = `$${base.toFixed(2)}`;
+        if (descuentoEl) descuentoEl.textContent = `-$${descuento.toFixed(2)}`;
+        if (totalEl) totalEl.textContent = `$${total.toFixed(2)} MXN`;
+    }
+
+    iniciarCobroVentaDirecta() {
+        const viajeSelect = document.getElementById('taquilla-viaje-select');
+        const asientoSelect = document.getElementById('taquilla-asiento-select');
+        const tipoSelect = document.getElementById('taquilla-pasajero-tipo');
+        const nombreInp = document.getElementById('taquilla-pasajero-nombre');
+        const apPInp = document.getElementById('taquilla-pasajero-apP');
+        const apMInp = document.getElementById('taquilla-pasajero-apM');
+        const telInp = document.getElementById('taquilla-pasajero-tel');
+        const emailInp = document.getElementById('taquilla-pasajero-email');
+
+        const viajeId = viajeSelect ? viajeSelect.value : null;
+        if (!viajeId) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'warning', title: 'Viaje no seleccionado', text: 'Por favor selecciona un viaje disponible.' });
+            } else {
+                alert('Por favor selecciona un viaje disponible.');
+            }
+            return;
+        }
+
+        const asiento = asientoSelect ? asientoSelect.value : null;
+        if (!asiento || asiento === '-' || isNaN(parseInt(asiento, 10))) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'warning', title: 'Asiento no disponible', text: 'Por favor selecciona un asiento disponible.' });
+            } else {
+                alert('Por favor selecciona un asiento disponible.');
+            }
+            return;
+        }
+
+        const nombre = nombreInp ? nombreInp.value.trim() : '';
+        const apP = apPInp ? apPInp.value.trim() : '';
+        const apM = apMInp ? apMInp.value.trim() : '';
+
+        if (!nombre || !apP) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'warning', title: 'Datos incompletos', text: 'Por favor ingresa al menos el Nombre y Apellido Paterno del pasajero.' });
+            } else {
+                alert('Por favor ingresa al menos el Nombre y Apellido Paterno del pasajero.');
+            }
+            return;
+        }
+
+        const trip = (this.taquillaViajes || []).find(v => String(v.id) === String(viajeId));
+        const base = trip ? parseFloat(trip.precio || 0) : 0;
+        const tipo = tipoSelect ? tipoSelect.value : 'Adulto';
+        const descuento = (tipo === 'Estudiante') ? (base * 0.5) : 0;
+        const total = Math.max(0, base - descuento);
+        const pasajeroNombre = [nombre, apP, apM].filter(Boolean).join(' ');
+
+        this._operacionCobro = {
+            tipo: 'venta_directa',
+            viajeId: viajeId,
+            trip: trip,
+            asiento: parseInt(asiento, 10),
+            tipoPasajero: tipo,
+            nombre: nombre,
+            apP: apP,
+            apM: apM,
+            pasajeroNombre: pasajeroNombre,
+            telefono: telInp ? telInp.value.trim() : '',
+            email: emailInp ? emailInp.value.trim() : '',
+            subtotal: base,
+            descuento: descuento,
+            total: total
+        };
+
+        const desc = `Venta Directa: ${trip?.rutas?.origen || 'Origen'} ➔ ${trip?.rutas?.destino || 'Destino'} | Asiento #${asiento} | Pasajero: ${pasajeroNombre} (${tipo})`;
+        this.abrirModalCobro(desc, total);
+    }
+
+    iniciarCobroBoletoPendiente(id, precio, pasajero, ruta, asiento, tipoPasajero) {
+        const total = parseFloat(precio || 0);
+        this._operacionCobro = {
+            tipo: 'cobro_pendiente',
+            boletoId: id,
+            pasajero: pasajero,
+            ruta: ruta,
+            asiento: asiento,
+            tipoPasajero: tipoPasajero || 'Adulto',
+            subtotal: total,
+            descuento: 0,
+            total: total
+        };
+
+        const desc = `Reservación en Efectivo #${id} | ${ruta} | Asiento #${asiento} | Pasajero: ${pasajero}`;
+        this.abrirModalCobro(desc, total);
     }
 
     renderTablaCajero(pendientes) {
@@ -6280,25 +6580,461 @@ async handleConductorSubmit(e) {
                 if (p.ApellidoM) partes.push(p.ApellidoM);
                 return partes.length > 0 ? partes.join(' ') : 'Principal';
             })();
-            const pasajero = `${pasajeroNombreCompleto} (${p.tipo_pasajero || 'Adulto'})`;
+            const pasajero = `${pasajeroNombreCompleto}`;
+            const tipoPasajero = p.tipo_pasajero || 'Adulto';
             const fechaViaje = viaje.fecha_salida ? this.formatTripDate(viaje.fecha_salida, this.currentLang) : '-';
+
+            const escPasajero = pasajero.replace(/'/g, "\\'");
+            const escRuta = ruta.replace(/'/g, "\\'");
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td>${p.id}</td>
-                <td><strong>${pasajero}</strong></td>
+                <td><strong>${p.id}</strong></td>
+                <td><strong>${pasajero}</strong> <span style="font-size:12px; color:#64748B;">(${tipoPasajero})</span></td>
                 <td>${ruta}</td>
                 <td>${fechaViaje}</td>
-                <td>${p.asiento}</td>
-                <td>${this.formatCurrency(p.precio_pagado || 0)}</td>
+                <td><span style="display:inline-block; padding: 3px 8px; border-radius: 4px; background:#EEF2FF; color:#3730A3; font-weight:700;">#${p.asiento}</span></td>
+                <td style="font-weight:700; color:#10B981;">${this.formatCurrency(p.precio_pagado || 0)}</td>
                 <td>
-                    <button class="btn-primary" style="padding: 5px 10px; font-size: 12px; background-color: #10b981; border: none; border-radius: 4px;" onclick="app.marcarBoletoPagadoCajero('${p.id}')">
-                        ${this.currentLang === 'en' ? 'Mark as Paid' : 'Marcar como Pagado'}
+                    <button class="btn-primary" style="padding: 6px 14px; font-size: 13px; font-weight: 700; background-color: #10B981; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;" 
+                            onclick="app.iniciarCobroBoletoPendiente('${p.id}', ${p.precio_pagado || 0}, '${escPasajero}', '${escRuta}', '${p.asiento}', '${tipoPasajero}')">
+                        💵 Cobrar en Ventanilla
                     </button>
                 </td>
             `;
             tbody.appendChild(tr);
         });
+    }
+
+    abrirModalCobro(descripcion, total) {
+        const modal = document.getElementById('modal-cobro-taquilla');
+        const descEl = document.getElementById('cobro-modal-descripcion');
+        const totalEl = document.getElementById('cobro-modal-total');
+        const recibidoInp = document.getElementById('cobro-monto-recibido');
+
+        if (descEl) descEl.textContent = descripcion;
+        if (totalEl) totalEl.textContent = `$${parseFloat(total || 0).toFixed(2)} MXN`;
+        if (recibidoInp) {
+            recibidoInp.value = '';
+            setTimeout(() => recibidoInp.focus(), 150);
+        }
+
+        this.calcularCambioCobro();
+
+        if (modal) {
+            modal.style.display = 'flex';
+        }
+    }
+
+    cerrarModalCobro() {
+        const modal = document.getElementById('modal-cobro-taquilla');
+        if (modal) modal.style.display = 'none';
+        const recibidoInp = document.getElementById('cobro-monto-recibido');
+        if (recibidoInp) recibidoInp.value = '';
+    }
+
+    setMontoRecibidoExacto() {
+        if (!this._operacionCobro) return;
+        const recibidoInp = document.getElementById('cobro-monto-recibido');
+        if (recibidoInp) {
+            recibidoInp.value = this._operacionCobro.total.toFixed(2);
+            this.calcularCambioCobro();
+        }
+    }
+
+    sumarMontoRecibido(monto) {
+        const recibidoInp = document.getElementById('cobro-monto-recibido');
+        if (recibidoInp) {
+            const actual = parseFloat(recibidoInp.value) || 0;
+            recibidoInp.value = (actual + monto).toFixed(2);
+            this.calcularCambioCobro();
+        }
+    }
+
+    setMontoRecibido(monto) {
+        const recibidoInp = document.getElementById('cobro-monto-recibido');
+        if (recibidoInp) {
+            recibidoInp.value = parseFloat(monto).toFixed(2);
+            this.calcularCambioCobro();
+        }
+    }
+
+    calcularCambioCobro() {
+        const total = this._operacionCobro ? parseFloat(this._operacionCobro.total || 0) : 0;
+        const recibidoInp = document.getElementById('cobro-monto-recibido');
+        const resultadoBox = document.getElementById('cobro-cambio-resultado');
+        const btnConfirmar = document.getElementById('btn-confirmar-cobro');
+
+        if (!resultadoBox || !btnConfirmar) return;
+
+        const rawVal = recibidoInp ? recibidoInp.value.trim() : '';
+        if (!rawVal || isNaN(parseFloat(rawVal))) {
+            resultadoBox.style.background = '#FEF3C7';
+            resultadoBox.style.color = '#92400E';
+            resultadoBox.style.border = '1px solid #FCD34D';
+            resultadoBox.innerHTML = '👉 Ingresa la cantidad en efectivo entregada por el cliente';
+            btnConfirmar.disabled = true;
+            btnConfirmar.style.opacity = '0.5';
+            btnConfirmar.style.cursor = 'not-allowed';
+            return;
+        }
+
+        const recibido = parseFloat(rawVal);
+        const diferencia = Math.round((recibido - total) * 100) / 100;
+
+        if (diferencia < 0) {
+            const faltante = Math.abs(diferencia).toFixed(2);
+            resultadoBox.style.background = '#FEE2E2';
+            resultadoBox.style.color = '#991B1B';
+            resultadoBox.style.border = '1px solid #FCA5A5';
+            resultadoBox.innerHTML = `⚠️ Dinero insuficiente: <strong>Faltan $${faltante} MXN</strong> para cubrir el total`;
+            btnConfirmar.disabled = true;
+            btnConfirmar.style.opacity = '0.5';
+            btnConfirmar.style.cursor = 'not-allowed';
+        } else {
+            const cambio = diferencia.toFixed(2);
+            const extra = (diferencia === 0) ? ' (Pago Exacto)' : '';
+            resultadoBox.style.background = '#DCFCE7';
+            resultadoBox.style.color = '#15803D';
+            resultadoBox.style.border = '1px solid #86EFAC';
+            resultadoBox.innerHTML = `💵 <strong>CAMBIO A ENTREGAR: $${cambio} MXN</strong>${extra}`;
+            btnConfirmar.disabled = false;
+            btnConfirmar.style.opacity = '1';
+            btnConfirmar.style.cursor = 'pointer';
+        }
+    }
+
+    async confirmarCobroTaquilla() {
+        if (!this._operacionCobro) return;
+
+        const recibidoInp = document.getElementById('cobro-monto-recibido');
+        const recibido = parseFloat(recibidoInp ? recibidoInp.value : 0) || 0;
+        const total = parseFloat(this._operacionCobro.total || 0);
+
+        if (recibido < total) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'error', title: 'Monto insuficiente', text: 'El efectivo recibido debe ser igual o mayor al total a cobrar.' });
+            } else {
+                alert('El efectivo recibido debe ser igual o mayor al total a cobrar.');
+            }
+            return;
+        }
+
+        const cambio = Math.max(0, Math.round((recibido - total) * 100) / 100);
+        let ticketData = null;
+
+        try {
+            if (this._operacionCobro.tipo === 'venta_directa') {
+                const op = this._operacionCobro;
+                const trip = op.trip || {};
+                const origAb = (trip.rutas?.origen || 'MEX').substring(0, 3).toUpperCase();
+                const destAb = (trip.rutas?.destino || 'OAX').substring(0, 3).toUpperCase();
+                const datePart = (trip.fecha_salida || '').replace(/-/g, '');
+                const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+                const folioId = `HLCN-TAQ-${origAb}${destAb}-${datePart}-A${op.asiento}-${randomSuffix}`;
+
+                // 1. Insertar en boletos
+                const boletoData = {
+                    id: folioId,
+                    viaje_id: parseInt(op.viajeId, 10),
+                    usuario_id: 1, // Usuario general de taquilla
+                    asiento: parseInt(op.asiento, 10),
+                    estado: 'Pagado',
+                    precio_pagado: op.total,
+                    nombre_pasajero: op.nombre,
+                    ApellidoP: op.apP,
+                    ApellidoM: op.apM,
+                    tipo_pasajero: op.tipoPasajero
+                };
+
+                const { error: insErr } = await supabaseClient.from('boletos').insert([boletoData]);
+                if (insErr) {
+                    console.warn("Aviso al guardar con nombres detallados, intentando estructura simple:", insErr);
+                    // Fallback si ciertas columnas no existen en la tabla boletos
+                    const { error: insSimpleErr } = await supabaseClient.from('boletos').insert([{
+                        id: folioId,
+                        viaje_id: parseInt(op.viajeId, 10),
+                        usuario_id: 1,
+                        asiento: parseInt(op.asiento, 10),
+                        estado: 'Pagado',
+                        precio_pagado: op.total
+                    }]);
+                    if (insSimpleErr) throw insSimpleErr;
+                }
+
+                // 2. Marcar asiento en tabla 'asientos'
+                try {
+                    const { data: seatRows } = await supabaseClient
+                        .from('asientos')
+                        .select('id')
+                        .eq('viaje_id', op.viajeId)
+                        .eq('numero_asiento', op.asiento)
+                        .limit(1);
+
+                    if (seatRows && seatRows.length > 0) {
+                        await supabaseClient.from('asientos').update({ estado: 'Ocupado' }).eq('id', seatRows[0].id);
+                    } else {
+                        await supabaseClient.from('asientos').insert([{ viaje_id: op.viajeId, numero_asiento: op.asiento, estado: 'Ocupado' }]);
+                    }
+                } catch (eAs) {
+                    console.warn("[Asientos] Fallback taquilla:", eAs);
+                }
+
+                // 3. Registrar en tabla 'ordenes_pago'
+                try {
+                    await supabaseClient.from('ordenes_pago').insert([{
+                        usuario_id: 1,
+                        monto_total: op.total,
+                        metodo_pago: 'Efectivo en Ventanilla',
+                        estado: 'Pagado',
+                        fecha_creacion: new Date().toISOString()
+                    }]);
+                } catch (eOrd) {
+                    console.warn("[Ordenes de Pago] Fallback taquilla:", eOrd);
+                }
+
+                // 4. Bitácora
+                await this.registrarBitacora(
+                    'VENTA_TAQUILLA',
+                    'boletos',
+                    `Venta en ventanilla boleto #${folioId} por $${op.total} MXN. Recibido: $${recibido}, Cambio: $${cambio}`
+                );
+
+                ticketData = {
+                    folio: folioId,
+                    origen: trip.rutas?.origen || 'Origen',
+                    destino: trip.rutas?.destino || 'Destino',
+                    fecha_salida: trip.fecha_salida || '-',
+                    hora_salida: trip.hora_salida || 'Según itinerario',
+                    unidad: trip.unidades?.numero_eco ? `Eco #${trip.unidades.numero_eco} (${trip.unidades.placa || ''})` : 'Autobús Halcón',
+                    pasajero: op.pasajeroNombre,
+                    tipo_pasajero: op.tipoPasajero,
+                    asiento: op.asiento,
+                    subtotal: op.subtotal,
+                    descuento: op.descuento,
+                    total: op.total,
+                    recibido: recibido,
+                    cambio: cambio
+                };
+
+            } else if (this._operacionCobro.tipo === 'cobro_pendiente') {
+                const op = this._operacionCobro;
+                const { error: updErr } = await supabaseClient
+                    .from('boletos')
+                    .update({ estado: 'Pagado' })
+                    .eq('id', op.boletoId);
+
+                if (updErr) throw updErr;
+
+                // Bitácora
+                await this.registrarBitacora(
+                    'COBRO_TAQUILLA',
+                    'boletos',
+                    `Cobro de reservación boleto #${op.boletoId} por $${op.total} MXN. Recibido: $${recibido}, Cambio: $${cambio}`
+                );
+
+                const rutaPartes = (op.ruta || '').split('➔');
+                ticketData = {
+                    folio: op.boletoId,
+                    origen: rutaPartes[0]?.trim() || 'Origen',
+                    destino: rutaPartes[1]?.trim() || 'Destino',
+                    fecha_salida: 'Programada',
+                    hora_salida: 'Según boleto',
+                    unidad: 'Autobús Halcón',
+                    pasajero: op.pasajero,
+                    tipo_pasajero: op.tipoPasajero,
+                    asiento: op.asiento,
+                    subtotal: op.subtotal,
+                    descuento: 0,
+                    total: op.total,
+                    recibido: recibido,
+                    cambio: cambio
+                };
+            }
+
+            // Cerrar modal de cobro
+            this.cerrarModalCobro();
+
+            // Mostrar el comprobante generado
+            if (ticketData) {
+                this.mostrarComprobanteTaquilla(ticketData);
+            }
+
+            // Notificación con SweetAlert
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Cobro Realizado!',
+                    html: `
+                        <div style="font-size: 15px; margin-top: 8px;">
+                            <div>Total cobrado: <strong>$${total.toFixed(2)} MXN</strong></div>
+                            <div>Efectivo recibido: <strong>$${recibido.toFixed(2)} MXN</strong></div>
+                            <div style="margin-top: 10px; padding: 10px; background: #DCFCE7; border-radius: 8px; color: #15803D; font-size: 18px; font-weight: 800;">
+                                Cambio a entregar: $${cambio.toFixed(2)} MXN
+                            </div>
+                        </div>
+                    `,
+                    confirmButtonText: 'Ver Comprobante',
+                    confirmButtonColor: '#10B981'
+                });
+            }
+
+            // Actualizar datos de la vista de cajero
+            await this.cargarDatosCajero();
+
+        } catch (err) {
+            console.error("Error al confirmar cobro en taquilla:", err);
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'error', title: 'Error al procesar cobro', text: err.message });
+            } else {
+                alert("Error al procesar el cobro: " + err.message);
+            }
+        }
+    }
+
+    mostrarComprobanteTaquilla(datos) {
+        const modal = document.getElementById('modal-comprobante-taquilla');
+        if (!modal) return;
+
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = val;
+        };
+
+        const now = new Date();
+        const fechaEmision = now.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }) + 
+                             ' ' + now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+
+        setVal('comp-folio', `FOLIO: ${datos.folio}`);
+        setVal('comp-fecha-emision', fechaEmision);
+        setVal('comp-expedidor', 'Taquilla Central - Ventanilla 1');
+        setVal('comp-ruta', `${datos.origen} ➔ ${datos.destino}`);
+        setVal('comp-salida', `${datos.fecha_salida} - ${datos.hora_salida}`);
+        setVal('comp-unidad', datos.unidad || 'Autobús Halcón');
+        setVal('comp-pasajero', datos.pasajero || 'Pasajero General');
+        setVal('comp-tipo-pasajero', datos.tipo_pasajero || 'Adulto');
+        setVal('comp-asiento', `#${datos.asiento}`);
+        setVal('comp-subtotal', `$${parseFloat(datos.subtotal || 0).toFixed(2)} MXN`);
+        setVal('comp-descuento', `-$${parseFloat(datos.descuento || 0).toFixed(2)} MXN`);
+        setVal('comp-total', `$${parseFloat(datos.total || 0).toFixed(2)} MXN`);
+        setVal('comp-recibido', `$${parseFloat(datos.recibido || 0).toFixed(2)} MXN`);
+        setVal('comp-cambio', `$${parseFloat(datos.cambio || 0).toFixed(2)} MXN`);
+
+        this._ultimoComprobanteFolio = datos.folio;
+        modal.style.display = 'flex';
+    }
+
+    cerrarModalComprobante() {
+        const modal = document.getElementById('modal-comprobante-taquilla');
+        if (modal) modal.style.display = 'none';
+        this.nuevaVentaTaquilla();
+    }
+
+    nuevaVentaTaquilla() {
+        const nomInp = document.getElementById('taquilla-pasajero-nombre');
+        const apPInp = document.getElementById('taquilla-pasajero-apP');
+        const apMInp = document.getElementById('taquilla-pasajero-apM');
+        const telInp = document.getElementById('taquilla-pasajero-tel');
+        const emailInp = document.getElementById('taquilla-pasajero-email');
+        const tipoSelect = document.getElementById('taquilla-pasajero-tipo');
+
+        if (nomInp) nomInp.value = '';
+        if (apPInp) apPInp.value = '';
+        if (apMInp) apMInp.value = '';
+        if (telInp) telInp.value = '';
+        if (emailInp) emailInp.value = '';
+        if (tipoSelect) tipoSelect.value = 'Adulto';
+
+        this.onTaquillaViajeChange();
+        this.switchTaquillaTab('venta');
+    }
+
+    imprimirComprobanteTaquilla() {
+        const printArea = document.getElementById('ticket-comprobante-print-area');
+        if (!printArea) return;
+
+        const printWin = window.open('', '_blank', 'width=600,height=750');
+        printWin.document.write(`
+            <!DOCTYPE html>
+            <html lang="es">
+            <head>
+                <meta charset="UTF-8">
+                <title>Comprobante Oficial de Taquilla - Halcón</title>
+                <style>
+                    body {
+                        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                        padding: 20px;
+                        margin: 0;
+                        background: #FFF;
+                        color: #1E293B;
+                    }
+                    .ticket-comprobante-card {
+                        border: 2px dashed #94A3B8;
+                        border-radius: 10px;
+                        padding: 20px;
+                        max-width: 440px;
+                        margin: 0 auto;
+                        box-sizing: border-box;
+                    }
+                    .ticket-comprobante-header {
+                        text-align: center;
+                        margin-bottom: 15px;
+                        border-bottom: 2px solid #2B3B70;
+                        padding-bottom: 12px;
+                    }
+                    .ticket-comprobante-row {
+                        display: flex;
+                        justify-content: space-between;
+                        margin-bottom: 8px;
+                        font-size: 13px;
+                    }
+                    .ticket-comprobante-divider {
+                        border-top: 1px dashed #CBD5E1;
+                        margin: 12px 0;
+                    }
+                    @media print {
+                        body { padding: 0; }
+                        .ticket-comprobante-card { border: 1px solid #000; }
+                    }
+                </style>
+            </head>
+            <body>
+                ${printArea.outerHTML}
+            </body>
+            </html>
+        `);
+        printWin.document.close();
+        printWin.focus();
+        setTimeout(() => {
+            printWin.print();
+            printWin.close();
+        }, 350);
+    }
+
+    async descargarComprobanteTaquillaPDF() {
+        const printArea = document.getElementById('ticket-comprobante-print-area');
+        if (!printArea) return;
+
+        if (typeof html2pdf === 'undefined') {
+            alert('Error: La librería de generación de PDF no está disponible.');
+            return;
+        }
+
+        const folio = this._ultimoComprobanteFolio || 'Comprobante';
+        const opt = {
+            margin:       0.3,
+            filename:     `Comprobante_Taquilla_${folio}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
+            jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+
+        try {
+            await html2pdf().set(opt).from(printArea).save();
+        } catch (err) {
+            console.error("Error al descargar PDF del comprobante:", err);
+            alert("Error al generar PDF: " + err.message);
+        }
     }
 
 
@@ -6550,6 +7286,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.notificarConductorLicencia = (id) => {
         if (app && app.notificarConductorLicencia) app.notificarConductorLicencia(id);
+    };
+
+    // Funciones globales para Taquilla y Ventanilla
+    window.switchTaquillaTab = (tab) => {
+        if (app && app.switchTaquillaTab) app.switchTaquillaTab(tab);
+    };
+    window.onTaquillaViajeChange = () => {
+        if (app && app.onTaquillaViajeChange) app.onTaquillaViajeChange();
+    };
+    window.actualizarResumenVentaTaquilla = () => {
+        if (app && app.actualizarResumenVentaTaquilla) app.actualizarResumenVentaTaquilla();
+    };
+    window.iniciarCobroVentaDirecta = () => {
+        if (app && app.iniciarCobroVentaDirecta) app.iniciarCobroVentaDirecta();
+    };
+    window.iniciarCobroBoletoPendiente = (id, precio, pasajero, ruta, asiento, tipoPasajero) => {
+        if (app && app.iniciarCobroBoletoPendiente) app.iniciarCobroBoletoPendiente(id, precio, pasajero, ruta, asiento, tipoPasajero);
+    };
+    window.abrirModalCobro = (desc, total) => {
+        if (app && app.abrirModalCobro) app.abrirModalCobro(desc, total);
+    };
+    window.cerrarModalCobro = () => {
+        if (app && app.cerrarModalCobro) app.cerrarModalCobro();
+    };
+    window.setMontoRecibidoExacto = () => {
+        if (app && app.setMontoRecibidoExacto) app.setMontoRecibidoExacto();
+    };
+    window.sumarMontoRecibido = (monto) => {
+        if (app && app.sumarMontoRecibido) app.sumarMontoRecibido(monto);
+    };
+    window.setMontoRecibido = (monto) => {
+        if (app && app.setMontoRecibido) app.setMontoRecibido(monto);
+    };
+    window.calcularCambioCobro = () => {
+        if (app && app.calcularCambioCobro) app.calcularCambioCobro();
+    };
+    window.confirmarCobroTaquilla = () => {
+        if (app && app.confirmarCobroTaquilla) app.confirmarCobroTaquilla();
+    };
+    window.mostrarComprobanteTaquilla = (datos) => {
+        if (app && app.mostrarComprobanteTaquilla) app.mostrarComprobanteTaquilla(datos);
+    };
+    window.cerrarModalComprobante = () => {
+        if (app && app.cerrarModalComprobante) app.cerrarModalComprobante();
+    };
+    window.nuevaVentaTaquilla = () => {
+        if (app && app.nuevaVentaTaquilla) app.nuevaVentaTaquilla();
+    };
+    window.imprimirComprobanteTaquilla = () => {
+        if (app && app.imprimirComprobanteTaquilla) app.imprimirComprobanteTaquilla();
+    };
+    window.descargarComprobanteTaquillaPDF = () => {
+        if (app && app.descargarComprobanteTaquillaPDF) app.descargarComprobanteTaquillaPDF();
     };
 });
 

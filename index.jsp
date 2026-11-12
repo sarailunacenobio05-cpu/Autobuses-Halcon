@@ -41,6 +41,9 @@
     <meta name="description" content="Encuentra boletos de autobús seguros para tu próximo viaje con Halcón.">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="index.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
@@ -832,30 +835,318 @@
         <!-- CAJERO VIEW -->
         <div id="cajero-view" class="view">
             <div class="container">
-                <div class="view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
-                    <h2 class="view-title" style="margin: 0;">Panel de Caja (Taquilla)</h2>
-                </div>
-                
-                <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-light);">
-                    <h3 style="margin-top: 0; margin-bottom: 1.5rem; color: var(--primary); font-weight: 700;">Aprobación de Boletos en Taquilla</h3>
-                    <div class="results-table-container">
-                        <table class="results-table">
-                            <thead>
-                                <tr>
-                                    <th>ID Boleto</th>
-                                    <th>Pasajero</th>
-                                    <th>Ruta</th>
-                                    <th>Fecha Viaje</th>
-                                    <th>Asiento</th>
-                                    <th>Precio</th>
-                                    <th>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="cajero-table-body">
-                                <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando boletos pendientes de pago...</td></tr>
-                            </tbody>
-                        </table>
+                <div class="view-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                    <div>
+                        <h2 class="view-title" style="margin: 0;">Panel de Taquilla</h2>
+                        <p style="margin: 4px 0 0; color: var(--text-gray); font-size: 14px;">Venta directa de boletos y cobro en efectivo en ventanilla</p>
                     </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button id="btn-tab-taquilla-venta" class="taquilla-tab-btn active" onclick="app.switchTaquillaTab('venta')">
+                            🎟️ Venta en Ventanilla
+                        </button>
+                        <button id="btn-tab-taquilla-pendientes" class="taquilla-tab-btn" onclick="app.switchTaquillaTab('pendientes')">
+                            📋 Boletos Pendientes de Cobro (<span id="cajero-pendientes-count">0</span>)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 1: VENTA DE BOLETOS EN VENTANILLA (POS) -->
+                <div id="taquilla-subtab-venta" class="taquilla-subtab">
+                    <div class="taquilla-pos-container">
+                        <!-- Formulario de Selección y Pasajero -->
+                        <div class="taquilla-card">
+                            <h3 style="margin-top: 0; margin-bottom: 1.25rem; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 8px;">
+                                <span>🚌</span> Paso 1: Seleccionar Viaje y Asiento
+                            </h3>
+                            
+                            <div class="input-group-auth" style="margin-bottom: 16px;">
+                                <label style="font-weight: 600; color: #1E293B;">Seleccionar Viaje Disponible</label>
+                                <select id="taquilla-viaje-select" style="width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; color: var(--text-main); font-weight: 600; background: white;" onchange="app.onTaquillaViajeChange()">
+                                    <option value="" disabled selected>Cargando viajes disponibles...</option>
+                                </select>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+                                <div class="input-group-auth">
+                                    <label style="font-weight: 600; color: #1E293B;">Asiento Disponible</label>
+                                    <select id="taquilla-asiento-select" style="width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; color: var(--text-main); font-weight: 700; background: white;" onchange="app.actualizarResumenVentaTaquilla()">
+                                        <option value="" disabled selected>Elige un viaje primero</option>
+                                    </select>
+                                </div>
+                                <div class="input-group-auth">
+                                    <label style="font-weight: 600; color: #1E293B;">Tipo de Pasajero</label>
+                                    <select id="taquilla-pasajero-tipo" style="width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; color: var(--text-main); font-weight: 600; background: white;" onchange="app.actualizarResumenVentaTaquilla()">
+                                        <option value="Adulto">Adulto (Tarifa regular)</option>
+                                        <option value="Estudiante">Estudiante (-50% Descuento)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <h3 style="margin-top: 1.5rem; margin-bottom: 1.25rem; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 8px;">
+                                <span>👤</span> Paso 2: Datos del Pasajero
+                            </h3>
+
+                            <div class="input-group-auth" style="margin-bottom: 14px;">
+                                <label style="font-weight: 600; color: #1E293B;">Nombre(s) del Pasajero *</label>
+                                <input type="text" id="taquilla-pasajero-nombre" required placeholder="Ej. Juan Carlos" oninput="app.actualizarResumenVentaTaquilla()">
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+                                <div class="input-group-auth">
+                                    <label style="font-weight: 600; color: #1E293B;">Apellido Paterno *</label>
+                                    <input type="text" id="taquilla-pasajero-apP" required placeholder="Ej. Pérez" oninput="app.actualizarResumenVentaTaquilla()">
+                                </div>
+                                <div class="input-group-auth">
+                                    <label style="font-weight: 600; color: #1E293B;">Apellido Materno</label>
+                                    <input type="text" id="taquilla-pasajero-apM" placeholder="Ej. Gómez" oninput="app.actualizarResumenVentaTaquilla()">
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                                <div class="input-group-auth">
+                                    <label style="font-weight: 600; color: #1E293B;">Teléfono de Contacto</label>
+                                    <input type="tel" id="taquilla-pasajero-tel" maxlength="10" placeholder="10 dígitos (opcional)">
+                                </div>
+                                <div class="input-group-auth">
+                                    <label style="font-weight: 600; color: #1E293B;">Correo (Opcional)</label>
+                                    <input type="email" id="taquilla-pasajero-email" placeholder="Para envío digital">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card de Resumen Financiero y Botón de Cobro -->
+                        <div class="taquilla-card" style="border: 2px solid var(--border);">
+                            <h3 style="margin-top: 0; margin-bottom: 1rem; color: var(--primary); font-weight: 700; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
+                                🧾 Resumen de Venta
+                            </h3>
+
+                            <div style="background: #F8FAFC; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+                                <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+                                    <span style="color: #64748B;">Ruta:</span>
+                                    <strong id="taquilla-resumen-ruta" style="color: #1E293B;">Selecciona viaje</strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+                                    <span style="color: #64748B;">Fecha y Hora:</span>
+                                    <strong id="taquilla-resumen-fecha" style="color: #1E293B;">-</strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+                                    <span style="color: #64748B;">Autobús:</span>
+                                    <strong id="taquilla-resumen-unidad" style="color: #1E293B;">-</strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+                                    <span style="color: #64748B;">Pasajero:</span>
+                                    <strong id="taquilla-resumen-pasajero" style="color: #1E293B;">-</strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                                    <span style="color: #64748B;">Asiento:</span>
+                                    <strong id="taquilla-resumen-asiento" style="color: #2B3B70; font-size: 15px;">-</strong>
+                                </div>
+                            </div>
+
+                            <div style="border-top: 1px dashed #CBD5E1; padding-top: 12px; margin-bottom: 16px;">
+                                <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px;">
+                                    <span style="color: #64748B;">Tarifa Base:</span>
+                                    <span id="taquilla-resumen-precio-base" style="font-weight: 600;">$0.00</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px;">
+                                    <span style="color: #64748B;">Descuento (Estudiante):</span>
+                                    <span id="taquilla-resumen-descuento" style="font-weight: 600; color: #10B981;">-$0.00</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; color: #2B3B70; margin-top: 10px; padding-top: 10px; border-top: 2px solid #E2E8F0;">
+                                    <span>TOTAL:</span>
+                                    <span id="taquilla-resumen-total">$0.00</span>
+                                </div>
+                            </div>
+
+                            <button type="button" class="btn-primary" style="width: 100%; padding: 14px; font-size: 16px; font-weight: 700; background: #10B981; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="app.iniciarCobroVentaDirecta()">
+                                💵 Cobrar en Ventanilla
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 2: BOLETOS PENDIENTES DE PAGO EN EFECTIVO -->
+                <div id="taquilla-subtab-pendientes" class="taquilla-subtab" style="display: none;">
+                    <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-light);">
+                        <h3 style="margin-top: 0; margin-bottom: 1.5rem; color: var(--primary); font-weight: 700;">Aprobación de Boletos Reservados (Cobro en Efectivo)</h3>
+                        <div class="results-table-container">
+                            <table class="results-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID Boleto</th>
+                                        <th>Pasajero</th>
+                                        <th>Ruta</th>
+                                        <th>Fecha Viaje</th>
+                                        <th>Asiento</th>
+                                        <th>Precio</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cajero-table-body">
+                                    <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando boletos pendientes de pago...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL DE COBRO EN TAQUILLA -->
+        <div id="modal-cobro-taquilla" class="admin-modal" style="display: none;">
+            <div class="admin-modal-content" style="max-width: 480px; padding: 24px;">
+                <div class="admin-modal-header" style="border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px;">
+                    <h3 style="margin: 0; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 8px;">
+                        <span>💵</span> Cobro en Efectivo - Ventanilla
+                    </h3>
+                    <span class="admin-modal-close" onclick="app.cerrarModalCobro()">&times;</span>
+                </div>
+
+                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
+                    <div style="font-size: 13px; color: #64748B; margin-bottom: 4px;">Detalle del Boleto:</div>
+                    <div id="cobro-modal-descripcion" style="font-weight: 700; color: #1E293B; font-size: 14px;">-</div>
+                </div>
+
+                <!-- Monto a Cobrar -->
+                <div style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 16px; text-align: center; margin-bottom: 18px;">
+                    <div style="font-size: 13px; font-weight: 700; color: #1E40AF; text-transform: uppercase; letter-spacing: 0.5px;">Monto Total a Cobrar</div>
+                    <div id="cobro-modal-total" style="font-size: 38px; font-weight: 800; color: #1E3A8A; line-height: 1.1; margin-top: 4px;">$0.00</div>
+                </div>
+
+                <!-- Campo Dinero Recibido -->
+                <div style="margin-bottom: 14px;">
+                    <label style="font-weight: 700; color: #1E293B; font-size: 14px; display: block; margin-bottom: 6px;">Dinero en Efectivo Recibido (Paga con):</label>
+                    <div style="position: relative;">
+                        <span style="position: absolute; left: 14px; top: 10px; font-size: 20px; font-weight: 800; color: #64748B;">$</span>
+                        <input type="number" id="cobro-monto-recibido" step="any" min="0" placeholder="0.00" 
+                               style="width: 100%; padding: 10px 14px 10px 32px; font-size: 22px; font-weight: 800; color: #1E293B; border: 2px solid #CBD5E1; border-radius: 8px; outline: none; box-sizing: border-box;"
+                               oninput="app.calcularCambioCobro()">
+                    </div>
+                </div>
+
+                <!-- Botones rápidos de denominación -->
+                <div style="margin-bottom: 16px;">
+                    <div style="font-size: 12px; color: #64748B; margin-bottom: 6px; font-weight: 600;">Billetes rápidos:</div>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <button type="button" class="quick-money-btn" onclick="app.setMontoRecibidoExacto()">Exacto</button>
+                        <button type="button" class="quick-money-btn" onclick="app.sumarMontoRecibido(50)">+$50</button>
+                        <button type="button" class="quick-money-btn" onclick="app.sumarMontoRecibido(100)">+$100</button>
+                        <button type="button" class="quick-money-btn" onclick="app.sumarMontoRecibido(200)">+$200</button>
+                        <button type="button" class="quick-money-btn" onclick="app.setMontoRecibido(500)">$500</button>
+                        <button type="button" class="quick-money-btn" onclick="app.setMontoRecibido(1000)">$1000</button>
+                    </div>
+                </div>
+
+                <!-- Resultado de la Operación Matemática (Cambio o Faltante) -->
+                <div id="cobro-cambio-resultado" style="padding: 14px; border-radius: 8px; text-align: center; font-weight: 700; font-size: 16px; margin-bottom: 20px; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D;">
+                    Ingresa el efectivo recibido
+                </div>
+
+                <!-- Botones de Acción -->
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" id="btn-confirmar-cobro" class="btn-primary" style="flex: 1.5; padding: 12px; font-size: 15px; font-weight: 700; background: #10B981; border-radius: 8px; opacity: 0.5; cursor: not-allowed;" disabled onclick="app.confirmarCobroTaquilla()">
+                        ✅ Aceptar y Emitir Comprobante
+                    </button>
+                    <button type="button" class="btn-back" style="flex: 1; padding: 12px;" onclick="app.cerrarModalCobro()">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL DE COMPROBANTE DE VENTA EN TAQUILLA -->
+        <div id="modal-comprobante-taquilla" class="admin-modal" style="display: none;">
+            <div class="admin-modal-content" style="max-width: 540px; padding: 24px;">
+                <div class="admin-modal-header" style="border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 16px;">
+                    <h3 style="margin: 0; color: var(--primary); font-weight: 700;">Comprobante de Venta en Taquilla</h3>
+                    <span class="admin-modal-close" onclick="app.cerrarModalComprobante()">&times;</span>
+                </div>
+
+                <!-- Ticket Imprimible -->
+                <div id="ticket-comprobante-print-area" class="ticket-comprobante-card">
+                    <div class="ticket-comprobante-header">
+                        <div style="font-size: 18px; font-weight: 800; color: #2B3B70; letter-spacing: 0.5px;">AUTOBUSES HALCÓN S.A. DE C.V.</div>
+                        <div style="font-size: 12px; color: #64748B; margin-top: 2px;">Comprobante Oficial de Viaje y Pago en Ventanilla</div>
+                        <div id="comp-folio" style="font-size: 12px; font-weight: 700; color: #0284C7; margin-top: 4px;">FOLIO: HAL-TAQ-0000</div>
+                    </div>
+
+                    <div class="ticket-comprobante-row">
+                        <span style="color: #64748B;">Fecha de Emisión:</span>
+                        <strong id="comp-fecha-emision">-</strong>
+                    </div>
+                    <div class="ticket-comprobante-row">
+                        <span style="color: #64748B;">Taquilla / Expedidor:</span>
+                        <strong id="comp-expedidor">Taquilla Central - Ventanilla 1</strong>
+                    </div>
+
+                    <div class="ticket-comprobante-divider"></div>
+
+                    <div style="background: #F8FAFC; border-radius: 6px; padding: 10px; margin-bottom: 12px;">
+                        <div style="font-size: 12px; color: #64748B; font-weight: 700; text-transform: uppercase;">Detalle del Servicio</div>
+                        <div id="comp-ruta" style="font-size: 15px; font-weight: 800; color: #1E293B; margin-top: 4px;">-</div>
+                        <div style="display: flex; justify-content: space-between; font-size: 13px; margin-top: 4px;">
+                            <span>Salida: <strong id="comp-salida">-</strong></span>
+                            <span>Unidad: <strong id="comp-unidad">-</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="ticket-comprobante-row">
+                        <span style="color: #64748B;">Pasajero:</span>
+                        <strong id="comp-pasajero">-</strong>
+                    </div>
+                    <div class="ticket-comprobante-row">
+                        <span style="color: #64748B;">Tipo de Tarifa:</span>
+                        <strong id="comp-tipo-pasajero">Adulto</strong>
+                    </div>
+                    <div class="ticket-comprobante-row">
+                        <span style="color: #64748B;">Asiento Asignado:</span>
+                        <strong id="comp-asiento" style="font-size: 16px; color: #2B3B70;">#-</strong>
+                    </div>
+
+                    <div class="ticket-comprobante-divider"></div>
+
+                    <div class="ticket-comprobante-row" style="font-size: 14px;">
+                        <span>Tarifa / Precio:</span>
+                        <span id="comp-subtotal">$0.00</span>
+                    </div>
+                    <div class="ticket-comprobante-row" style="font-size: 14px; color: #166534;">
+                        <span>Descuento:</span>
+                        <span id="comp-descuento">-$0.00</span>
+                    </div>
+                    <div class="ticket-comprobante-row" style="font-size: 16px; font-weight: 800; color: #2B3B70; border-top: 1px solid #E2E8F0; padding-top: 6px; margin-top: 6px;">
+                        <span>TOTAL PAGADO:</span>
+                        <span id="comp-total">$0.00</span>
+                    </div>
+                    <div class="ticket-comprobante-row" style="font-size: 14px; margin-top: 4px;">
+                        <span>Efectivo Recibido:</span>
+                        <strong id="comp-recibido">$0.00</strong>
+                    </div>
+                    <div class="ticket-comprobante-row" style="font-size: 15px; font-weight: 800; color: #15803D;">
+                        <span>CAMBIO ENTREGADO:</span>
+                        <span id="comp-cambio">$0.00</span>
+                    </div>
+
+                    <div class="ticket-comprobante-divider"></div>
+
+                    <div style="font-size: 11px; color: #64748B; text-align: center; line-height: 1.4;">
+                        ⏱️ <strong>Política de cancelación:</strong> Toda cancelación o reembolso debe tramitarse en taquilla con un mínimo de <strong>2 horas de anticipación</strong> a la salida del autobús presentado este comprobante.
+                    </div>
+                    <div style="text-align: center; margin-top: 10px; font-family: monospace; letter-spacing: 4px; color: #94A3B8; font-size: 14px;">
+                        ||||| |||| |||||| ||||| |||||||
+                    </div>
+                </div>
+
+                <!-- Botones de Acción -->
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button type="button" class="btn-primary" style="flex: 1; padding: 12px; font-weight: 700; background: #2B3B70; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.imprimirComprobanteTaquilla()">
+                        🖨️ Imprimir
+                    </button>
+                    <button type="button" class="btn-secondary" style="flex: 1; padding: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.descargarComprobanteTaquillaPDF()">
+                        📄 Descargar PDF
+                    </button>
+                    <button type="button" class="btn-back" style="flex: 1; padding: 12px;" onclick="app.cerrarModalComprobante()">
+                        Nueva Venta
+                    </button>
                 </div>
             </div>
         </div>
