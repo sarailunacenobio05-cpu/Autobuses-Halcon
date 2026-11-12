@@ -34,6 +34,58 @@ async function probarConexion() {
 
 
 
+// ── SweetAlert2 Notification Helper & Global Alert Override ────────────────
+function mostrarSweetAlert(icon, title, text, timer = null) {
+    if (typeof Swal !== 'undefined') {
+        return Swal.fire({
+            icon: icon || 'info',
+            title: title || '',
+            text: text || '',
+            confirmButtonColor: '#2B3B70',
+            confirmButtonText: 'Aceptar',
+            timer: timer,
+            timerProgressBar: Boolean(timer)
+        });
+    } else {
+        alert(title ? `${title}: ${text}` : text);
+        return Promise.resolve();
+    }
+}
+
+if (typeof window !== 'undefined') {
+    const _originalAlert = window.alert;
+    window.alert = function(msg) {
+        if (typeof Swal !== 'undefined') {
+            const str = String(msg ?? '');
+            const lower = str.toLowerCase();
+            let icon = 'info';
+            let title = 'Notificación';
+
+            if (lower.includes('error') || lower.includes('falló') || lower.includes('fallo') || lower.includes('incorrect') || lower.includes('denegado') || lower.includes('no disponible')) {
+                icon = 'error';
+                title = 'Error';
+            } else if (lower.includes('bienvenido') || lower.includes('welcome') || lower.includes('éxito') || lower.includes('exitosamente') || lower.includes('creada') || lower.includes('🎉') || lower.includes('✅') || lower.includes('actualizado') || lower.includes('registrado')) {
+                icon = 'success';
+                title = '¡Éxito!';
+            } else if (lower.includes('por favor') || lower.includes('atención') || lower.includes('restringido') || lower.includes('límite') || lower.includes('inválid') || lower.includes('no puede') || lower.includes('debe')) {
+                icon = 'warning';
+                title = 'Atención';
+            }
+
+            Swal.fire({
+                icon: icon,
+                title: title,
+                text: str,
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
+        } else if (_originalAlert) {
+            _originalAlert(msg);
+        }
+    };
+}
+// ─────────────────────────────────────────────────────────────────────────
+
 // Asegúrate de que al final de tu archivo se esté instanciando la clase, algo como:
 // const app = new AppState();
 class AppState {
@@ -329,25 +381,43 @@ class AppState {
         const password = passwordEl ? passwordEl.value : '';
 
         if (!nombre || !email || !password) {
-            alert(this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.');
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Missing Fields' : 'Campos Incompletos',
+                text: this.currentLang === 'en' ? 'Please fill in required fields.' : 'Por favor llene los campos obligatorios.',
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             return;
         }
 
         // 1. Nombre Completo: no emojis, no caracteres raros (solo letras, espacios, acentos)
         const nameRegex = /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s]+$/;
         if (!nameRegex.test(nombre)) {
-            alert(this.currentLang === 'en'
-                ? 'Please enter a valid name (only letters and spaces, no emojis or special characters).'
-                : 'Por favor, ingresa un nombre válido (solo letras y espacios, sin emojis ni caracteres especiales).');
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Invalid Name' : 'Nombre Inválido',
+                text: this.currentLang === 'en'
+                    ? 'Please enter a valid name (only letters and spaces, no emojis or special characters).'
+                    : 'Por favor, ingresa un nombre válido (solo letras y espacios, sin emojis ni caracteres especiales).',
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             return;
         }
 
         // 2. Correo Electrónico: validación estricta de formato
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(email)) {
-            alert(this.currentLang === 'en'
-                ? 'Please enter a valid email address.'
-                : 'Por favor, ingresa un correo electrónico válido (ejemplo@correo.com).');
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Invalid Email' : 'Correo Inválido',
+                text: this.currentLang === 'en'
+                    ? 'Please enter a valid email address.'
+                    : 'Por favor, ingresa un correo electrónico válido (ejemplo@correo.com).',
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             return;
         }
 
@@ -355,9 +425,15 @@ class AppState {
         if (telefono) {
             const phoneRegex = /^\d{10}$/;
             if (!phoneRegex.test(telefono)) {
-                alert(this.currentLang === 'en'
-                    ? 'Please enter a valid 10-digit phone number.'
-                    : 'Por favor, ingresa un número de teléfono válido de 10 dígitos.');
+                Swal.fire({
+                    icon: 'warning',
+                    title: this.currentLang === 'en' ? 'Invalid Phone' : 'Teléfono Inválido',
+                    text: this.currentLang === 'en'
+                        ? 'Please enter a valid 10-digit phone number.'
+                        : 'Por favor, ingresa un número de teléfono válido de 10 dígitos.',
+                    confirmButtonColor: '#2B3B70',
+                    confirmButtonText: 'Aceptar'
+                });
                 return;
             }
         }
@@ -368,9 +444,15 @@ class AppState {
             const birthYear = parseInt(parts[0], 10);
             const currentYear = new Date().getFullYear();
             if (isNaN(birthYear) || birthYear <= 1900 || birthYear > currentYear) {
-                alert(this.currentLang === 'en'
-                    ? 'Please enter a valid birthdate (years after 1900).'
-                    : 'Por favor, ingresa una fecha de nacimiento válida (años después de 1900).');
+                Swal.fire({
+                    icon: 'warning',
+                    title: this.currentLang === 'en' ? 'Invalid Birthdate' : 'Fecha Inválida',
+                    text: this.currentLang === 'en'
+                        ? 'Please enter a valid birthdate (years after 1900).'
+                        : 'Por favor, ingresa una fecha de nacimiento válida (años después de 1900).',
+                    confirmButtonColor: '#2B3B70',
+                    confirmButtonText: 'Aceptar'
+                });
                 return;
             }
         }
@@ -388,15 +470,27 @@ class AppState {
             const hasSameName = existingUser.some(u => u.nombre.toLowerCase() === nombre.toLowerCase());
 
             if (hasSameEmail) {
-                alert(this.currentLang === 'en'
-                    ? 'The email address is already registered.'
-                    : 'El correo electrónico ya está registrado.');
+                Swal.fire({
+                    icon: 'warning',
+                    title: this.currentLang === 'en' ? 'Email Registered' : 'Correo Registrado',
+                    text: this.currentLang === 'en'
+                        ? 'The email address is already registered.'
+                        : 'El correo electrónico ya está registrado en el sistema.',
+                    confirmButtonColor: '#2B3B70',
+                    confirmButtonText: 'Aceptar'
+                });
                 return;
             }
             if (hasSameName) {
-                alert(this.currentLang === 'en'
-                    ? 'The name is already registered.'
-                    : 'El nombre ya está registrado.');
+                Swal.fire({
+                    icon: 'warning',
+                    title: this.currentLang === 'en' ? 'Name Registered' : 'Nombre Registrado',
+                    text: this.currentLang === 'en'
+                        ? 'The name is already registered.'
+                        : 'El nombre ya está registrado en el sistema.',
+                    confirmButtonColor: '#2B3B70',
+                    confirmButtonText: 'Aceptar'
+                });
                 return;
             }
         }
@@ -419,7 +513,13 @@ class AppState {
 
             if (error) {
                 console.error("❌ Error al registrar en Supabase:", error);
-                alert(this.currentLang === 'en' ? 'Error creating account: ' + error.message : 'Error al crear la cuenta: ' + error.message);
+                Swal.fire({
+                    icon: 'error',
+                    title: this.currentLang === 'en' ? 'Registration Error' : 'Error al registrar',
+                    text: this.currentLang === 'en' ? 'Error creating account: ' + error.message : 'Error al crear la cuenta: ' + error.message,
+                    confirmButtonColor: '#2B3B70',
+                    confirmButtonText: 'Aceptar'
+                });
             } else {
                 console.log("🎉 Usuario registrado exitosamente:", data);
                 
@@ -441,7 +541,15 @@ class AppState {
                 this.isLoggedIn = true;
                 this.toggleNavForLogin(true);
 
-                alert(this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!');
+                Swal.fire({
+                    icon: 'success',
+                    title: this.currentLang === 'en' ? 'Account Created!' : '¡Cuenta Creada!',
+                    text: this.currentLang === 'en' ? 'Account created successfully!' : '¡Cuenta creada exitosamente!',
+                    confirmButtonColor: '#2B3B70',
+                    confirmButtonText: 'Aceptar',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
 
                 if (this.pendingSearch) {
                     this.pendingSearch = false;
@@ -453,7 +561,13 @@ class AppState {
             }
         } catch (e) {
             console.error("❌ Error inesperado al guardar:", e);
-            alert("Error: " + e.message);
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: "Error: " + e.message,
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
         }
     }
  async handleLogin() {
@@ -465,7 +579,13 @@ class AppState {
      const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
  
      if (email === '' || password === '') {
-         alert(this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.');
+         Swal.fire({
+             icon: 'warning',
+             title: this.currentLang === 'en' ? 'Required Fields' : 'Campos requeridos',
+             text: this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.',
+             confirmButtonColor: '#2B3B70',
+             confirmButtonText: 'Aceptar'
+         });
          return;
      }
  
@@ -483,7 +603,15 @@ class AppState {
          if (cajeroLink) cajeroLink.style.display = 'none';
          if (monitoreoLink) monitoreoLink.style.display = 'inline-block';
          this.toggleNavForLogin(true);
-         alert(this.currentLang === 'en' ? 'Welcome Admin! Access granted.' : '¡Bienvenido Administrador! Acceso concedido al panel.');
+         Swal.fire({
+             icon: 'success',
+             title: this.currentLang === 'en' ? 'Welcome Admin!' : '¡Bienvenido Administrador!',
+             text: this.currentLang === 'en' ? 'Access granted to the control panel.' : 'Acceso concedido al panel administrativo.',
+             confirmButtonColor: '#2B3B70',
+             confirmButtonText: 'Aceptar',
+             timer: 2000,
+             showConfirmButton: false
+         });
          
          // Limpiamos los campos tras iniciar sesión con éxito
          if (emailInput) emailInput.value = '';
@@ -508,7 +636,13 @@ class AppState {
          console.log("🔍 Diagnóstico - Datos:", data, "Error:", error);
  
          if (error || !data || data.length === 0) {
-             alert(this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.');
+             Swal.fire({
+                 icon: 'error',
+                 title: this.currentLang === 'en' ? 'Access Denied' : 'Acceso Denegado',
+                 text: this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.',
+                 confirmButtonColor: '#2B3B70',
+                 confirmButtonText: 'Aceptar'
+             });
          } else {
              const usuarioLogueado = data[0];
              // --- LIMPIEZA Y SOBREESCRITURA ---
@@ -536,7 +670,15 @@ class AppState {
              }
              
              this.toggleNavForLogin(true);
-             alert(this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!');
+             Swal.fire({
+                 icon: 'success',
+                 title: this.currentLang === 'en' ? 'Welcome ' + usuarioLogueado.nombre + '!' : '¡Bienvenido ' + usuarioLogueado.nombre + '!',
+                 text: this.currentLang === 'en' ? 'Login successful.' : 'Inicio de sesión exitoso.',
+                 confirmButtonColor: '#2B3B70',
+                 confirmButtonText: 'Aceptar',
+                 timer: 2000,
+                 showConfirmButton: false
+             });
              
              // Limpiamos los campos tras iniciar sesión con éxito
              if (emailInput) emailInput.value = '';
@@ -732,63 +874,141 @@ class AppState {
     if(tbodyId.includes('unidades')) this.openUnidadModal('edit', id);
     if(tbodyId.includes('conductores')) this.openConductorModal('edit', id);
  }
- openSocioModal(mode, btn = null) {
-    this.openAdminModal('modal-socio');
-    
-    const modeInput = document.getElementById('socio-mode');
-    const titleEl = document.getElementById('modal-socio-title');
-    
-    if (modeInput) modeInput.value = mode;
 
-    if (mode === 'add') {
-        if (titleEl) titleEl.textContent = 'Agregar Socio';
-        document.getElementById('form-socio').reset();
-        const idInput = document.getElementById('socio-id');
-        if (idInput) {
-            idInput.removeAttribute('readonly');
-            idInput.value = '';
-        }
-        document.getElementById('socio-nombre').value = '';
-        document.getElementById('socio-apellidoP').value = '';
-        document.getElementById('socio-apellidoM').value = '';
-        document.getElementById('socio-concesiones').value = '';
-        document.getElementById('socio-participacion').value = '';
-    } else if (mode === 'edit' && btn) {
-        if (titleEl) titleEl.textContent = 'Editar Socio';
-        
-        // Bloqueamos el ID para edición
-        const idInput = document.getElementById('socio-id');
-        if (idInput) idInput.setAttribute('readonly', 'true');
+  obtenerCodigoLetra(texto) {
+      if (!texto || typeof texto !== 'string') return '00';
+      const limpio = texto.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+      if (limpio.length === 0) return '00';
+      const char = limpio.charAt(0);
+      const code = char.charCodeAt(0);
+      if (code >= 65 && code <= 90) { // A=1, B=2, ..., Z=26
+          const num = code - 64;
+          return num < 10 ? '0' + num : String(num);
+      }
+      return '00';
+  }
 
-        let id = null;
-        if (btn instanceof HTMLElement) {
-            const row = btn.closest('tr');
-            if (row) id = row.cells[0].textContent.trim();
-        } else {
-            id = btn;
-        }
+  actualizarIdSocioAutomatico() {
+      const mode = document.getElementById('socio-mode')?.value;
+      if (mode !== 'add') return;
+      const idInput = document.getElementById('socio-id');
+      if (!idInput) return;
 
-        if (id) {
-            if (idInput) idInput.value = id;
-            supabaseClient
-                .from('socios')
-                .select('*')
-                .eq('id', id)
-                .single()
-                .then(({ data, error }) => {
-                    if (!error && data) {
-                        document.getElementById('socio-nombre').value = data.nombre || '';
-                        document.getElementById('socio-apellidoP').value = data.ApellidoP || '';
-                        document.getElementById('socio-apellidoM').value = data.ApellidoM || '';
-                        document.getElementById('socio-concesiones').value = data.concesiones || '';
-                        document.getElementById('socio-participacion').value = data.participacion || '';
-                    } else {
-                        console.error("Error al cargar datos del socio:", error);
-                    }
-                });
-        }
-    }
-}
+      const nombre = document.getElementById('socio-nombre')?.value || '';
+      const apellidoP = document.getElementById('socio-apellidoP')?.value || '';
+
+      if (!this._socioIdSuffix) {
+          this._socioIdSuffix = Math.floor(100 + Math.random() * 900);
+      }
+
+      const c1 = this.obtenerCodigoLetra(nombre);
+      const c2 = this.obtenerCodigoLetra(apellidoP);
+      idInput.value = parseInt(`1${c1}${c2}${this._socioIdSuffix}`, 10);
+  }
+
+  openSocioModal(mode, btn = null) {
+     this.openAdminModal('modal-socio');
+     
+     const modeInput = document.getElementById('socio-mode');
+     const titleEl = document.getElementById('modal-socio-title');
+     const idInput = document.getElementById('socio-id');
+     const nombreInput = document.getElementById('socio-nombre');
+     const apellidoPInput = document.getElementById('socio-apellidoP');
+     const apellidoMInput = document.getElementById('socio-apellidoM');
+     const concesionesInput = document.getElementById('socio-concesiones');
+     const participacionInput = document.getElementById('socio-participacion');
+     const idHelp = document.getElementById('socio-id-help');
+     
+     if (modeInput) modeInput.value = mode;
+
+     if (mode === 'add') {
+         if (titleEl) titleEl.textContent = this.currentLang === 'en' ? 'Add Partner' : 'Agregar Socio';
+         document.getElementById('form-socio')?.reset();
+
+         // Generar ID único automático inicial
+         this._socioIdSuffix = Math.floor(100 + Math.random() * 900);
+         if (idInput) {
+             idInput.setAttribute('readonly', 'true');
+             idInput.value = parseInt(`10000${this._socioIdSuffix}`, 10);
+         }
+         if (idHelp) {
+             idHelp.textContent = this.currentLang === 'en' ? '🔒 Generated automatically' : '🔒 Generado automáticamente con iniciales y código';
+             idHelp.style.display = 'block';
+         }
+
+         // Habilitar todos los campos para nuevo socio
+         [nombreInput, apellidoPInput, apellidoMInput, concesionesInput, participacionInput].forEach(el => {
+             if (el) {
+                 el.removeAttribute('disabled');
+                 el.removeAttribute('readonly');
+                 el.style.backgroundColor = '';
+                 el.style.cursor = '';
+                 el.title = '';
+             }
+         });
+     } else if (mode === 'edit' && btn) {
+         if (titleEl) titleEl.textContent = this.currentLang === 'en' ? 'Edit Partner' : 'Editar Socio';
+         
+         // ID bloqueado (inmutable)
+         if (idInput) idInput.setAttribute('readonly', 'true');
+         if (idHelp) {
+             idHelp.textContent = this.currentLang === 'en' ? '🔒 Immutable ID' : '🔒 ID no modificable';
+             idHelp.style.display = 'block';
+         }
+
+         // En modo edición: DESHABILITAR campos de identidad (no es necesario ni permitido cambiarlos)
+         const motivoBloqueo = this.currentLang === 'en'
+             ? 'Identity cannot be modified. Only concessions and shares can be updated.'
+             : 'La identidad del socio no se puede modificar. Solo se pueden actualizar concesiones y participación.';
+
+         [nombreInput, apellidoPInput, apellidoMInput].forEach(el => {
+             if (el) {
+                 el.setAttribute('disabled', 'true');
+                 el.style.backgroundColor = '#F1F5F9';
+                 el.style.cursor = 'not-allowed';
+                 el.title = motivoBloqueo;
+             }
+         });
+
+         // Concesiones y participación sí son editables
+         [concesionesInput, participacionInput].forEach(el => {
+             if (el) {
+                 el.removeAttribute('disabled');
+                 el.style.backgroundColor = '';
+                 el.style.cursor = '';
+                 el.title = '';
+             }
+         });
+
+         let id = null;
+         if (btn instanceof HTMLElement) {
+             const row = btn.closest('tr');
+             if (row) id = row.cells[0].textContent.trim();
+         } else {
+             id = btn;
+         }
+
+         if (id) {
+             if (idInput) idInput.value = id;
+             supabaseClient
+                 .from('socios')
+                 .select('*')
+                 .eq('id', id)
+                 .single()
+                 .then(({ data, error }) => {
+                     if (!error && data) {
+                         if (nombreInput) nombreInput.value = data.nombre || '';
+                         if (apellidoPInput) apellidoPInput.value = data.ApellidoP || '';
+                         if (apellidoMInput) apellidoMInput.value = data.ApellidoM || '';
+                         if (concesionesInput) concesionesInput.value = data.concesiones || '';
+                         if (participacionInput) participacionInput.value = data.participacion || '';
+                     } else {
+                         console.error("Error al cargar datos del socio:", error);
+                     }
+                 });
+         }
+     }
+ }
     // --- GESTIÓN DE VIAJES DE IDA Y VUELTA (REDONDOS) ---
     setTipoViaje(tipo) {
         this.tripDetails.tipoViaje = tipo;
@@ -880,47 +1100,156 @@ class AppState {
 
     // --- GUARDAR SOCIO ---
   async saveSocio() {
-     const mode = document.getElementById('socio-mode').value; // 'add' o 'edit'
-     const id = document.getElementById('socio-id').value;
-     
-     // Objeto con los datos del formulario
-     const socioData = {
-         nombre: document.getElementById('socio-nombre').value,
-         ApellidoP: document.getElementById('socio-apellidoP')?.value || '',
-         ApellidoM: document.getElementById('socio-apellidoM')?.value || '',
-         concesiones: parseInt(document.getElementById('socio-concesiones').value || 0, 10),
-         participacion: parseFloat(document.getElementById('socio-participacion').value || 0)
-     };
+     const mode = document.getElementById('socio-mode')?.value; // 'add' o 'edit'
+     const idVal = document.getElementById('socio-id')?.value;
+     const nombre = (document.getElementById('socio-nombre')?.value || '').trim();
+     const apellidoP = (document.getElementById('socio-apellidoP')?.value || '').trim();
+     const apellidoM = (document.getElementById('socio-apellidoM')?.value || '').trim();
+     const concesiones = parseInt(document.getElementById('socio-concesiones')?.value || 0, 10);
+     const participacion = parseFloat(document.getElementById('socio-participacion')?.value || 0);
 
-     if (mode === 'edit') {
-         const { data, error } = await supabaseClient
+     if (mode === 'add') {
+         if (!nombre) {
+             Swal.fire({
+                 icon: 'warning',
+                 title: this.currentLang === 'en' ? 'Name Required' : 'Nombre requerido',
+                 text: this.currentLang === 'en' ? 'Please enter the partner name.' : 'Por favor ingresa el nombre del socio.',
+                 confirmButtonColor: '#2B3B70'
+             });
+             return;
+         }
+
+         // --- VALIDACIÓN DE DUPLICADOS EN SOCIOS ---
+         const { data: sociosExistentes, error: errCheck } = await supabaseClient
              .from('socios')
-             .update(socioData)
+             .select('id, nombre, ApellidoP, ApellidoM');
+
+         if (!errCheck && sociosExistentes) {
+             const normalizar = (str) => (str || '').trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+             const nNombre = normalizar(nombre);
+             const nPaterno = normalizar(apellidoP);
+             const nMaterno = normalizar(apellidoM);
+
+             const duplicado = sociosExistentes.find(s => {
+                 const sNom = normalizar(s.nombre);
+                 const sPat = normalizar(s.ApellidoP);
+                 const sMat = normalizar(s.ApellidoM);
+                 if (nMaterno && sMat) {
+                     return sNom === nNombre && sPat === nPaterno && sMat === nMaterno;
+                 }
+                 return sNom === nNombre && sPat === nPaterno;
+             });
+
+             if (duplicado) {
+                 Swal.fire({
+                     icon: 'warning',
+                     title: this.currentLang === 'en' ? 'Duplicate Partner' : 'Socio ya registrado',
+                     text: this.currentLang === 'en'
+                         ? `A partner with the name "${nombre} ${apellidoP} ${apellidoM}" (ID: #${duplicado.id}) is already registered. Duplicates are not allowed.`
+                         : `Ya existe un socio registrado con el nombre "${nombre} ${apellidoP} ${apellidoM}" (ID: #${duplicado.id}). No se permite registrar a la misma persona dos veces.`,
+                     confirmButtonColor: '#2B3B70'
+                 });
+                 return;
+             }
+         }
+
+         // Generar ID único numérico automático
+         let finalId = parseInt(idVal, 10);
+         if (isNaN(finalId) || finalId <= 0) {
+             const c1 = this.obtenerCodigoLetra(nombre);
+             const c2 = this.obtenerCodigoLetra(apellidoP);
+             finalId = parseInt(`1${c1}${c2}${this._socioIdSuffix || Math.floor(100 + Math.random() * 900)}`, 10);
+         }
+
+         // Garantizar unicidad de ID en la BD
+         let idValido = false;
+         let intentos = 0;
+         while (!idValido && intentos < 10) {
+             intentos++;
+             const { data: existeId } = await supabaseClient.from('socios').select('id').eq('id', finalId).limit(1);
+             if (!existeId || existeId.length === 0) {
+                 idValido = true;
+             } else {
+                 this._socioIdSuffix = Math.floor(100 + Math.random() * 900);
+                 const c1 = this.obtenerCodigoLetra(nombre);
+                 const c2 = this.obtenerCodigoLetra(apellidoP);
+                 finalId = parseInt(`1${c1}${c2}${this._socioIdSuffix}`, 10);
+             }
+         }
+
+         const nuevoSocio = {
+             id: finalId,
+             nombre,
+             ApellidoP: apellidoP,
+             ApellidoM: apellidoM,
+             concesiones,
+             participacion
+         };
+
+         const { error: errInsert } = await supabaseClient.from('socios').insert([nuevoSocio]);
+         if (errInsert) {
+             Swal.fire({
+                 icon: 'error',
+                 title: 'Error',
+                 text: "Error al registrar socio: " + errInsert.message,
+                 confirmButtonColor: '#2B3B70'
+             });
+             return;
+         }
+
+         Swal.fire({
+             icon: 'success',
+             title: this.currentLang === 'en' ? 'Partner Registered' : 'Socio Registrado',
+             text: this.currentLang === 'en' ? `Partner registered with ID #${finalId}.` : `Socio registrado exitosamente con ID #${finalId}.`,
+             confirmButtonColor: '#2B3B70',
+             timer: 2000,
+             showConfirmButton: false
+         });
+         await this.registrarBitacora('INSERT', 'socios', `Registro de nuevo socio ID ${finalId}: ${nombre} ${apellidoP}`);
+
+     } else if (mode === 'edit') {
+         const id = parseInt(idVal, 10);
+         if (isNaN(id)) {
+             Swal.fire({
+                 icon: 'error',
+                 title: 'Error',
+                 text: 'ID de socio no válido para actualización.',
+                 confirmButtonColor: '#2B3B70'
+             });
+             return;
+         }
+
+         // En modo edición SOLO se actualizan los campos operativos (concesiones y participación)
+         const datosActualizables = {
+             concesiones,
+             participacion
+         };
+
+         const { error: errUpdate } = await supabaseClient
+             .from('socios')
+             .update(datosActualizables)
              .eq('id', id);
 
-         if (error) {
-             console.error("Error al actualizar:", error);
-             alert("Error al actualizar: " + error.message);
-         } else {
-             console.log("¡Socio actualizado con éxito!");
-             alert("✅ Socio actualizado.");
-             await this.registrarBitacora('UPDATE', 'socios', `Actualización de socio ID ${id}: ${socioData.nombre}`);
+         if (errUpdate) {
+             console.error("Error al actualizar:", errUpdate);
+             Swal.fire({
+                 icon: 'error',
+                 title: 'Error',
+                 text: "Error al actualizar: " + errUpdate.message,
+                 confirmButtonColor: '#2B3B70'
+             });
+             return;
          }
-     } else {
-         if (id && id.trim() !== '') {
-             socioData.id = parseInt(id, 10);
-         }
-         const { data, error } = await supabaseClient
-             .from('socios')
-             .insert([socioData]);
 
-         if (error) {
-             console.error("Error al insertar:", error);
-             alert("Error al insertar: " + error.message);
-         } else {
-             alert("🎉 Socio registrado exitosamente.");
-             await this.registrarBitacora('INSERT', 'socios', `Registro de nuevo socio: ${socioData.nombre} ${socioData.ApellidoP}`);
-         }
+         Swal.fire({
+             icon: 'success',
+             title: this.currentLang === 'en' ? 'Partner Updated' : 'Socio Actualizado',
+             text: this.currentLang === 'en' ? 'Concessions and shares updated successfully.' : 'Concesiones y participación actualizadas exitosamente.',
+             confirmButtonColor: '#2B3B70',
+             timer: 1800,
+             showConfirmButton: false
+         });
+         await this.registrarBitacora('UPDATE', 'socios', `Actualización de concesiones/participación de socio ID ${id}`);
      }
 
      this.closeAdminModal('modal-socio');
@@ -1068,12 +1397,24 @@ class AppState {
 
     // 1. Validaciones de Acceso
     if (viewId === 'admin' && !this.isAdmin) {
-        alert(this.currentLang === 'en' ? 'Restricted access.' : 'Acceso restringido: Solo personal administrativo.');
+        Swal.fire({
+            icon: 'warning',
+            title: this.currentLang === 'en' ? 'Restricted Access' : 'Acceso Restringido',
+            text: this.currentLang === 'en' ? 'Restricted access: Only administrative staff.' : 'Acceso restringido: Solo personal administrativo.',
+            confirmButtonColor: '#2B3B70',
+            confirmButtonText: 'Aceptar'
+        });
         this.navigate('login');
         return;
     }
     if (viewId === 'cajero' && !this.isCajero) {
-        alert(this.currentLang === 'en' ? 'Restricted access.' : 'Acceso restringido: Solo cajeros.');
+        Swal.fire({
+            icon: 'warning',
+            title: this.currentLang === 'en' ? 'Restricted Access' : 'Acceso Restringido',
+            text: this.currentLang === 'en' ? 'Restricted access: Cashiers only.' : 'Acceso restringido: Solo cajeros.',
+            confirmButtonColor: '#2B3B70',
+            confirmButtonText: 'Aceptar'
+        });
         this.navigate('login');
         return;
     }
@@ -1082,7 +1423,13 @@ class AppState {
         return;
     }
     if (viewId === 'trips' && !this.isLoggedIn) {
-        alert(this.currentLang === 'en' ? 'Please log in.' : 'Por favor inicie sesión para ver sus viajes.');
+        Swal.fire({
+            icon: 'info',
+            title: this.currentLang === 'en' ? 'Login Required' : 'Iniciar Sesión',
+            text: this.currentLang === 'en' ? 'Please log in to view your trips.' : 'Por favor inicie sesión para ver sus viajes.',
+            confirmButtonColor: '#2B3B70',
+            confirmButtonText: 'Aceptar'
+        });
         this.navigate('login');
         return;
     }
@@ -2478,7 +2825,13 @@ async guardarCompraEnBaseDeDatos() {
                 const msg = en
                     ? `Error: Seat(s) ${duplicados.map(s => `#${s}`).join(', ')} have just been purchased by another user. Please choose other seats.`
                     : `Error: El/los asiento(s) ${duplicados.map(s => `#${s}`).join(', ')} acaban de ser adquiridos por otro usuario. Por favor, selecciona otros asientos.`;
-                alert(msg);
+                Swal.fire({
+                    icon: 'error',
+                    title: en ? 'Seat Unavailable' : 'Asiento no disponible',
+                    text: msg,
+                    confirmButtonColor: '#2B3B70',
+                    confirmButtonText: 'Aceptar'
+                });
 
                 // Filtramos del arreglo aquellos asientos que entraron en conflicto (duplicados)
                 // para conservar los que siguen libres y que el usuario no deba elegir todo desde cero.
@@ -2882,9 +3235,15 @@ procesarYRenderizarViajes(data) {
         const maxPasajeros = parseInt(this.tripDetails.pasajeros, 10) || 1;
         
         if (this.selectedSeats.length >= maxPasajeros) {
-            alert(this.currentLang === 'en' 
-                ? `You can only select up to ${maxPasajeros} seats.` 
-                : `Solo puedes seleccionar hasta ${maxPasajeros} asientos.`);
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Seat Limit Reached' : 'Límite de Asientos',
+                text: this.currentLang === 'en' 
+                    ? `You can only select up to ${maxPasajeros} seats.` 
+                    : `Solo puedes seleccionar hasta ${maxPasajeros} asientos.`,
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             return;
         }
         // Si tiene permiso, lo pintamos de azul y lo metemos al arreglo
@@ -3394,11 +3753,23 @@ procesarYRenderizarViajes(data) {
     if (this.tripDetails.tipoViaje === 'redondo' && fechaRegresoEl) {
         this.tripDetails.fechaRegreso = fechaRegresoEl.value;
         if (!this.tripDetails.fechaRegreso) {
-            alert(this.currentLang === 'en' ? 'Please select a return date.' : 'Por favor seleccione una fecha de regreso.');
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Return Date Required' : 'Fecha de Regreso Requerida',
+                text: this.currentLang === 'en' ? 'Please select a return date.' : 'Por favor seleccione una fecha de regreso.',
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             return;
         }
         if (this.tripDetails.fechaRegreso < this.tripDetails.fecha) {
-            alert(this.currentLang === 'en' ? 'Return date cannot be earlier than departure date.' : 'La fecha de regreso no puede ser anterior a la fecha de salida.');
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Invalid Return Date' : 'Fecha Inválida',
+                text: this.currentLang === 'en' ? 'Return date cannot be earlier than departure date.' : 'La fecha de regreso no puede ser anterior a la fecha de salida.',
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             return;
         }
     }
@@ -3838,7 +4209,15 @@ procesarYRenderizarViajes(data) {
     this.toggleNavForLogin(false);
     
     // 4. Feedback y navegación
-    alert(this.currentLang === 'en' ? 'You have successfully logged out.' : 'Ha cerrado sesión exitosamente.');
+    Swal.fire({
+        icon: 'info',
+        title: this.currentLang === 'en' ? 'Session Closed' : 'Sesión Finalizada',
+        text: this.currentLang === 'en' ? 'You have successfully logged out.' : 'Ha cerrado sesión exitosamente.',
+        confirmButtonColor: '#2B3B70',
+        confirmButtonText: 'Aceptar',
+        timer: 1800,
+        showConfirmButton: false
+    });
     this.navigate('home');
 }
     /*handleLogout() {
@@ -3918,7 +4297,13 @@ procesarYRenderizarViajes(data) {
         const descripcion = descEl.value.trim();
         
         if (!descripcion) {
-            alert(this.currentLang === 'en' ? "Please describe the incident." : "Por favor, describa detalladamente la situación.");
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Description Required' : 'Descripción Requerida',
+                text: this.currentLang === 'en' ? "Please describe the incident." : "Por favor, describa detalladamente la situación.",
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             return;
         }
         
@@ -3937,11 +4322,23 @@ procesarYRenderizarViajes(data) {
             
         if (error) {
             console.error("Error al enviar queja:", error);
-            alert(this.currentLang === 'en' ? "Error sending complaint: " + error.message : "Error al enviar la queja: " + error.message);
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: this.currentLang === 'en' ? "Error sending complaint: " + error.message : "Error al enviar la queja: " + error.message,
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             return;
         }
         
-        alert(this.currentLang === 'en' ? "Complaint registered successfully. We will follow up shortly." : "Queja registrada exitosamente. Le daremos seguimiento pronto.");
+        Swal.fire({
+            icon: 'success',
+            title: this.currentLang === 'en' ? 'Complaint Registered' : 'Queja Registrada',
+            text: this.currentLang === 'en' ? "Complaint registered successfully. We will follow up shortly." : "Queja registrada exitosamente. Le daremos seguimiento pronto.",
+            confirmButtonColor: '#2B3B70',
+            confirmButtonText: 'Aceptar'
+        });
         descEl.value = ''; // Limpiar campo
         
         if (this.isAdmin) {
@@ -4113,7 +4510,13 @@ procesarYRenderizarViajes(data) {
             // Registrar en bitácora
             await this.registrarBitacora('SOLICITAR_CANCELACION', 'solicitudes_cancelacion', `Solicitud de cancelación enviada para boleto #${id}`);
 
-            alert(this.currentLang === 'en' ? "Cancellation requested successfully! The administrator will review it shortly." : "¡Solicitud de cancelación enviada con éxito! El administrador la revisará a la brevedad.");
+            Swal.fire({
+                icon: 'success',
+                title: this.currentLang === 'en' ? 'Cancellation Requested' : 'Solicitud Enviada',
+                text: this.currentLang === 'en' ? "Cancellation requested successfully! The administrator will review it shortly." : "¡Solicitud de cancelación enviada con éxito! El administrador la revisará a la brevedad.",
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
             await this.cargarAyudaView();
         }
     }
@@ -4875,6 +5278,24 @@ async handleConductorSubmit(e) {
  
 
 
+    actualizarIdConductorAutomatico() {
+        const mode = document.getElementById('conductor-mode')?.value;
+        if (mode !== 'add') return;
+        const idInput = document.getElementById('conductor-id');
+        if (!idInput) return;
+
+        const nombre = document.getElementById('conductor-nombre')?.value || '';
+        const apellidoP = document.getElementById('conductor-apellidoP')?.value || '';
+
+        if (!this._conductorIdSuffix) {
+            this._conductorIdSuffix = Math.floor(100 + Math.random() * 900);
+        }
+
+        const c1 = this.obtenerCodigoLetra(nombre);
+        const c2 = this.obtenerCodigoLetra(apellidoP);
+        idInput.value = parseInt(`2${c1}${c2}${this._conductorIdSuffix}`, 10);
+    }
+
     openConductorModal(mode, btn = null) {
         this.openAdminModal('modal-conductor');
         const modeInput = document.getElementById('conductor-mode');
@@ -4886,25 +5307,70 @@ async handleConductorSubmit(e) {
         const vencimientoInput = document.getElementById('conductor-vencimiento');
         const estadoInput = document.getElementById('conductor-estado');
         const titleEl = document.getElementById('modal-conductor-title');
+        const idHelp = document.getElementById('conductor-id-help');
 
         if (modeInput) modeInput.value = mode;
 
         if (mode === 'add') {
             if (titleEl) titleEl.textContent = this.currentLang === 'en' ? 'Add Driver' : 'Agregar Conductor';
+            document.getElementById('form-conductor')?.reset();
+
+            // Generar ID único automático inicial
+            this._conductorIdSuffix = Math.floor(100 + Math.random() * 900);
             if (idInput) {
-                idInput.value = '';
-                idInput.removeAttribute('readonly');
-                idInput.placeholder = this.currentLang === 'en' ? 'Automatic (e.g. 102)' : 'Automático (ej. 102)';
+                idInput.setAttribute('readonly', 'true');
+                idInput.value = parseInt(`20000${this._conductorIdSuffix}`, 10);
             }
-            if (nombreInput) nombreInput.value = '';
-            if (apellidoPInput) apellidoPInput.value = '';
-            if (apellidoMInput) apellidoMInput.value = '';
-            if (licenciaInput) licenciaInput.value = '';
-            if (vencimientoInput) vencimientoInput.value = '';
+            if (idHelp) {
+                idHelp.textContent = this.currentLang === 'en' ? '🔒 Generated automatically' : '🔒 Generado automáticamente con iniciales y código';
+                idHelp.style.display = 'block';
+            }
+
+            // Habilitar todos los campos para nuevo conductor
+            [nombreInput, apellidoPInput, apellidoMInput, licenciaInput, vencimientoInput, estadoInput].forEach(el => {
+                if (el) {
+                    el.removeAttribute('disabled');
+                    el.removeAttribute('readonly');
+                    el.style.backgroundColor = '';
+                    el.style.cursor = '';
+                    el.title = '';
+                }
+            });
             if (estadoInput) estadoInput.value = 'Activo';
+
         } else if (mode === 'edit' && btn) {
             if (titleEl) titleEl.textContent = this.currentLang === 'en' ? 'Edit Driver' : 'Editar Conductor';
+            
+            // ID es de sólo lectura y jamás se edita
             if (idInput) idInput.setAttribute('readonly', 'true');
+            if (idHelp) {
+                idHelp.textContent = this.currentLang === 'en' ? '🔒 Immutable ID' : '🔒 ID no modificable';
+                idHelp.style.display = 'block';
+            }
+
+            // En modo edición: DESHABILITAR campos de identidad del conductor
+            const motivoBloqueo = this.currentLang === 'en'
+                ? 'Identity cannot be modified. Only license, expiration date and status can be updated.'
+                : 'La identidad del conductor no se puede modificar. Solo se pueden actualizar la licencia, vigencia y estado.';
+
+            [nombreInput, apellidoPInput, apellidoMInput].forEach(el => {
+                if (el) {
+                    el.setAttribute('disabled', 'true');
+                    el.style.backgroundColor = '#F1F5F9';
+                    el.style.cursor = 'not-allowed';
+                    el.title = motivoBloqueo;
+                }
+            });
+
+            // Los campos operativos sí se pueden modificar
+            [licenciaInput, vencimientoInput, estadoInput].forEach(el => {
+                if (el) {
+                    el.removeAttribute('disabled');
+                    el.style.backgroundColor = '';
+                    el.style.cursor = '';
+                    el.title = '';
+                }
+            });
 
             let id = null;
             if (btn instanceof HTMLElement) {
@@ -4940,71 +5406,204 @@ async handleConductorSubmit(e) {
     async saveConductor() {
         console.log("💾 Guardando conductor en Supabase...");
         
-        // 1. Obtenemos los valores de tus inputs
-        const mode = document.getElementById('conductor-mode').value;
-        const id = document.getElementById('conductor-id').value;
-        const nombre = document.getElementById('conductor-nombre').value;
-        const apellidoP = document.getElementById('conductor-apellidoP')?.value || '';
-        const apellidoM = document.getElementById('conductor-apellidoM')?.value || '';
-        const licencia = document.getElementById('conductor-licencia').value;
-        const vencimiento_licencia = document.getElementById('conductor-vencimiento').value;
-        const estado = document.getElementById('conductor-estado').value;
+        const mode = document.getElementById('conductor-mode')?.value;
+        const idVal = document.getElementById('conductor-id')?.value;
+        const nombre = (document.getElementById('conductor-nombre')?.value || '').trim();
+        const apellidoP = (document.getElementById('conductor-apellidoP')?.value || '').trim();
+        const apellidoM = (document.getElementById('conductor-apellidoM')?.value || '').trim();
+        const licencia = (document.getElementById('conductor-licencia')?.value || '').trim();
+        const vencimiento_licencia = document.getElementById('conductor-vencimiento')?.value;
+        const estado = document.getElementById('conductor-estado')?.value || 'Activo';
 
-        // 2. Preparamos el objeto
-        const datosConductor = { 
-            nombre, 
-            ApellidoP: apellidoP, 
-            ApellidoM: apellidoM, 
-            licencia, 
-            vencimiento_licencia, 
-            estado 
-        };
+        const normalizar = (str) => (str || '').trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
-        try {
-            let error;
-            if (mode === 'add') {
-                if (id && id.trim() !== '') {
-                    datosConductor.id = parseInt(id, 10);
+        if (mode === 'add') {
+            if (!nombre || !licencia || !vencimiento_licencia) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: this.currentLang === 'en' ? 'Required Fields' : 'Campos requeridos',
+                    text: this.currentLang === 'en' ? 'Please fill in all required driver fields.' : 'Por favor completa los campos obligatorios del conductor (nombre, licencia y vencimiento).',
+                    confirmButtonColor: '#2B3B70'
+                });
+                return;
+            }
+
+            // --- VALIDACIÓN DE DUPLICADOS EN CONDUCTORES ---
+            const { data: condExistentes, error: errCheck } = await supabaseClient
+                .from('conductores')
+                .select('id, nombre, ApellidoP, ApellidoM, licencia');
+
+            if (!errCheck && condExistentes) {
+                // 1. Validar por Licencia
+                const normLic = normalizar(licencia);
+                const dupLic = condExistentes.find(c => normalizar(c.licencia) === normLic);
+                if (dupLic) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: this.currentLang === 'en' ? 'License in use' : 'Licencia ya registrada',
+                        text: this.currentLang === 'en'
+                            ? `The license "${licencia}" is already registered for driver ID #${dupLic.id}.`
+                            : `La licencia "${licencia}" ya se encuentra registrada para el conductor ID #${dupLic.id}. No se permiten licencias duplicadas.`,
+                        confirmButtonColor: '#2B3B70'
+                    });
+                    return;
                 }
-                const res = await supabaseClient.from('conductores').insert([datosConductor]);
-                error = res.error;
-            } else {
-                // UPDATE: Actualizar uno existente por id, con fallback a licencia
-                if (id) {
-                    const res = await supabaseClient
-                        .from('conductores')
-                        .update(datosConductor)
-                        .eq('id', id);
-                    error = res.error;
-                } else {
-                    const res = await supabaseClient
-                        .from('conductores')
-                        .update(datosConductor)
-                        .eq('licencia', licencia);
-                    error = res.error;
+
+                // 2. Validar por Nombre Completo
+                const nNombre = normalizar(nombre);
+                const nPaterno = normalizar(apellidoP);
+                const nMaterno = normalizar(apellidoM);
+                const dupNombre = condExistentes.find(c => {
+                    const cNom = normalizar(c.nombre);
+                    const cPat = normalizar(c.ApellidoP);
+                    const cMat = normalizar(c.ApellidoM);
+                    if (nMaterno && cMat) {
+                        return cNom === nNombre && cPat === nPaterno && cMat === nMaterno;
+                    }
+                    return cNom === nNombre && cPat === nPaterno;
+                });
+
+                if (dupNombre) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: this.currentLang === 'en' ? 'Driver already registered' : 'Conductor ya registrado',
+                        text: this.currentLang === 'en'
+                            ? `A driver with name "${nombre} ${apellidoP} ${apellidoM}" (ID: #${dupNombre.id}) is already registered. Duplicates are not allowed.`
+                            : `Ya existe un conductor registrado con el nombre "${nombre} ${apellidoP} ${apellidoM}" (ID: #${dupNombre.id}). No se permite registrar a la misma persona dos veces.`,
+                        confirmButtonColor: '#2B3B70'
+                    });
+                    return;
                 }
             }
 
-            if (error) throw error;
+            // Generar ID único numérico automático
+            let finalId = parseInt(idVal, 10);
+            if (isNaN(finalId) || finalId <= 0) {
+                const c1 = this.obtenerCodigoLetra(nombre);
+                const c2 = this.obtenerCodigoLetra(apellidoP);
+                finalId = parseInt(`2${c1}${c2}${this._conductorIdSuffix || Math.floor(100 + Math.random() * 900)}`, 10);
+            }
 
-            alert(mode === 'add' ? "🎉 Conductor registrado exitosamente." : "✅ Conductor actualizado.");
-            await this.registrarBitacora(
-                mode === 'add' ? 'INSERT' : 'UPDATE',
-                'conductores',
-                mode === 'add' ? `Registro de nuevo conductor: ${nombre} (Lic: ${licencia})` : `Actualización de conductor ${nombre} (Lic: ${licencia})`
-            );
-            
-            // 3. Limpiamos formulario y cerramos modal
-            document.getElementById('form-conductor').reset();
-            this.closeAdminModal('modal-conductor');
-            
-            // 4. Refrescamos la lista para que se vea el cambio en la tabla
-            this.cargarDatosAdmin(); 
+            // Garantizar unicidad de ID en la BD
+            let idValido = false;
+            let intentos = 0;
+            while (!idValido && intentos < 10) {
+                intentos++;
+                const { data: existeId } = await supabaseClient.from('conductores').select('id').eq('id', finalId).limit(1);
+                if (!existeId || existeId.length === 0) {
+                    idValido = true;
+                } else {
+                    this._conductorIdSuffix = Math.floor(100 + Math.random() * 900);
+                    const c1 = this.obtenerCodigoLetra(nombre);
+                    const c2 = this.obtenerCodigoLetra(apellidoP);
+                    finalId = parseInt(`2${c1}${c2}${this._conductorIdSuffix}`, 10);
+                }
+            }
 
-        } catch (err) {
-            console.error("❌ Error al procesar conductor:", err.message);
-            alert("Error: " + err.message);
+            const nuevoConductor = { 
+                id: finalId,
+                nombre, 
+                ApellidoP: apellidoP, 
+                ApellidoM: apellidoM, 
+                licencia, 
+                vencimiento_licencia, 
+                estado 
+            };
+
+            const { error: errInsert } = await supabaseClient.from('conductores').insert([nuevoConductor]);
+            if (errInsert) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: "Error al registrar conductor: " + errInsert.message,
+                    confirmButtonColor: '#2B3B70'
+                });
+                return;
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: this.currentLang === 'en' ? 'Driver Registered' : 'Conductor Registrado',
+                text: this.currentLang === 'en' ? `Driver registered with ID #${finalId}.` : `Conductor registrado exitosamente con ID #${finalId}.`,
+                confirmButtonColor: '#2B3B70',
+                timer: 2000,
+                showConfirmButton: false
+            });
+            await this.registrarBitacora('INSERT', 'conductores', `Registro de nuevo conductor ID ${finalId}: ${nombre} (Lic: ${licencia})`);
+
+        } else if (mode === 'edit') {
+            const id = parseInt(idVal, 10);
+            if (isNaN(id)) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'ID de conductor no válido para actualización.',
+                    confirmButtonColor: '#2B3B70'
+                });
+                return;
+            }
+
+            // Validar que la nueva licencia no pertenezca a OTRO conductor
+            if (licencia) {
+                const { data: otraLicencia } = await supabaseClient
+                    .from('conductores')
+                    .select('id, nombre, licencia')
+                    .neq('id', id);
+
+                if (otraLicencia) {
+                    const normLic = normalizar(licencia);
+                    const duplicada = otraLicencia.find(c => normalizar(c.licencia) === normLic);
+                    if (duplicada) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: this.currentLang === 'en' ? 'License in use' : 'Licencia en uso',
+                            text: this.currentLang === 'en'
+                                ? `The license "${licencia}" is already registered for another driver (ID: #${duplicada.id}).`
+                                : `La licencia "${licencia}" ya está en uso por otro conductor (ID: #${duplicada.id}).`,
+                            confirmButtonColor: '#2B3B70'
+                        });
+                        return;
+                    }
+                }
+            }
+
+            // En modo edición SOLO se actualizan los datos operativos (licencia, vigencia y estado)
+            const datosActualizables = {
+                licencia,
+                vencimiento_licencia,
+                estado
+            };
+
+            const { error: errUpdate } = await supabaseClient
+                .from('conductores')
+                .update(datosActualizables)
+                .eq('id', id);
+
+            if (errUpdate) {
+                console.error("❌ Error al procesar conductor:", errUpdate.message);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: "Error al actualizar conductor: " + errUpdate.message,
+                    confirmButtonColor: '#2B3B70'
+                });
+                return;
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: this.currentLang === 'en' ? 'Driver Updated' : 'Conductor Actualizado',
+                text: this.currentLang === 'en' ? 'Driver details updated successfully.' : 'Datos del conductor actualizados exitosamente.',
+                confirmButtonColor: '#2B3B70',
+                timer: 1800,
+                showConfirmButton: false
+            });
+            await this.registrarBitacora('UPDATE', 'conductores', `Actualización operativa de conductor ID ${id} (Lic: ${licencia}, Estado: ${estado})`);
         }
+
+        document.getElementById('form-conductor')?.reset();
+        this.closeAdminModal('modal-conductor');
+        this.cargarDatosAdmin();
     }
 
     async openViajeModal(mode, viajeId = null) {
@@ -5695,6 +6294,14 @@ document.addEventListener('DOMContentLoaded', () => {
     window.openConductorModal = (mode, id) => {
         if (app && app.openConductorModal) app.openConductorModal(mode, id);
         else console.error("Error: app.openConductorModal no encontrado");
+    };
+
+    window.actualizarIdSocioAutomatico = () => {
+        if (app && app.actualizarIdSocioAutomatico) app.actualizarIdSocioAutomatico();
+    };
+
+    window.actualizarIdConductorAutomatico = () => {
+        if (app && app.actualizarIdConductorAutomatico) app.actualizarIdConductorAutomatico();
     };
 });
 

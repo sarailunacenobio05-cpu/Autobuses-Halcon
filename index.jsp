@@ -41,6 +41,7 @@
     <meta name="description" content="Encuentra boletos de autobús seguros para tu próximo viaje con Halcón.">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="index.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
     <header class="navbar">
@@ -869,15 +870,16 @@
                     <input type="hidden" id="socio-mode" value="add">
                     <div class="input-group-auth">
                         <label>ID Socio</label>
-                        <input type="text" id="socio-id" placeholder="Automático (ej. 2)">
+                        <input type="text" id="socio-id" placeholder="Automático" readonly style="background-color: #F8FAFC; font-weight: 700; color: #2B3B70;">
+                        <small id="socio-id-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: block;">🔒 Generado automáticamente</small>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Nombre(s)</label>
-                        <input type="text" id="socio-nombre" required placeholder="Nombre(s) del socio">
+                        <input type="text" id="socio-nombre" required placeholder="Nombre(s) del socio" oninput="app.actualizarIdSocioAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Apellido Paterno</label>
-                        <input type="text" id="socio-apellidoP" placeholder="Apellido paterno">
+                        <input type="text" id="socio-apellidoP" placeholder="Apellido paterno" oninput="app.actualizarIdSocioAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Apellido Materno</label>
@@ -1031,15 +1033,16 @@
                     <input type="hidden" id="conductor-mode" value="add">
                     <div class="input-group-auth">
                         <label>ID Conductor</label>
-                        <input type="text" id="conductor-id" placeholder="Ej. 102">
+                        <input type="text" id="conductor-id" placeholder="Automático" readonly style="background-color: #F8FAFC; font-weight: 700; color: #2B3B70;">
+                        <small id="conductor-id-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: block;">🔒 Generado automáticamente</small>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Nombre(s)</label>
-                        <input type="text" id="conductor-nombre" required placeholder="Nombre(s) del conductor">
+                        <input type="text" id="conductor-nombre" required placeholder="Nombre(s) del conductor" oninput="app.actualizarIdConductorAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Apellido Paterno</label>
-                        <input type="text" id="conductor-apellidoP" placeholder="Apellido paterno">
+                        <input type="text" id="conductor-apellidoP" placeholder="Apellido paterno" oninput="app.actualizarIdConductorAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Apellido Materno</label>
