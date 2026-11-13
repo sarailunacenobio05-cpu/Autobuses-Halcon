@@ -1252,8 +1252,31 @@ input[type="radio"]:checked + .radio-custom::after {
     justify-content: center;
     align-items: center;
     gap: 16px;
-    margin-top: 28px;
+    margin: 28px auto 0;
+    max-width: 900px;
+    width: 100%;
     flex-wrap: wrap;
+    box-sizing: border-box;
+}
+
+.confirmation-actions-container .btn-link {
+    margin: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-gray);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: underline;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    padding: 10px 16px;
+    transition: color 0.2s;
+}
+
+.confirmation-actions-container .btn-link:hover {
+    color: var(--primary);
 }
 
 @media (max-width: 768px) {

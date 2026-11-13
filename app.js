@@ -5095,9 +5095,23 @@ procesarYRenderizarViajes(data) {
 
     async procesarCancelacionAdmin(id) {
         const en = this.currentLang === 'en';
-        if (!confirm(en
-            ? 'Are you sure you want to approve this cancellation? This will free up the seat and mark the ticket as canceled.'
-            : '¿Está seguro de que desea aprobar esta cancelación? Esto liberará el asiento y marcará el boleto como cancelado.')) return;
+
+        // 1. Confirmación elegante con SweetAlert2
+        const confirmResult = await Swal.fire({
+            title: en ? 'Approve Cancellation?' : '¿Aprobar Cancelación?',
+            text: en
+                ? 'Are you sure you want to approve this cancellation? This will free up the seat and mark the ticket as canceled.'
+                : '¿Está seguro de que desea aprobar esta cancelación? Esto liberará el asiento en el autobús y marcará el boleto como cancelado.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#10B981',
+            cancelButtonColor: '#64748B',
+            confirmButtonText: en ? 'Yes, approve' : 'Sí, aprobar cancelación',
+            cancelButtonText: en ? 'Cancel' : 'Cancelar',
+            reverseButtons: true
+        });
+
+        if (!confirmResult.isConfirmed) return;
 
         console.log('🚀 Procesando cancelación de boleto ID:', id);
         try {
@@ -5162,25 +5176,49 @@ procesarYRenderizarViajes(data) {
             if (userEmail && typeof emailjs !== 'undefined' && typeof html2pdf !== 'undefined') {
                 try {
                     await this._sendCancelEmailWithPDF(boleto, userEmail);
-                    alert(en
-                        ? `✅ Cancellation approved! A PDF notification has been sent to ${userEmail}.`
-                        : `✅ ¡Cancelación aprobada! Se ha enviado un PDF de notificación a ${userEmail}.`);
+                    await Swal.fire({
+                        icon: 'success',
+                        title: en ? 'Cancellation Approved' : '¡Cancelación Aprobada!',
+                        text: en
+                            ? `Cancellation approved! A PDF notification has been sent to ${userEmail}.`
+                            : `¡Cancelación aprobada con éxito! Se ha liberado el asiento y se envió el comprobante por correo a ${userEmail}.`,
+                        confirmButtonColor: '#2B3B70',
+                        confirmButtonText: 'Aceptar'
+                    });
                 } catch (mailErr) {
                     console.error('Email send failed:', mailErr);
-                    alert(en
-                        ? `Cancellation approved, but could not send email: ${mailErr.message}`
-                        : `Cancelación aprobada, pero no se pudo enviar el correo: ${mailErr.message}`);
+                    await Swal.fire({
+                        icon: 'warning',
+                        title: en ? 'Approved with Email Notice' : 'Cancelación Aprobada',
+                        text: en
+                            ? `Cancellation approved and seat freed, but could not send email: ${mailErr.message}`
+                            : `Cancelación aprobada y asiento liberado, pero no se pudo enviar el correo de notificación: ${mailErr.message}`,
+                        confirmButtonColor: '#2B3B70',
+                        confirmButtonText: 'Aceptar'
+                    });
                 }
             } else {
-                alert(en
-                    ? 'Cancellation approved successfully!'
-                    : '¡Cancelación aprobada con éxito!');
+                await Swal.fire({
+                    icon: 'success',
+                    title: en ? 'Cancellation Approved' : '¡Cancelación Aprobada!',
+                    text: en
+                        ? 'Cancellation approved successfully! The seat has been freed.'
+                        : '¡Cancelación aprobada con éxito! El asiento ha sido liberado en el autobús.',
+                    confirmButtonColor: '#2B3B70',
+                    confirmButtonText: 'Aceptar'
+                });
             }
 
             await this.cargarDatosAdmin();
         } catch (err) {
             console.error('Error al procesar cancelación:', err);
-            alert('Error: ' + err.message);
+            await Swal.fire({
+                icon: 'error',
+                title: en ? 'Error' : 'Error al procesar',
+                text: err.message,
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
         }
     }
 
