@@ -2519,3 +2519,121 @@ input[type="radio"]:checked + .radio-custom::after {
     border-top: 1px dashed #CBD5E1;
     margin: 12px 0;
 }
+
+/* ─── MEJORAS GENERALES DE RESPONSIVIDAD (MOBILE & TABLET) ─── */
+.cancel-policy-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1E40AF;
+    font-size: 13.5px;
+    line-height: 1.45;
+    box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+    /* Banner de cancelación adaptable */
+    .cancel-policy-banner {
+        padding: 12px 14px;
+        font-size: 13px;
+        line-height: 1.4;
+    }
+
+    /* Modal de Cobro y Modales Admin en móvil */
+    .admin-modal {
+        padding: 20px 10px;
+    }
+    .admin-modal-content {
+        padding: 20px 16px !important;
+        width: 95% !important;
+        max-width: 100% !important;
+    }
+
+    /* Formulario de pasajeros en móvil */
+    .passenger-form-group {
+        padding-bottom: 1.25rem !important;
+        margin-bottom: 1.5rem !important;
+    }
+    .passenger-form-group h4 {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 4px;
+    }
+
+    /* Tablas responsivas */
+    .results-table th,
+    .results-table td {
+        padding: 10px 8px;
+        font-size: 13px;
+    }
+
+    /* Botones de acción en tabla */
+    .results-table td button {
+        margin: 2px 0;
+    }
+
+    /* Acciones en Confirmación de Compra */
+    .confirmation-actions-container {
+        flex-direction: column;
+        width: 100%;
+        gap: 12px;
+    }
+    .confirmation-actions-container button {
+        width: 100%;
+    }
+
+    /* Desglose de Checkout */
+    #checkout-summary-details {
+        font-size: 13px;
+    }
+
+    /* Comprobante de venta en taquilla */
+    .ticket-comprobante-card {
+        padding: 16px 12px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* SweetAlert responsivo en pantallas pequeñas */
+    .swal2-popup {
+        width: 92% !important;
+        padding: 18px 14px !important;
+    }
+    .swal2-title {
+        font-size: 1.15rem !important;
+    }
+    .swal2-actions {
+        width: 100% !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+    .swal2-confirm, .swal2-cancel {
+        flex: 1 1 auto !important;
+        min-width: 120px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .cancel-policy-banner {
+        flex-direction: column;
+        gap: 8px;
+        font-size: 12px;
+        padding: 10px;
+    }
+    .cancel-policy-banner span {
+        font-size: 1.1rem !important;
+    }
+
+    /* SweetAlert botones apilados en teléfonos chicos */
+    .swal2-actions {
+        flex-direction: column-reverse !important;
+    }
+    .swal2-confirm, .swal2-cancel {
+        width: 100% !important;
+        margin: 0 !important;
+    }
+}

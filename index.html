@@ -280,8 +280,11 @@
         <div id="seats-view" class="view">
             <div class="container">
                 <div class="view-header">
-                    <button class="btn-back" onclick="app.navigate('results')">← Regresar</button>
-                    <h2 class="view-title">Selecciona tu Asiento</h2>
+                    <button class="btn-back" onclick="app.regresarDeAsientos()">← Regresar</button>
+                    <div>
+                        <h2 class="view-title" id="seats-view-title" style="margin-bottom: 4px;">Selecciona tu Asiento</h2>
+                        <p id="seats-view-subtitle" style="margin: 0; color: var(--text-gray); font-size: 14px; font-weight: 500;"></p>
+                    </div>
                 </div>
                 
                 <div class="seats-container">
@@ -323,7 +326,7 @@
                         <div class="selected-seat-info" id="selected-seat-info">
                             Asiento seleccionado: <span id="seat-number">-</span>
                         </div>
-                        <button class="btn-primary full-width mt-4" id="btn-continue-checkout" disabled onclick="app.navigate('passenger-info')">Continuar</button>
+                        <button class="btn-primary full-width mt-4" id="btn-continue-checkout" disabled onclick="app.continuarDesdeAsientos()">Continuar</button>
                     </div>
                 </div>
             </div>
@@ -407,7 +410,7 @@
                         </div>
                         <h2>Resumen del Viaje</h2>
                         
-                        <div class="summary-details">
+                        <div class="summary-details" id="checkout-summary-details">
                             <div class="detail-row">
                                 <span class="detail-label">📍 Ruta:</span>
                                 <span class="detail-value" id="checkout-ruta">Oaxaca ---> CDMX</span>
@@ -538,7 +541,7 @@
                 </div>
                 <div class="help-box mb-4">
                     <h3>¿Cómo puedo cancelar mi boleto?</h3>
-                    <p class="mb-2">Puedes solicitar la cancelación de tus boletos activos aquí. El administrador revisará y procesará la eliminación del boleto para liberar tu asiento.</p>
+                    <p class="mb-2">Puedes solicitar la cancelación de tus boletos activos aquí. <strong>Importante:</strong> Las cancelaciones deben realizarse con un mínimo de <strong>2 horas de anticipación</strong> a la salida del autobús. Pasado ese tiempo, la cancelación quedará inhabilitada.</p>
                     <div id="cancelacion-boletos-container">
                         <!-- Dynamic active tickets will be loaded here -->
                     </div>
@@ -575,6 +578,13 @@
                 <div class="view-header" style="margin-bottom: 20px;">
                     <button class="btn-back" onclick="app.navigate('home')">← Volver al inicio</button>
                     <h2 class="view-title" style="margin: 0;">Mis Viajes</h2>
+                </div>
+
+                <div class="cancel-policy-banner" style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #1E40AF; font-size: 13.5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                    <span style="font-size: 1.3rem;">ℹ️</span>
+                    <div>
+                        <strong>Política de Cancelación:</strong> Las cancelaciones de boletos deben realizarse con un <strong>mínimo de 2 horas de anticipación</strong> a la salida del autobús. Pasado ese tiempo, el botón de cancelación quedará inhabilitado.
+                    </div>
                 </div>
                 
                 <div style="display: flex; gap: 1rem; margin-bottom: 2rem; border-bottom: 2px solid var(--gray-light);">
@@ -1206,17 +1216,17 @@
 
                             <div class="input-group-auth" style="margin-bottom: 14px;">
                                 <label style="font-weight: 600; color: #1E293B;">Nombre(s) del Pasajero *</label>
-                                <input type="text" id="taquilla-pasajero-nombre" required placeholder="Ej. Juan Carlos" oninput="app.actualizarResumenVentaTaquilla()">
+                                <input type="text" id="taquilla-pasajero-nombre" required placeholder="Ej. Juan Carlos" style="text-transform: capitalize;" oninput="app.actualizarResumenVentaTaquilla()">
                             </div>
 
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
                                 <div class="input-group-auth">
                                     <label style="font-weight: 600; color: #1E293B;">Apellido Paterno *</label>
-                                    <input type="text" id="taquilla-pasajero-apP" required placeholder="Ej. Pérez" oninput="app.actualizarResumenVentaTaquilla()">
+                                    <input type="text" id="taquilla-pasajero-apP" required placeholder="Ej. Pérez" style="text-transform: capitalize;" oninput="app.actualizarResumenVentaTaquilla()">
                                 </div>
                                 <div class="input-group-auth">
                                     <label style="font-weight: 600; color: #1E293B;">Apellido Materno</label>
-                                    <input type="text" id="taquilla-pasajero-apM" placeholder="Ej. Gómez" oninput="app.actualizarResumenVentaTaquilla()">
+                                    <input type="text" id="taquilla-pasajero-apM" placeholder="Ej. Gómez" style="text-transform: capitalize;" oninput="app.actualizarResumenVentaTaquilla()">
                                 </div>
                             </div>
 

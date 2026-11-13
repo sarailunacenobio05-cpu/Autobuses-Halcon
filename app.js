@@ -109,8 +109,11 @@ class AppState {
         this.viajesEncontradosIda = [];
         this.viajesEncontradosVuelta = [];
         this.currentRoundStep = 'ida';
+        this.currentSeatStep = 'ida'; // 'ida' o 'vuelta'
         //probarConexion();
         this.selectedSeats = [];
+        this.selectedSeatsIda = [];
+        this.selectedSeatsVuelta = [];
         this.currentLang = 'es';
         this.currentCurrency = 'MXN';
         this.pendingSearch = false;
@@ -1041,6 +1044,9 @@ class AppState {
             this.tripDetails.horaRegreso = null;
             this.tripDetails.precioVuelta = 0;
             this.currentRoundStep = 'ida';
+            this.currentSeatStep = 'ida';
+            this.selectedSeatsIda = [];
+            this.selectedSeatsVuelta = [];
         }
     }
 
@@ -1396,7 +1402,7 @@ class AppState {
 
         this.navigate('home');
         this.updatePrices();
-        if (typeof supabaseClient !== 'undefined') {
+        if (typeof supabaseClient !== 'undefined' && this.isAdmin) {
             this.cargarDatosAdmin();
         }
     }
@@ -1465,12 +1471,18 @@ class AppState {
     }
 
     if (data && viewId === 'seats') {
-        this.tripDetails.time = data.time;
-        this.tripDetails.basePrice = data.price;
-        this.selectedSeats = [];
-        this.tripDetails.passengerInfo = null; // Limpiar datos de pasajeros de compras anteriores al iniciar nueva selección
-        this.compraGuardada = false; // Resetear para permitir nueva compra
-        document.querySelectorAll('.seat.selected').forEach(el => el.classList.remove('selected'));
+        if (data.step === 'vuelta') {
+            this.tripDetails.horaRegreso = data.time || this.tripDetails.horaRegreso;
+            this.tripDetails.precioVuelta = data.price || this.tripDetails.precioVuelta;
+            this.currentSeatStep = 'vuelta';
+            this.selectedSeats = (this.selectedSeatsVuelta && this.selectedSeatsVuelta.length > 0) ? [...this.selectedSeatsVuelta] : [];
+        } else {
+            this.tripDetails.time = data.time || this.tripDetails.time;
+            this.tripDetails.basePrice = data.price || this.tripDetails.basePrice;
+            this.currentSeatStep = 'ida';
+            this.selectedSeats = (this.selectedSeatsIda && this.selectedSeatsIda.length > 0) ? [...this.selectedSeatsIda] : [];
+        }
+        this.compraGuardada = false;
         this.updateSeatSummary();
     }
 
@@ -1593,18 +1605,21 @@ class AppState {
       // Si viaje_id o selectedSeats no están en memoria (ej. por refresco de página),
       // los recuperamos del almacenamiento local de forma transparente para asegurar que
       // la validación de ocupación en tiempo real y la selección de asientos se mantengan alineadas.
-      let viajeId = this.tripDetails.viaje_id;
+      const isVuelta = this.tripDetails.tipoViaje === 'redondo' && this.currentSeatStep === 'vuelta';
+      let viajeId = isVuelta ? this.tripDetails.viajeRegreso_id : this.tripDetails.viaje_id;
       if (!viajeId) {
-          const respaldoId = localStorage.getItem('viaje_id_respaldo');
+          const respaldoId = isVuelta ? localStorage.getItem('viaje_regreso_id_respaldo') : localStorage.getItem('viaje_id_respaldo');
           if (respaldoId) {
               viajeId = parseInt(respaldoId, 10);
-              this.tripDetails.viaje_id = viajeId;
-              console.log("🔄 [Seats Grid] viaje_id recuperado de localStorage:", viajeId);
+              if (isVuelta) this.tripDetails.viajeRegreso_id = viajeId;
+              else this.tripDetails.viaje_id = viajeId;
+              console.log(`🔄 [Seats Grid] viajeId (${isVuelta ? 'vuelta' : 'ida'}) recuperado de localStorage:`, viajeId);
           }
       }
 
       if (!this.selectedSeats || this.selectedSeats.length === 0) {
-          const respaldoAsientos = localStorage.getItem('asiento_respaldo');
+          const respKey = isVuelta ? 'asientos_vuelta_respaldo' : 'asientos_ida_respaldo';
+          const respaldoAsientos = localStorage.getItem(respKey) || (!isVuelta ? localStorage.getItem('asiento_respaldo') : null);
           if (respaldoAsientos) {
               try {
                   this.selectedSeats = JSON.parse(respaldoAsientos);
@@ -1802,46 +1817,51 @@ class AppState {
         }
     }
 
-    // PASO 1 EN VIAJE REDONDO: Selección de Ida
+    // PASO 1 EN VIAJE REDONDO: Selección de Ida (directo a elegir asientos de Ida)
     if (isRedondo && this.currentRoundStep === 'ida') {
         this.tripDetails.time = hora;
         this.tripDetails.basePrice = precio || 450;
         this.tripDetails.viaje_id = idFinal ? parseInt(idFinal, 10) : null;
         if (idFinal) localStorage.setItem('viaje_id_respaldo', idFinal);
+        this.currentSeatStep = 'ida';
+        this.selectedSeats = (this.selectedSeatsIda && this.selectedSeatsIda.length > 0) ? [...this.selectedSeatsIda] : [];
 
-        const checkIda = document.getElementById('step-ida-check');
-        const tabIda = document.getElementById('step-tab-ida');
-        const textIda = document.getElementById('step-ida-text');
-        if (checkIda) checkIda.style.display = 'inline';
-        if (tabIda) tabIda.classList.add('completed');
-        if (textIda) textIda.innerHTML = `${this.tripDetails.origen} ➔ ${this.tripDetails.destino} <span style="color:#0f766e;font-weight:700;">(${hora.slice(0, 5)})</span>`;
+        try {
+            await this.generateSeats();
+        } catch (e) {
+            console.error("Error al generar asientos de ida:", e);
+        }
 
-        this.switchRoundTripStep('vuelta');
+        this.navigate('seats', { time: hora, price: precio, step: 'ida' });
         return;
     }
 
-    // PASO 2 EN VIAJE REDONDO: Selección de Regreso
+    // PASO 2 EN VIAJE REDONDO: Selección de Regreso (directo a elegir asientos de Regreso)
     if (isRedondo && this.currentRoundStep === 'vuelta') {
         this.tripDetails.horaRegreso = hora;
         this.tripDetails.precioVuelta = precio || 450;
         this.tripDetails.viajeRegreso_id = idFinal ? parseInt(idFinal, 10) : null;
         if (idFinal) localStorage.setItem('viaje_regreso_id_respaldo', idFinal);
+        this.currentSeatStep = 'vuelta';
+        this.selectedSeats = (this.selectedSeatsVuelta && this.selectedSeatsVuelta.length > 0) ? [...this.selectedSeatsVuelta] : [];
 
-        const checkVuelta = document.getElementById('step-vuelta-check');
-        const tabVuelta = document.getElementById('step-tab-vuelta');
-        const textVuelta = document.getElementById('step-vuelta-text');
-        if (checkVuelta) checkVuelta.style.display = 'inline';
-        if (tabVuelta) tabVuelta.classList.add('completed');
-        if (textVuelta) textVuelta.innerHTML = `${this.tripDetails.destino} ➔ ${this.tripDetails.origen} <span style="color:#0f766e;font-weight:700;">(${hora.slice(0, 5)})</span>`;
-    } else {
-        // Viaje de solo ida tradicional
-        this.tripDetails.time = hora;
-        this.tripDetails.basePrice = precio || 450;
-        this.tripDetails.viaje_id = idFinal ? parseInt(idFinal, 10) : null;
-        if (idFinal) localStorage.setItem('viaje_id_respaldo', idFinal);
+        try {
+            await this.generateSeats();
+        } catch (e) {
+            console.error("Error al generar asientos de regreso:", e);
+        }
+
+        this.navigate('seats', { time: hora, price: precio, step: 'vuelta' });
+        return;
     }
 
-    console.log(`📌 ID Real enviado a la sesión: ${this.tripDetails.viaje_id} | Hora: ${hora}`);
+    // Viaje de solo ida tradicional
+    this.tripDetails.time = hora;
+    this.tripDetails.basePrice = precio || 450;
+    this.tripDetails.viaje_id = idFinal ? parseInt(idFinal, 10) : null;
+    if (idFinal) localStorage.setItem('viaje_id_respaldo', idFinal);
+    this.currentSeatStep = 'ida';
+    this.selectedSeats = (this.selectedSeatsIda && this.selectedSeatsIda.length > 0) ? [...this.selectedSeatsIda] : [];
 
     try {
         await this.generateSeats();
@@ -1849,7 +1869,7 @@ class AppState {
         console.error("Error al generar asientos:", e);
     }
 
-    this.navigate('seats', { time: hora, price: precio });
+    this.navigate('seats', { time: hora, price: precio, step: 'ida' });
  }
 
  updateSeatsCount() {
@@ -1922,18 +1942,132 @@ class AppState {
     updateSeatSummary() {
         const seatNumEl = document.getElementById('seat-number');
         const btnContinue = document.getElementById('btn-continue-checkout');
-        const maxSeats = this.tripDetails.pasajeros;
+        const maxSeats = parseInt(this.tripDetails.pasajeros, 10) || 1;
+        const en = this.currentLang === 'en';
+        const isRedondo = this.tripDetails.tipoViaje === 'redondo';
+        const isVuelta = isRedondo && this.currentSeatStep === 'vuelta';
+
+        // Actualizar título y subtítulo en seats-view
+        const titleEl = document.getElementById('seats-view-title');
+        const subtitleEl = document.getElementById('seats-view-subtitle');
+
+        if (titleEl) {
+            if (isVuelta) {
+                titleEl.textContent = en ? 'Select Return Seat(s)' : 'Selecciona tu Asiento de Regreso';
+            } else if (isRedondo) {
+                titleEl.textContent = en ? 'Select Outbound Seat(s)' : 'Selecciona tu Asiento de Ida';
+            } else {
+                titleEl.textContent = en ? 'Select your Seat(s)' : 'Selecciona tu Asiento';
+            }
+        }
+
+        if (subtitleEl) {
+            if (isVuelta) {
+                const fechaVueltaFormat = this.tripDetails.fechaRegreso ? this.formatTripDate(this.tripDetails.fechaRegreso, this.currentLang) : '';
+                const horaVuelta = this.tripDetails.horaRegreso ? this.tripDetails.horaRegreso.slice(0, 5) : '';
+                subtitleEl.textContent = `🔄 ${this.tripDetails.destino} ➔ ${this.tripDetails.origen} | ${fechaVueltaFormat} | Salida: ${horaVuelta} hrs`;
+            } else {
+                const fechaIdaFormat = this.tripDetails.fecha ? this.formatTripDate(this.tripDetails.fecha, this.currentLang) : '';
+                const horaIda = this.tripDetails.time ? this.tripDetails.time.slice(0, 5) : '';
+                subtitleEl.textContent = `🚌 ${this.tripDetails.origen} ➔ ${this.tripDetails.destino} | ${fechaIdaFormat} | Salida: ${horaIda} hrs`;
+            }
+        }
+
+        // Actualizar texto del botón de continuación
+        if (btnContinue) {
+            if (isRedondo && !isVuelta) {
+                btnContinue.textContent = en ? 'Continue to Return Selection ➔' : 'Continuar a Selección de Regreso ➔';
+            } else {
+                btnContinue.textContent = en ? 'Continue to Passenger Info ➔' : 'Continuar con Pasajeros ➔';
+            }
+        }
         
         if (this.selectedSeats.length > 0) {
-            seatNumEl.textContent = this.selectedSeats.join(', ');
+            if (seatNumEl) seatNumEl.textContent = this.selectedSeats.join(', ');
             if (this.selectedSeats.length === maxSeats) {
-                btnContinue.removeAttribute('disabled');
+                if (btnContinue) btnContinue.removeAttribute('disabled');
             } else {
-                btnContinue.setAttribute('disabled', 'true');
+                if (btnContinue) btnContinue.setAttribute('disabled', 'true');
             }
         } else {
-            seatNumEl.textContent = '-';
-            btnContinue.setAttribute('disabled', 'true');
+            if (seatNumEl) seatNumEl.textContent = '-';
+            if (btnContinue) btnContinue.setAttribute('disabled', 'true');
+        }
+    }
+
+    continuarDesdeAsientos() {
+        const maxSeats = parseInt(this.tripDetails.pasajeros, 10) || 1;
+        if (!this.selectedSeats || this.selectedSeats.length !== maxSeats) {
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Incomplete Selection' : 'Selección Incompleta',
+                text: this.currentLang === 'en' 
+                    ? `Please select all ${maxSeats} seat(s) before continuing.` 
+                    : `Por favor selecciona los ${maxSeats} asiento(s) requeridos antes de continuar.`,
+                confirmButtonColor: '#2B3B70'
+            });
+            return;
+        }
+
+        const isRedondo = this.tripDetails.tipoViaje === 'redondo';
+
+        // 1. Si terminó de elegir asientos de Ida en viaje redondo
+        if (isRedondo && this.currentSeatStep === 'ida') {
+            this.selectedSeatsIda = [...this.selectedSeats];
+            localStorage.setItem('asientos_ida_respaldo', JSON.stringify(this.selectedSeatsIda));
+            localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeatsIda));
+
+            // Actualizar stepper visual de Ida con hora y asientos
+            const checkIda = document.getElementById('step-ida-check');
+            const tabIda = document.getElementById('step-tab-ida');
+            const textIda = document.getElementById('step-ida-text');
+            if (checkIda) checkIda.style.display = 'inline';
+            if (tabIda) tabIda.classList.add('completed');
+            if (textIda) {
+                const horaFmt = this.tripDetails.time ? this.tripDetails.time.slice(0, 5) : '';
+                textIda.innerHTML = `${this.tripDetails.origen} ➔ ${this.tripDetails.destino} <span style="color:#0f766e;font-weight:700;">(${horaFmt} - Asientos: #${this.selectedSeatsIda.join(', #')})</span>`;
+            }
+
+            // Cambiar a la selección de viaje de regreso
+            this.switchRoundTripStep('vuelta');
+            this.navigate('results');
+            return;
+        }
+
+        // 2. Si terminó de elegir asientos de Regreso en viaje redondo
+        if (isRedondo && this.currentSeatStep === 'vuelta') {
+            this.selectedSeatsVuelta = [...this.selectedSeats];
+            localStorage.setItem('asientos_vuelta_respaldo', JSON.stringify(this.selectedSeatsVuelta));
+
+            const checkVuelta = document.getElementById('step-vuelta-check');
+            const tabVuelta = document.getElementById('step-tab-vuelta');
+            const textVuelta = document.getElementById('step-vuelta-text');
+            if (checkVuelta) checkVuelta.style.display = 'inline';
+            if (tabVuelta) tabVuelta.classList.add('completed');
+            if (textVuelta) {
+                const horaFmt = this.tripDetails.horaRegreso ? this.tripDetails.horaRegreso.slice(0, 5) : '';
+                textVuelta.innerHTML = `${this.tripDetails.destino} ➔ ${this.tripDetails.origen} <span style="color:#0f766e;font-weight:700;">(${horaFmt} - Asientos: #${this.selectedSeatsVuelta.join(', #')})</span>`;
+            }
+
+            this.navigate('passenger-info');
+            return;
+        }
+
+        // 3. Viaje sencillo de solo ida
+        this.selectedSeatsIda = [...this.selectedSeats];
+        localStorage.setItem('asientos_ida_respaldo', JSON.stringify(this.selectedSeatsIda));
+        localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeatsIda));
+        this.navigate('passenger-info');
+    }
+
+    regresarDeAsientos() {
+        const isRedondo = this.tripDetails.tipoViaje === 'redondo';
+        if (isRedondo && this.currentSeatStep === 'vuelta') {
+            this.switchRoundTripStep('vuelta');
+            this.navigate('results');
+        } else {
+            if (isRedondo) this.switchRoundTripStep('ida');
+            this.navigate('results');
         }
     }
 
@@ -2037,19 +2171,19 @@ class AppState {
                     
                     <div class="input-group-auth">
                         <label for="pass-name-${i}">${en ? 'First Name(s) *' : 'Nombre(s) *'}</label>
-                        <input type="text" id="pass-name-${i}" placeholder="${en ? 'First name(s)' : 'Nombre(s) como en identificación'}" value="${nameVal}" required autocomplete="given-name">
+                        <input type="text" id="pass-name-${i}" style="text-transform: capitalize;" placeholder="${en ? 'First name(s)' : 'Nombre(s) como en identificación'}" value="${nameVal}" required autocomplete="given-name">
                         <span class="field-error-msg" id="err-name-${i}" style="display: none;"></span>
                     </div>
 
                     <div class="input-group-auth mt-3">
                         <label for="pass-apellidoP-${i}">${en ? 'Paternal Surname *' : 'Apellido Paterno *'}</label>
-                        <input type="text" id="pass-apellidoP-${i}" placeholder="${en ? 'Paternal surname' : 'Primer apellido'}" value="${apellidoPVal}" required autocomplete="family-name">
+                        <input type="text" id="pass-apellidoP-${i}" style="text-transform: capitalize;" placeholder="${en ? 'Paternal surname' : 'Primer apellido'}" value="${apellidoPVal}" required autocomplete="family-name">
                         <span class="field-error-msg" id="err-apellidoP-${i}" style="display: none;"></span>
                     </div>
 
                     <div class="input-group-auth mt-3">
                         <label for="pass-apellidoM-${i}">${en ? 'Maternal Surname *' : 'Apellido Materno *'}</label>
-                        <input type="text" id="pass-apellidoM-${i}" placeholder="${en ? 'Maternal surname' : 'Segundo apellido'}" value="${apellidoMVal}" required autocomplete="additional-name">
+                        <input type="text" id="pass-apellidoM-${i}" style="text-transform: capitalize;" placeholder="${en ? 'Maternal surname' : 'Segundo apellido'}" value="${apellidoMVal}" required autocomplete="additional-name">
                         <span class="field-error-msg" id="err-apellidoM-${i}" style="display: none;"></span>
                     </div>
 
@@ -2075,6 +2209,18 @@ class AppState {
 
         // 3. Activar validaciones en tiempo real
         this.asociarValidacionesPasajeros(count);
+    }
+
+    // Capitaliza nombres y apellidos asegurando primera letra mayúscula y el resto minúscula en cada palabra
+    formatearNombrePropio(texto) {
+        if (!texto || typeof texto !== 'string') return '';
+        return texto
+            .trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase()
+            .split(' ')
+            .map(palabra => palabra ? palabra.charAt(0).toUpperCase() + palabra.slice(1) : '')
+            .join(' ');
     }
 
     // --- MÉTODOS DE VALIDACIÓN EN TIEMPO REAL ---
@@ -2107,6 +2253,9 @@ class AppState {
                     this.validarCampoTexto(nameEl, errNameEl, 'nombre', 2);
                 });
                 nameEl.addEventListener('blur', () => {
+                    if (nameEl.value.trim()) {
+                        nameEl.value = this.formatearNombrePropio(nameEl.value);
+                    }
                     this.validarCampoTexto(nameEl, errNameEl, 'nombre', 2);
                 });
             }
@@ -2116,6 +2265,9 @@ class AppState {
                     this.validarCampoTexto(apPEl, errApPEl, 'apellido paterno', 2);
                 });
                 apPEl.addEventListener('blur', () => {
+                    if (apPEl.value.trim()) {
+                        apPEl.value = this.formatearNombrePropio(apPEl.value);
+                    }
                     this.validarCampoTexto(apPEl, errApPEl, 'apellido paterno', 2);
                 });
             }
@@ -2125,6 +2277,9 @@ class AppState {
                     this.validarCampoTexto(apMEl, errApMEl, 'apellido materno', 2);
                 });
                 apMEl.addEventListener('blur', () => {
+                    if (apMEl.value.trim()) {
+                        apMEl.value = this.formatearNombrePropio(apMEl.value);
+                    }
                     this.validarCampoTexto(apMEl, errApMEl, 'apellido materno', 2);
                 });
             }
@@ -2227,41 +2382,140 @@ class AppState {
    setupCheckout() {
     console.log("💳 Ejecutando setupCheckout...");
 
-    // Si la variable se vació, la rescatamos del guardado seguro
-    if (!this.selectedSeats || this.selectedSeats.length === 0) {
-        const respaldo = localStorage.getItem('asiento_respaldo');
-        if (respaldo) {
-            this.selectedSeats = JSON.parse(respaldo);
-            console.log("🔄 ¡Asiento rescatado del respaldo seguro!:", this.selectedSeats);
+    // Si las variables de asientos se vaciaron, las rescatamos del guardado seguro
+    if (!this.selectedSeatsIda || this.selectedSeatsIda.length === 0) {
+        const respIda = localStorage.getItem('asientos_ida_respaldo') || localStorage.getItem('asiento_respaldo');
+        if (respIda) {
+            try { this.selectedSeatsIda = JSON.parse(respIda); } catch(e){}
         }
     }
-
-    // Esperamos los 60ms reglamentarios para que el JSP pinte la pantalla
-    setTimeout(() => {
-        const seatEl = document.getElementById('checkout-seat');
-        
-        if (seatEl) {
-            // Pintamos los asientos recuperados
-            seatEl.textContent = (this.selectedSeats && this.selectedSeats.length > 0) 
-                ? this.selectedSeats.join(', ') 
-                : 'No detectado';
-            console.log("🎯 ¡Asiento inyectado desde el respaldo!");
-        } else {
-            console.error("❌ El ID 'checkout-seat' no se encontró en el DOM.");
+    if (!this.selectedSeatsVuelta || this.selectedSeatsVuelta.length === 0) {
+        const respVuelta = localStorage.getItem('asientos_vuelta_respaldo');
+        if (respVuelta) {
+            try { this.selectedSeatsVuelta = JSON.parse(respVuelta); } catch(e){}
         }
+    }
+    if (!this.selectedSeats || this.selectedSeats.length === 0) {
+        this.selectedSeats = this.selectedSeatsIda || [1];
+    }
 
-        const rutaEl = document.getElementById('checkout-ruta');
-        if (rutaEl) {
-            if (this.tripDetails.tipoViaje === 'redondo') {
-                rutaEl.innerHTML = `
-                    <div style="line-height: 1.4;">
-                        <div>🚌 <strong>${this.currentLang === 'en' ? 'Outbound' : 'Ida'}:</strong> ${this.tripDetails.origen} ➔ ${this.tripDetails.destino} (${this.tripDetails.time ? this.tripDetails.time.slice(0, 5) : ''})</div>
-                        <div style="margin-top: 4px; color: var(--primary);">🔄 <strong>${this.currentLang === 'en' ? 'Return' : 'Regreso'}:</strong> ${this.tripDetails.destino} ➔ ${this.tripDetails.origen} (${this.tripDetails.horaRegreso ? this.tripDetails.horaRegreso.slice(0, 5) : ''})</div>
+    // Esperamos 60ms para asegurar renderizado en DOM
+    setTimeout(() => {
+        const en = this.currentLang === 'en';
+        const isRedondo = this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.viajeRegreso_id;
+        const count = parseInt(this.tripDetails.pasajeros, 10) || 1;
+
+        const seatsIda = (this.selectedSeatsIda && this.selectedSeatsIda.length > 0)
+            ? this.selectedSeatsIda
+            : (this.selectedSeats || [1]);
+
+        const seatsVuelta = (this.selectedSeatsVuelta && this.selectedSeatsVuelta.length > 0)
+            ? this.selectedSeatsVuelta
+            : seatsIda;
+
+        const baseIda = parseFloat(this.tripDetails.basePrice) || 450;
+        const baseVuelta = parseFloat(this.tripDetails.precioVuelta) || baseIda;
+
+        const fechaSalidaFormat = this.tripDetails.fecha ? this.formatTripDate(this.tripDetails.fecha, this.currentLang) : '';
+        const horaSalida = this.tripDetails.time ? this.tripDetails.time.slice(0, 5) : '08:00';
+
+        const fechaRegresoFormat = this.tripDetails.fechaRegreso ? this.formatTripDate(this.tripDetails.fechaRegreso, this.currentLang) : '';
+        const horaRegreso = this.tripDetails.horaRegreso ? this.tripDetails.horaRegreso.slice(0, 5) : '08:00';
+
+        const passengerList = (this.tripDetails.passengerInfo && this.tripDetails.passengerInfo.length > 0)
+            ? this.tripDetails.passengerInfo
+            : Array.from({ length: count }, (_, i) => ({
+                name: `${en ? 'Passenger' : 'Pasajero'} ${i + 1}`,
+                type: 'Adulto',
+                seat: seatsIda[i] || (i + 1),
+                seatVuelta: seatsVuelta[i] || (i + 1)
+            }));
+
+        const detailsContainer = document.getElementById('checkout-summary-details');
+        if (detailsContainer) {
+            let breakdownHtml = `
+                <!-- TARJETA VIAJE DE IDA -->
+                <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 12px; margin-bottom: 12px; text-align: left;">
+                    <div style="font-weight: 700; color: #2B3B70; font-size: 14px; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+                        <span>🚌 ${en ? 'Outbound Trip' : 'Viaje de Ida'}</span>
+                        <span style="font-size: 11px; background: #EEF2FF; color: #4338CA; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${count} ${en ? 'ticket(s)' : 'boleto(s)'}</span>
+                    </div>
+                    <div style="font-size: 13px; color: #1E293B; font-weight: 700; margin-bottom: 4px;">
+                        <span id="checkout-ruta">${this.tripDetails.origen || 'Origen'} ➔ ${this.tripDetails.destino || 'Destino'}</span>
+                    </div>
+                    <div style="font-size: 12px; color: #64748B; margin-bottom: 6px;">
+                        📅 ${fechaSalidaFormat} | ⏰ ${en ? 'Departure' : 'Salida'}: <strong>${horaSalida} hrs</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 12px; border-top: 1px dashed #CBD5E1; padding-top: 6px;">
+                        <span>💺 ${en ? 'Seat(s)' : 'Asiento(s)'}: <strong style="color: #2B3B70;">#<span id="checkout-seat">${seatsIda.join(', #')}</span></strong></span>
+                        <span>${en ? 'Fare each' : 'Tarifa unit.'}: <strong>$${baseIda.toFixed(2)}</strong></span>
+                    </div>
+                </div>
+            `;
+
+            if (isRedondo) {
+                breakdownHtml += `
+                    <!-- TARJETA VIAJE DE REGRESO -->
+                    <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 12px; margin-bottom: 12px; text-align: left;">
+                        <div style="font-weight: 700; color: #166534; font-size: 14px; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+                            <span>🔄 ${en ? 'Return Trip' : 'Viaje de Regreso'}</span>
+                            <span style="font-size: 11px; background: #DCFCE7; color: #15803D; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${count} ${en ? 'ticket(s)' : 'boleto(s)'}</span>
+                        </div>
+                        <div style="font-size: 13px; color: #1E293B; font-weight: 700; margin-bottom: 4px;">
+                            ${this.tripDetails.destino || 'Destino'} ➔ ${this.tripDetails.origen || 'Origen'}
+                        </div>
+                        <div style="font-size: 12px; color: #64748B; margin-bottom: 6px;">
+                            📅 ${fechaRegresoFormat} | ⏰ ${en ? 'Departure' : 'Salida'}: <strong>${horaRegreso} hrs</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 12px; border-top: 1px dashed #A7F3D0; padding-top: 6px;">
+                            <span>💺 ${en ? 'Seat(s)' : 'Asiento(s)'}: <strong style="color: #166534;">#${seatsVuelta.join(', #')}</strong></span>
+                            <span>${en ? 'Fare each' : 'Tarifa unit.'}: <strong>$${baseVuelta.toFixed(2)}</strong></span>
+                        </div>
                     </div>
                 `;
-            } else {
-                rutaEl.textContent = `${this.tripDetails.origen || 'Oaxaca'} ---> ${this.tripDetails.destino || 'CDMX'}`;
             }
+
+            // Desglose del costo de cada boleto por pasajero
+            breakdownHtml += `
+                <div style="background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px; margin-bottom: 6px; text-align: left;">
+                    <div style="font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">
+                        <span>👥</span> ${en ? 'Ticket Cost Breakdown per Passenger' : 'Desglose del Costo de Cada Boleto'}
+                    </div>
+            `;
+
+            passengerList.forEach((p, idx) => {
+                const sIda = seatsIda[idx] || (idx + 1);
+                const sVuelta = seatsVuelta[idx] || (idx + 1);
+                const tipo = p.type || 'Adulto';
+                const esEstudiante = ['Estudiante', 'Student'].includes(tipo);
+                const precioIda = esEstudiante ? (baseIda * 0.5) : baseIda;
+                const precioVuelta = esEstudiante ? (baseVuelta * 0.5) : baseVuelta;
+                const totalPasajero = isRedondo ? (precioIda + precioVuelta) : precioIda;
+                const badgeDesc = esEstudiante ? ' <span style="background:#DCFCE7; color:#15803D; font-size:10px; padding:1px 6px; border-radius:3px; font-weight:700;">-50% desc.</span>' : '';
+                const nombrePas = [p.name, p.ApellidoP, p.ApellidoM].filter(Boolean).join(' ') || `${en ? 'Passenger' : 'Pasajero'} ${idx + 1}`;
+
+                breakdownHtml += `
+                    <div style="padding: 8px 0; border-bottom: ${idx < passengerList.length - 1 ? '1px dashed #E2E8F0' : 'none'}; font-size: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #1E293B;">
+                            <span>${idx + 1}. ${nombrePas}</span>
+                            <span style="color: #2B3B70; font-size: 13px;">$${totalPasajero.toFixed(2)} MXN</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; color: #64748B; font-size: 11px; margin-top: 3px;">
+                            <span>Tarifa: <strong>${tipo}</strong>${badgeDesc}</span>
+                            <span>${isRedondo ? `Ida: $${precioIda.toFixed(2)} + Regreso: $${precioVuelta.toFixed(2)}` : `Boleto: $${precioIda.toFixed(2)}`}</span>
+                        </div>
+                        <div style="color: #64748B; font-size: 11px; margin-top: 2px;">
+                            ${isRedondo 
+                                ? `💺 Asiento Ida: <strong style="color:#2B3B70;">#${sIda}</strong> | Asiento Regreso: <strong style="color:#166534;">#${sVuelta}</strong>`
+                                : `💺 Asiento: <strong style="color:#2B3B70;">#${sIda}</strong>`
+                            }
+                        </div>
+                    </div>
+                `;
+            });
+
+            breakdownHtml += `</div>`;
+            detailsContainer.innerHTML = breakdownHtml;
         }
 
         // 🎟️ ENFORZAR PAGO EN EFECTIVO PARA PASAJEROS CON DESCUENTO
@@ -2303,7 +2557,6 @@ class AppState {
                 notice.style.fontSize = '12px';
                 notice.style.marginTop = '8px';
                 notice.style.fontWeight = '600';
-                const en = this.currentLang === 'en';
                 notice.textContent = en 
                     ? '⚠️ Discounted tickets can only be paid in cash at the box office with valid credentials.' 
                     : '⚠️ Boletos con descuento solo admiten pago en efectivo en taquilla presentando credencial vigente.';
@@ -2331,54 +2584,46 @@ class AppState {
  }
 
     updateCheckoutPrice() {
-        const count = this.tripDetails.pasajeros || 1;
+        const count = parseInt(this.tripDetails.pasajeros, 10) || 1;
         let total = 0;
+        const baseIda = parseFloat(this.tripDetails.basePrice) || 450;
+        const baseVuelta = parseFloat(this.tripDetails.precioVuelta) || baseIda;
+        const isRedondo = this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.viajeRegreso_id;
         
-        // Calculate total by summing each passenger's price
+        // Calcular total sumando precio de cada pasajero
         if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo)) {
             for (let i = 0; i < count; i++) {
-                let finalBasePrice = this.tripDetails.basePrice;
+                let finalBasePrice = baseIda;
                 const pInfo = this.tripDetails.passengerInfo[i];
-                if (pInfo) {
-                    const type = pInfo.type;
-                    // Solo Estudiante tiene 50% de descuento (niños y adultos mayores ya no tienen)
-                    if (['Estudiante', 'Student'].includes(type)) {
-                        finalBasePrice = this.tripDetails.basePrice * 0.5;
-                    }
+                if (pInfo && ['Estudiante', 'Student'].includes(pInfo.type)) {
+                    finalBasePrice = baseIda * 0.5;
                 }
                 total += finalBasePrice;
-            }
-        } else {
-            total = this.tripDetails.basePrice * count;
-        }
 
-        // Si es viaje redondo, sumar el viaje de regreso con los mismos descuentos
-        if (this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.precioVuelta) {
-            const precioVBase = parseFloat(this.tripDetails.precioVuelta) || 450;
-            if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo)) {
-                for (let i = 0; i < count; i++) {
-                    let finalVPrice = precioVBase;
-                    const pInfo = this.tripDetails.passengerInfo[i];
-                    if (pInfo) {
-                        const type = pInfo.type;
-                        if (['Estudiante', 'Student'].includes(type)) {
-                            finalVPrice = precioVBase * 0.5;
-                        }
+                if (isRedondo) {
+                    let finalVPrice = baseVuelta;
+                    if (pInfo && ['Estudiante', 'Student'].includes(pInfo.type)) {
+                        finalVPrice = baseVuelta * 0.5;
                     }
                     total += finalVPrice;
                 }
-            } else {
-                total += precioVBase * count;
+            }
+        } else {
+            total = baseIda * count;
+            if (isRedondo) {
+                total += baseVuelta * count;
             }
         }
 
+        this.tripDetails.precioTotal = total;
+
         const rate = this.currentCurrency === 'USD' ? 0.0588 : 1;
         const converted = (total * rate).toFixed(2);
-        const symbol = this.currentCurrency === 'USD' ? '$' : '$';
+        const symbol = '$';
 
         const priceEl = document.getElementById('checkout-price');
         if (priceEl) {
-            priceEl.textContent = `${symbol}${converted}`;
+            priceEl.textContent = `${symbol}${converted} ${this.currentCurrency === 'USD' ? 'USD' : 'MXN'}`;
             priceEl.setAttribute('data-base-price', total);
         }
     }
@@ -2457,9 +2702,15 @@ class AppState {
             ? this.tripDetails.passengerInfo
             : [{ name: this.tripDetails.pasajeroNombre || (en ? 'Main Passenger' : 'Pasajero Principal'), type: 'Adulto' }];
 
-        const seatsArray = (this.selectedSeats && this.selectedSeats.length > 0)
-            ? this.selectedSeats
-            : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]);
+        const seatsArray = (this.selectedSeatsIda && this.selectedSeatsIda.length > 0)
+            ? this.selectedSeatsIda
+            : ((this.selectedSeats && this.selectedSeats.length > 0)
+                ? this.selectedSeats
+                : (JSON.parse(localStorage.getItem('asientos_ida_respaldo')) || JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]));
+
+        const seatsArrayVuelta = (this.selectedSeatsVuelta && this.selectedSeatsVuelta.length > 0)
+            ? this.selectedSeatsVuelta
+            : (JSON.parse(localStorage.getItem('asientos_vuelta_respaldo')) || seatsArray);
 
         const baseOutbound = parseFloat(this.tripDetails.basePrice) || 450.00;
         const baseReturn = parseFloat(this.tripDetails.precioVuelta) || baseOutbound;
@@ -2586,10 +2837,11 @@ class AppState {
 
                 // Si es viaje redondo, generar también la tarjeta del viaje de regreso
                 if (isRedondo) {
+                    const seatNumVuelta = seatsArrayVuelta[idx] || seatNum;
                     const precioReturn = calcTicketPrice(baseReturn, tipoPasajero);
                     const dateRegPart = (this.tripDetails.fechaRegreso || '').replace(/-/g, '');
-                    const folioReturn = `HLCN-${destAb}${origAb}-${dateRegPart}-A${seatNum}`;
-                    const qrTextReturn = `${folioReturn} | Asiento: ${seatNum} | ${nombrePasajero} (Regreso)`;
+                    const folioReturn = `HLCN-${destAb}${origAb}-${dateRegPart}-A${seatNumVuelta}`;
+                    const qrTextReturn = `${folioReturn} | Asiento: ${seatNumVuelta} | ${nombrePasajero} (Regreso)`;
                     let qrHtmlReturn = '';
                     if (esEfectivo) {
                         qrHtmlReturn = `
@@ -2645,7 +2897,7 @@ class AppState {
                                         </div>
                                         <div class="meta-item">
                                             <span class="meta-label">${en ? 'SEAT' : 'ASIENTO'}</span>
-                                            <span class="meta-val meta-seat">#${seatNum}</span>
+                                            <span class="meta-val meta-seat">#${seatNumVuelta}</span>
                                         </div>
                                         <div class="meta-item">
                                             <span class="meta-label">${en ? 'DATE' : 'FECHA REGRESO'}</span>
@@ -2797,24 +3049,39 @@ async guardarCompraEnBaseDeDatos() {
     }
 
     const viajeId = this.tripDetails.viaje_id || localStorage.getItem('viaje_id_respaldo') || 1;
-    const asientos = (this.selectedSeats && this.selectedSeats.length > 0)
-        ? this.selectedSeats
-        : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]);
+    const esRedondo = this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.viajeRegreso_id;
+
+    const asientos = (this.selectedSeatsIda && this.selectedSeatsIda.length > 0)
+        ? this.selectedSeatsIda
+        : ((this.selectedSeats && this.selectedSeats.length > 0)
+            ? this.selectedSeats
+            : (JSON.parse(localStorage.getItem('asiento_respaldo')) || [1]));
+
+    const asientosVuelta = esRedondo
+        ? ((this.selectedSeatsVuelta && this.selectedSeatsVuelta.length > 0)
+            ? this.selectedSeatsVuelta
+            : (JSON.parse(localStorage.getItem('asientos_vuelta_respaldo')) || asientos))
+        : [];
     
     const precioBase = parseFloat(this.tripDetails.basePrice) || 450.00;
     const pasajeros = this.tripDetails.passengerInfo || [];
 
     // Función para calcular precio con descuento según tipo
-    const calcularPrecio = (tipo) => {
+    const calcularPrecio = (tipo, base = precioBase) => {
         if (['Estudiante', 'Student'].includes(tipo)) {
-            return precioBase * 0.5; // Único con 50% de descuento
+            return base * 0.5; // Único con 50% de descuento
         }
-        return precioBase; // Adulto, Niño, Adulto Mayor sin descuento
+        return base; // Adulto, Niño, Adulto Mayor sin descuento
+    };
+
+    const abrevs = {
+        'Oaxaca, Oax.': 'OAX',
+        'Ciudad de México': 'CDMX',
+        'San Pablo Huixtepec': 'SPH'
     };
 
     try {
-        // ─── VALIDACIÓN DE CONCURRENCIA EN TIEMPO REAL ───
-        // Verificamos si los asientos que intenta comprar ya fueron ocupados por otro usuario en la base de datos
+        // ─── VALIDACIÓN DE CONCURRENCIA EN TIEMPO REAL (VIAJE DE IDA) ───
         const { data: ocupadosData, error: ocupadosError } = await supabaseClient
             .from('boletos')
             .select('asiento')
@@ -2828,11 +3095,10 @@ async guardarCompraEnBaseDeDatos() {
             const duplicados = asientos.filter(asiento => ocupadosSet.has(parseInt(asiento, 10)));
 
             if (duplicados.length > 0) {
-                // Uno o más asientos ya están ocupados
                 const en = this.currentLang === 'en';
                 const msg = en
-                    ? `Error: Seat(s) ${duplicados.map(s => `#${s}`).join(', ')} have just been purchased by another user. Please choose other seats.`
-                    : `Error: El/los asiento(s) ${duplicados.map(s => `#${s}`).join(', ')} acaban de ser adquiridos por otro usuario. Por favor, selecciona otros asientos.`;
+                    ? `Error: Departure seat(s) ${duplicados.map(s => `#${s}`).join(', ')} have just been purchased by another user. Please choose other seats.`
+                    : `Error: El/los asiento(s) de ida ${duplicados.map(s => `#${s}`).join(', ')} acaban de ser adquiridos por otro usuario. Por favor, selecciona otros asientos.`;
                 Swal.fire({
                     icon: 'error',
                     title: en ? 'Seat Unavailable' : 'Asiento no disponible',
@@ -2841,31 +3107,49 @@ async guardarCompraEnBaseDeDatos() {
                     confirmButtonText: 'Aceptar'
                 });
 
-                // Filtramos del arreglo aquellos asientos que entraron en conflicto (duplicados)
-                // para conservar los que siguen libres y que el usuario no deba elegir todo desde cero.
-                this.selectedSeats = this.selectedSeats.filter(asiento => !duplicados.map(Number).includes(Number(asiento)));
-                
-                // Filtramos también la información de los pasajeros para conservar solo a los de asientos válidos
-                if (this.tripDetails.passengerInfo && Array.isArray(this.tripDetails.passengerInfo)) {
-                    this.tripDetails.passengerInfo = this.tripDetails.passengerInfo.filter(
-                        p => this.selectedSeats.map(Number).includes(Number(p.seat))
-                    );
-                }
-
-                // Actualizamos el respaldo local con los asientos que siguen siendo válidos
-                if (this.selectedSeats.length > 0) {
-                    localStorage.setItem('asiento_respaldo', JSON.stringify(this.selectedSeats));
-                } else {
-                    localStorage.removeItem('asiento_respaldo');
-                }
-                
-                // Refrescamos el resumen visual del mapa de asientos
+                this.selectedSeatsIda = this.selectedSeatsIda.filter(asiento => !duplicados.map(Number).includes(Number(asiento)));
+                this.selectedSeats = [...this.selectedSeatsIda];
+                this.currentSeatStep = 'ida';
                 this.updateSeatSummary();
-
-                // Regresamos al mapa de asientos
-                this.navigate('seats');
-                await this.generateSeats(); // Recargamos para mostrar los asientos reales
+                this.navigate('seats', { step: 'ida' });
+                await this.generateSeats();
                 return false;
+            }
+        }
+
+        // ─── VALIDACIÓN DE CONCURRENCIA EN TIEMPO REAL (VIAJE DE REGRESO) ───
+        if (esRedondo && asientosVuelta.length > 0) {
+            const { data: ocupadosVData, error: ocupadosVError } = await supabaseClient
+                .from('boletos')
+                .select('asiento')
+                .eq('viaje_id', parseInt(this.tripDetails.viajeRegreso_id, 10))
+                .neq('estado', 'Cancelado');
+
+            if (!ocupadosVError && ocupadosVData && Array.isArray(ocupadosVData)) {
+                const ocupadosVSet = new Set(ocupadosVData.map(b => parseInt(b.asiento, 10)));
+                const duplicadosV = asientosVuelta.filter(asiento => ocupadosVSet.has(parseInt(asiento, 10)));
+
+                if (duplicadosV.length > 0) {
+                    const en = this.currentLang === 'en';
+                    const msg = en
+                        ? `Error: Return seat(s) ${duplicadosV.map(s => `#${s}`).join(', ')} have just been purchased by another user. Please choose other seats.`
+                        : `Error: El/los asiento(s) de regreso ${duplicadosV.map(s => `#${s}`).join(', ')} acaban de ser adquiridos por otro usuario. Por favor, selecciona otros asientos.`;
+                    Swal.fire({
+                        icon: 'error',
+                        title: en ? 'Seat Unavailable' : 'Asiento no disponible',
+                        text: msg,
+                        confirmButtonColor: '#2B3B70',
+                        confirmButtonText: 'Aceptar'
+                    });
+
+                    this.selectedSeatsVuelta = this.selectedSeatsVuelta.filter(asiento => !duplicadosV.map(Number).includes(Number(asiento)));
+                    this.selectedSeats = [...this.selectedSeatsVuelta];
+                    this.currentSeatStep = 'vuelta';
+                    this.updateSeatSummary();
+                    this.navigate('seats', { step: 'vuelta' });
+                    await this.generateSeats();
+                    return false;
+                }
             }
         }
         // ──────────────────────────────────────────────────
@@ -2876,19 +3160,13 @@ async guardarCompraEnBaseDeDatos() {
         const estadoPago = esEfectivo ? 'Pendiente' : 'Pagado';
 
         const boletosIds = [];
-        // Un boleto por cada asiento
+        // Un boleto de ida por cada asiento
         const boletos = asientos.map((asiento, idx) => {
             const pasajero = pasajeros[idx] || {};
             const tipo = pasajero.type || 'Adulto';
             const nombre = pasajero.name || 'Pasajero Principal';
-            const precio = calcularPrecio(tipo);
+            const precio = calcularPrecio(tipo, precioBase);
 
-            // Generar Folio Dinámico para usar como ID del boleto
-            const abrevs = {
-                'Oaxaca, Oax.': 'OAX',
-                'Ciudad de México': 'CDMX',
-                'San Pablo Huixtepec': 'SPH'
-            };
             const origKey = this.tripDetails.origen || '';
             const destKey = this.tripDetails.destino || '';
             const origAb = abrevs[origKey] || origKey.split(',')[0].trim().toUpperCase().slice(0, 3);
@@ -2902,7 +3180,7 @@ async guardarCompraEnBaseDeDatos() {
             boletosIds.push(dynamicId);
 
             return {
-                id: dynamicId, // <-- El folio dinámico es el ID en la tabla
+                id: dynamicId,
                 viaje_id: parseInt(viajeId, 10),
                 usuario_id: userId ? parseInt(userId, 10) : null,
                 asiento: parseInt(asiento, 10),
@@ -2915,7 +3193,7 @@ async guardarCompraEnBaseDeDatos() {
             };
         });
 
-        console.log(`💾 Guardando ${boletos.length} boleto(s):`, boletos);
+        console.log(`💾 Guardando ${boletos.length} boleto(s) de ida:`, boletos);
 
         const { data, error } = await supabaseClient
             .from('boletos')
@@ -2926,14 +3204,14 @@ async guardarCompraEnBaseDeDatos() {
         // Si es viaje redondo, registrar también los boletos del viaje de regreso
         let boletosVueltaIds = [];
         let precioTotalVuelta = 0;
-        if (this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.viajeRegreso_id) {
+        if (esRedondo) {
             try {
                 const precioVueltaBase = parseFloat(this.tripDetails.precioVuelta) || precioBase;
-                const boletosVuelta = asientos.map((asiento, idx) => {
+                const boletosVuelta = asientosVuelta.map((asientoVuelta, idx) => {
                     const pasajero = pasajeros[idx] || {};
                     const tipo = pasajero.type || 'Adulto';
                     const nombre = pasajero.name || 'Pasajero Principal';
-                    const precioV = calcularPrecio(tipo); // Mismo porcentaje de descuento
+                    const precioV = calcularPrecio(tipo, precioVueltaBase);
 
                     const origKey = this.tripDetails.destino || '';
                     const destKey = this.tripDetails.origen || '';
@@ -2941,7 +3219,7 @@ async guardarCompraEnBaseDeDatos() {
                     const destAb = abrevs[destKey] || destKey.split(',')[0].trim().toUpperCase().slice(0, 3);
                     const routePart = `${origAb}${destAb}`;
                     const datePart = (this.tripDetails.fechaRegreso || '').replace(/-/g, '');
-                    const seatPart = String(asiento).replace(/#/g, '').replace(/,\s*/g, '-');
+                    const seatPart = String(asientoVuelta).replace(/#/g, '').replace(/,\s*/g, '-');
                     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
                     const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}-${randomSuffix}`;
                     boletosVueltaIds.push(dynamicId);
@@ -2950,7 +3228,7 @@ async guardarCompraEnBaseDeDatos() {
                         id: dynamicId,
                         viaje_id: parseInt(this.tripDetails.viajeRegreso_id, 10),
                         usuario_id: userId ? parseInt(userId, 10) : null,
-                        asiento: parseInt(asiento, 10),
+                        asiento: parseInt(asientoVuelta, 10),
                         estado: estadoPago,
                         precio_pagado: precioV,
                         nombre_pasajero: nombre,
@@ -2994,7 +3272,7 @@ async guardarCompraEnBaseDeDatos() {
         // Guardamos el precio total (la suma de todos los boletos comprados en esta transacción)
         const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0) + precioTotalVuelta;
         this.tripDetails.precioPagado = precioTotalConfirmacion;
-        this.tripDetails.folio = boletosIds.join(', ');
+        this.tripDetails.folio = [...boletosIds, ...boletosVueltaIds].join(', ');
 
         // 1. Registrar en tabla 'ordenes_pago'
         try {
@@ -3059,17 +3337,20 @@ async guardarCompraEnBaseDeDatos() {
         // Si el error es por columnas que no existen, intentamos sin esos campos
         if (err.message && (err.message.includes('nombre_pasajero') || err.message.includes('tipo_pasajero'))) {
             console.warn('⚠️ Columnas nombre_pasajero/tipo_pasajero no existen en BD. Guardando sin ellas...');
-            return await this.guardarCompraSimple(viajeId, asientos, precioBase, pasajeros);
+            return await this.guardarCompraSimple(viajeId, asientos, precioBase, pasajeros, asientosVuelta);
         }
         return false;
     }
 }
 
-async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
+async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros, asientosVuelta = []) {
     const userId = localStorage.getItem('usuario_id_activo');
-    const calcularPrecio = (tipo) => {
-        if (['Estudiante', 'Student'].includes(tipo)) return precioBase * 0.5;
-        return precioBase;
+    const esRedondo = this.tripDetails.tipoViaje === 'redondo' && this.tripDetails.viajeRegreso_id;
+    const precioVueltaBase = parseFloat(this.tripDetails.precioVuelta) || precioBase;
+
+    const calcularPrecio = (tipo, base = precioBase) => {
+        if (['Estudiante', 'Student'].includes(tipo)) return base * 0.5;
+        return base;
     };
     try {
         const radios = document.querySelectorAll('input[name="payment"]');
@@ -3077,16 +3358,16 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
         this.tripDetails.esEfectivo = esEfectivo;
         const estadoPago = esEfectivo ? 'Pendiente' : 'Pagado';
 
+        const abrevs = {
+            'Oaxaca, Oax.': 'OAX',
+            'Ciudad de México': 'CDMX',
+            'San Pablo Huixtepec': 'SPH'
+        };
+
         const boletosIds = [];
         const boletos = asientos.map((asiento, idx) => {
             const tipo = (pasajeros[idx] || {}).type || 'Adulto';
 
-            // Generar Folio Dinámico para usar como ID del boleto (fallback simple)
-            const abrevs = {
-                'Oaxaca, Oax.': 'OAX',
-                'Ciudad de México': 'CDMX',
-                'San Pablo Huixtepec': 'SPH'
-            };
             const origKey = this.tripDetails.origen || '';
             const destKey = this.tripDetails.destino || '';
             const origAb = abrevs[origKey] || origKey.split(',')[0].trim().toUpperCase().slice(0, 3);
@@ -3100,19 +3381,64 @@ async guardarCompraSimple(viajeId, asientos, precioBase, pasajeros) {
             boletosIds.push(dynamicId);
 
             return {
-                id: dynamicId, // <-- El folio dinámico es el ID en la tabla
+                id: dynamicId,
                 viaje_id: parseInt(viajeId, 10),
-                usuario_id: userId,
+                usuario_id: userId ? parseInt(userId, 10) : null,
                 asiento: parseInt(asiento, 10),
                 estado: estadoPago,
-                precio_pagado: calcularPrecio(tipo)
+                precio_pagado: calcularPrecio(tipo, precioBase)
             };
         });
         const { error } = await supabaseClient.from('boletos').insert(boletos);
         if (error) throw error;
-        const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
+
+        let boletosVueltaIds = [];
+        let precioTotalVuelta = 0;
+        if (esRedondo && asientosVuelta.length > 0) {
+            try {
+                const boletosVuelta = asientosVuelta.map((asientoVuelta, idx) => {
+                    const tipo = (pasajeros[idx] || {}).type || 'Adulto';
+                    const origKey = this.tripDetails.destino || '';
+                    const destKey = this.tripDetails.origen || '';
+                    const origAb = abrevs[origKey] || origKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+                    const destAb = abrevs[destKey] || destKey.split(',')[0].trim().toUpperCase().slice(0, 3);
+                    const routePart = `${origAb}${destAb}`;
+                    const datePart = (this.tripDetails.fechaRegreso || '').replace(/-/g, '');
+                    const seatPart = String(asientoVuelta).replace(/#/g, '').replace(/,\s*/g, '-');
+                    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+                    const dynamicId = `HLCN-${routePart}-${datePart}-A${seatPart}-${randomSuffix}`;
+                    boletosVueltaIds.push(dynamicId);
+
+                    return {
+                        id: dynamicId,
+                        viaje_id: parseInt(this.tripDetails.viajeRegreso_id, 10),
+                        usuario_id: userId ? parseInt(userId, 10) : null,
+                        asiento: parseInt(asientoVuelta, 10),
+                        estado: estadoPago,
+                        precio_pagado: calcularPrecio(tipo, precioVueltaBase)
+                    };
+                });
+                await supabaseClient.from('boletos').insert(boletosVuelta);
+                precioTotalVuelta = boletosVuelta.reduce((sum, b) => sum + (b.precio_pagado || 0), 0);
+
+                for (const b of boletosVuelta) {
+                    const numAsiento = parseInt(String(b.asiento).replace(/[^0-9]/g, ''), 10);
+                    const vId = parseInt(this.tripDetails.viajeRegreso_id, 10);
+                    const { data: seatRowsV } = await supabaseClient.from('asientos').select('id').eq('viaje_id', vId).eq('numero_asiento', numAsiento).limit(1);
+                    if (seatRowsV && seatRowsV.length > 0) {
+                        await supabaseClient.from('asientos').update({ estado: 'Ocupado' }).eq('id', seatRowsV[0].id);
+                    } else {
+                        await supabaseClient.from('asientos').insert([{ viaje_id: vId, numero_asiento: numAsiento, estado: 'Ocupado' }]);
+                    }
+                }
+            } catch (eSimpVuelta) {
+                console.warn("[Boletos Regreso Simple] Error:", eSimpVuelta);
+            }
+        }
+
+        const precioTotalConfirmacion = boletos.reduce((sum, b) => sum + (b.precio_pagado || 0), 0) + precioTotalVuelta;
         this.tripDetails.precioPagado = precioTotalConfirmacion;
-        this.tripDetails.folio = boletosIds.join(', ');
+        this.tripDetails.folio = [...boletosIds, ...boletosVueltaIds].join(', ');
 
         // 1. Registrar en tabla 'ordenes_pago'
         try {
@@ -3656,13 +3982,51 @@ procesarYRenderizarViajes(data) {
                 `;
                 pasadosBody.appendChild(tr);
             } else {
+                const isRequested = trip.status === 'Solicitado Cancelar';
+                
+                // Cálculo de tiempo restante: la cancelación debe ser mínimo con 2 horas de anticipación
+                let canCancel = true;
+                let cancelNotice = '';
+                if (trip.date && trip.time) {
+                    const [yyyyTrip, mmTrip, ddTrip] = trip.date.split('-');
+                    const [hourTrip, minTrip] = trip.time.split(':');
+                    const tripDate = new Date(parseInt(yyyyTrip, 10), parseInt(mmTrip, 10) - 1, parseInt(ddTrip, 10), parseInt(hourTrip, 10), parseInt(minTrip, 10), 0);
+                    const now = new Date();
+                    const diffHours = (tripDate - now) / (1000 * 60 * 60);
+                    if (diffHours < 2) {
+                        canCancel = false;
+                        cancelNotice = this.currentLang === 'en'
+                            ? 'Cancellations only allowed up to 2 hours before departure'
+                            : 'Cancelación permitida mínimo 2 horas antes de la salida';
+                    }
+                }
+
+                let statusBadge = '';
+                if (isRequested) {
+                    statusBadge = `<span class="badge" style="background:#fff3cd;color:#856404;font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Cancellation Requested' : 'Cancelación Solicitada'}</span>`;
+                } else {
+                    statusBadge = `<span class="badge available">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span>`;
+                }
+
+                let cancelBtnHtml = '';
+                if (isRequested) {
+                    cancelBtnHtml = `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 12px; margin-left: 6px; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D;">${this.currentLang === 'en' ? 'Requested' : 'Solicitado'}</button>`;
+                } else if (!canCancel) {
+                    cancelBtnHtml = `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 12px; margin-left: 6px; opacity: 0.55; cursor: not-allowed;" title="${cancelNotice}">🚫 ${this.currentLang === 'en' ? 'Cancel (<2h)' : 'Cancelar (<2h)'}</button>`;
+                } else {
+                    cancelBtnHtml = `<button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; margin-left: 6px; background-color: #EF4444; color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.solicitarCancelacionBoleto('${trip.id}')">${this.currentLang === 'en' ? 'Cancel' : 'Cancelar'}</button>`;
+                }
+
                 tr.innerHTML = `
                     <td><strong>${trip.route}</strong></td>
                     <td><strong>${trip.nombre_pasajero}</strong></td>
                     <td>${formattedDate}</td>
                     <td>${trip.seats}</td>
-                    <td><span class="badge available">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span></td>
-                    <td><button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}', '${(trip.nombre_pasajero || '').replace(/'/g, "&#39;")}', '${(trip.tipo_pasajero || '').replace(/'/g, "&#39;")}', '${trip.status}', '${trip.id}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button></td>
+                    <td>${statusBadge}</td>
+                    <td style="white-space: nowrap;">
+                        <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="app.viewTicketDetails('${trip.route}', '${trip.date}', '${trip.seats}', ${trip.precio || 0}, '${(trip.origen || '').replace(/'/g, "&#39;")}', '${(trip.destino || '').replace(/'/g, "&#39;")}', '${(trip.nombre_pasajero || '').replace(/'/g, "&#39;")}', '${(trip.tipo_pasajero || '').replace(/'/g, "&#39;")}', '${trip.status}', '${trip.id}')">${this.currentLang === 'en' ? 'View Ticket' : 'Ver Boleto'}</button>
+                        ${cancelBtnHtml}
+                    </td>
                 `;
                 activosBody.appendChild(tr);
             }
@@ -4199,6 +4563,7 @@ procesarYRenderizarViajes(data) {
     this.isAdmin = false;
     this.isCajero = false;
     this.isLoggedIn = false;
+    this._alertaLicenciasAdminMostrada = false;
     
     // 2. Limpiar TODA la información del usuario en el navegador
     localStorage.removeItem('usuario_id_activo');
@@ -4241,6 +4606,7 @@ procesarYRenderizarViajes(data) {
     }*/
 
     async cargarDatosAdmin() {
+        if (!this.isAdmin) return;
         console.log("🔄 Ejecutando cargarDatosAdmin...");
         
         try {
@@ -4446,11 +4812,29 @@ procesarYRenderizarViajes(data) {
                 statusLabel = `<span class="badge available" style="font-size:11px;padding:3px 8px;">${this.currentLang === 'en' ? 'Active' : 'Activo'}</span>`;
             }
             
+            let canCancel = true;
+            let cancelNotice = '';
+            if (viaje.fecha_salida && viaje.hora_salida) {
+                const [yyyyTrip, mmTrip, ddTrip] = viaje.fecha_salida.split('-');
+                const [hourTrip, minTrip] = viaje.hora_salida.split(':');
+                const tripDate = new Date(parseInt(yyyyTrip, 10), parseInt(mmTrip, 10) - 1, parseInt(ddTrip, 10), parseInt(hourTrip, 10), parseInt(minTrip, 10), 0);
+                const now = new Date();
+                const diffHours = (tripDate - now) / (1000 * 60 * 60);
+                if (diffHours < 2) {
+                    canCancel = false;
+                    cancelNotice = this.currentLang === 'en'
+                        ? 'Cancellations only allowed up to 2 hours before departure'
+                        : 'Cancelación permitida mínimo 2 horas antes de la salida';
+                }
+            }
+
             let buttonHtml = '';
             if (isCanceled) {
                 buttonHtml = `<button class="btn-primary" style="padding: 5px 10px; font-size: 11px; background-color: #0f766e; color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.descargarReciboDevolucion('${boleto.id}')">📥 ${this.currentLang === 'en' ? 'Receipt' : 'Comprobante'}</button>`;
             } else if (isRequested) {
-                buttonHtml = `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 11px;">${this.currentLang === 'en' ? 'Requested' : 'Solicitado'}</button>`;
+                buttonHtml = `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 11px; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D;">${this.currentLang === 'en' ? 'Requested' : 'Solicitado'}</button>`;
+            } else if (!canCancel) {
+                buttonHtml = `<button class="btn-disabled" disabled style="padding: 5px 10px; font-size: 11px; opacity: 0.55; cursor: not-allowed;" title="${cancelNotice}">🚫 ${this.currentLang === 'en' ? 'Cancel (<2h)' : 'Cancelar (<2h)'}</button>`;
             } else {
                 buttonHtml = `<button class="btn-secondary" style="padding: 5px 10px; font-size: 11px; background-color: var(--error, #ef4444); color: white; border: none; cursor: pointer; transition: 0.2s;" onmouseover="this.style.opacity=0.9" onmouseout="this.style.opacity=1" onclick="app.solicitarCancelacionBoleto('${boleto.id}')">${this.currentLang === 'en' ? 'Request Cancellation' : 'Solicitar Cancelación'}</button>`;
             }
@@ -4483,9 +4867,60 @@ procesarYRenderizarViajes(data) {
     }
 
     async solicitarCancelacionBoleto(id) {
-        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to request cancellation for this ticket?" : "¿Está seguro de que desea solicitar la cancelación de este boleto?")) return;
+        const en = this.currentLang === 'en';
+
+        // 1. Confirmación elegante con SweetAlert2
+        const confirmResult = await Swal.fire({
+            title: en ? 'Cancel Ticket?' : '¿Deseas cancelar tu boleto?',
+            html: en
+                ? 'Are you sure you want to request cancellation for this ticket?<br><small style="color: #64748B;">* Remember that cancellations must be made at least 2 hours before bus departure.</small>'
+                : '¿Estás seguro de que deseas solicitar la cancelación de este boleto?<br><small style="color: #64748B;">* Recuerda que la cancelación debe realizarse con un mínimo de 2 horas de anticipación a la salida del autobús.</small>',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#DC2626',
+            cancelButtonColor: '#64748B',
+            confirmButtonText: en ? 'Yes, cancel ticket' : 'Sí, cancelar boleto',
+            cancelButtonText: en ? 'No, keep it' : 'No, conservar',
+            reverseButtons: true
+        });
+
+        if (!confirmResult.isConfirmed) return;
         
         console.log("🚀 Enviando solicitud de cancelación para boleto ID:", id);
+
+        // 2. Validación de regla de 2 horas en BD antes de proceder
+        try {
+            const { data: bData } = await supabaseClient
+                .from('boletos')
+                .select('*, viajes(fecha_salida, hora_salida)')
+                .eq('id', id)
+                .single();
+
+            if (bData && bData.viajes && bData.viajes.fecha_salida && bData.viajes.hora_salida) {
+                const [yyyyTrip, mmTrip, ddTrip] = bData.viajes.fecha_salida.split('-');
+                const [hourTrip, minTrip] = bData.viajes.hora_salida.split(':');
+                const tripDateTime = new Date(parseInt(yyyyTrip, 10), parseInt(mmTrip, 10) - 1, parseInt(ddTrip, 10), parseInt(hourTrip, 10), parseInt(minTrip, 10), 0);
+                const now = new Date();
+                const diffHours = (tripDateTime - now) / (1000 * 60 * 60);
+
+                if (diffHours < 2) {
+                    await Swal.fire({
+                        icon: 'error',
+                        title: en ? 'Cancellation Window Closed' : 'Tiempo Límite Excedido',
+                        text: en
+                            ? 'Tickets can only be cancelled at least 2 hours before the bus departs. The cancellation window is closed.'
+                            : 'La cancelación debe realizarse con un mínimo de 2 horas de anticipación a la salida del autobús. El tiempo límite ha expirado.',
+                        confirmButtonColor: '#2B3B70',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    if (this.currentView === 'trips') this.cargarMisViajes();
+                    else if (this.currentView === 'ayuda') this.cargarAyudaView();
+                    return;
+                }
+            }
+        } catch (eCheck) {
+            console.warn("Aviso al verificar tiempo de salida:", eCheck);
+        }
         
         const { error } = await supabaseClient
             .from('boletos')
@@ -4494,42 +4929,54 @@ procesarYRenderizarViajes(data) {
             
         if (error) {
             console.error("Error al solicitar cancelación:", error);
-            alert("Error: " + error.message);
-        } else {
-            // Registrar formalmente en la tabla 'solicitudes_cancelacion'
-            try {
-                const parsedId = isNaN(Number(id)) ? id : Number(id);
-                const solPayload = {
-                    boleto_id: parsedId,
-                    motivo: 'Solicitud del usuario desde el portal de ayuda',
-                    estado: 'Pendiente'
-                };
-                let { error: errSol } = await supabaseClient
-                    .from('solicitudes_cancelacion')
-                    .insert([{ ...solPayload, fecha_solicitud: new Date().toISOString() }]);
-
-                if (errSol) {
-                    await supabaseClient
-                        .from('solicitudes_cancelacion')
-                        .insert([solPayload]);
-                }
-                console.log("📋 [Solicitudes Cancelacion] Registrado en solicitudes_cancelacion");
-            } catch (errSc) {
-                console.warn("[Solicitudes Cancelacion] Aviso al insertar:", errSc);
-            }
-
-            // Registrar en bitácora
-            await this.registrarBitacora('SOLICITAR_CANCELACION', 'solicitudes_cancelacion', `Solicitud de cancelación enviada para boleto #${id}`);
-
-            Swal.fire({
-                icon: 'success',
-                title: this.currentLang === 'en' ? 'Cancellation Requested' : 'Solicitud Enviada',
-                text: this.currentLang === 'en' ? "Cancellation requested successfully! The administrator will review it shortly." : "¡Solicitud de cancelación enviada con éxito! El administrador la revisará a la brevedad.",
+            await Swal.fire({
+                icon: 'error',
+                title: en ? 'Error' : 'Error al procesar',
+                text: error.message,
                 confirmButtonColor: '#2B3B70',
                 confirmButtonText: 'Aceptar'
             });
-            await this.cargarAyudaView();
+            return;
         }
+
+        // Registrar formalmente en la tabla 'solicitudes_cancelacion'
+        try {
+            const parsedId = isNaN(Number(id)) ? id : Number(id);
+            const solPayload = {
+                boleto_id: parsedId,
+                motivo: 'Solicitud del usuario con al menos 2 horas de anticipación',
+                estado: 'Pendiente'
+            };
+            let { error: errSol } = await supabaseClient
+                .from('solicitudes_cancelacion')
+                .insert([{ ...solPayload, fecha_solicitud: new Date().toISOString() }]);
+
+            if (errSol) {
+                await supabaseClient
+                    .from('solicitudes_cancelacion')
+                    .insert([solPayload]);
+            }
+            console.log("📋 [Solicitudes Cancelacion] Registrado en solicitudes_cancelacion");
+        } catch (errSc) {
+            console.warn("[Solicitudes Cancelacion] Aviso al insertar:", errSc);
+        }
+
+        // Registrar en bitácora
+        await this.registrarBitacora('SOLICITAR_CANCELACION', 'solicitudes_cancelacion', `Solicitud de cancelación enviada para boleto #${id}`);
+
+        // Mostrar SweetAlert de confirmación exitosa y al dar Aceptar, regresar a la pantalla principal
+        await Swal.fire({
+            icon: 'success',
+            title: en ? 'Cancellation in Process' : 'Cancelación Solicitada',
+            text: en 
+                ? 'Your cancellation request has been submitted successfully. The administrator will review and process your refund.' 
+                : 'Tu solicitud de cancelación ha sido registrada con éxito. Podrás tramitar tu reembolso en ventanilla.',
+            confirmButtonColor: '#2B3B70',
+            confirmButtonText: 'Aceptar'
+        });
+
+        // Redirigir a la pantalla principal (home)
+        this.navigate('home');
     }
 
     renderTablaQuejas(quejas) {
@@ -4960,6 +5407,7 @@ procesarYRenderizarViajes(data) {
  }
 
  verificarLicenciasPorVencer(conductores) {
+    if (!this.isAdmin) return;
     if (!conductores || !Array.isArray(conductores)) return;
 
     const hoy = new Date();
@@ -5046,8 +5494,8 @@ procesarYRenderizarViajes(data) {
         }
     }
 
-    // 2. Alerta visual SweetAlert preventiva al Administrador (una vez por sesión para no saturar)
-    if (licenciasAlerta.length > 0 && !this._alertaLicenciasAdminMostrada) {
+    // 2. Alerta visual SweetAlert preventiva al Administrador (solo cuando sea administrador y se encuentre en el panel de administración)
+    if (this.isAdmin && this.currentView === 'admin' && licenciasAlerta.length > 0 && !this._alertaLicenciasAdminMostrada) {
         this._alertaLicenciasAdminMostrada = true;
         const listaNombres = licenciasAlerta.map(l => `• <b>${l.nombre}</b> (${l.licencia}): ${l.estado === 'vencida' ? '🔴 Vencida' : `⚠️ Vence en ${l.dias} días`}`).join('<br>');
         Swal.fire({
@@ -5271,10 +5719,19 @@ async handleConductorSubmit(e) {
             }
 
             if (nameEl && apPEl && apMEl && phoneEl && typeEl) {
+                const formattedName = this.formatearNombrePropio(nameEl.value);
+                const formattedApP = this.formatearNombrePropio(apPEl.value);
+                const formattedApM = this.formatearNombrePropio(apMEl.value);
+
+                // Asegurar que los inputs reflejen el formato limpio
+                nameEl.value = formattedName;
+                apPEl.value = formattedApP;
+                apMEl.value = formattedApM;
+
                 tempPassengers.push({
-                    name: nameEl.value.trim(),
-                    ApellidoP: apPEl.value.trim(),
-                    ApellidoM: apMEl.value.trim(),
+                    name: formattedName,
+                    ApellidoP: formattedApP,
+                    ApellidoM: formattedApM,
                     email: sharedEmail, // Un solo correo aplicado a todos los pasajeros
                     phone: phoneEl.value.trim(),
                     type: typeEl.value,
@@ -5983,7 +6440,12 @@ async handleConductorSubmit(e) {
             await this.descargarReciboDevolucionConDatos(boleto);
         } catch (err) {
             console.error("Error al descargar recibo de devolución:", err);
-            alert("Error al descargar recibo: " + err.message);
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: "Error al descargar recibo: " + err.message,
+                confirmButtonColor: '#2B3B70'
+            });
         }
     }
 
@@ -6501,9 +6963,13 @@ async handleConductorSubmit(e) {
             return;
         }
 
-        const nombre = nombreInp ? nombreInp.value.trim() : '';
-        const apP = apPInp ? apPInp.value.trim() : '';
-        const apM = apMInp ? apMInp.value.trim() : '';
+        const nombre = nombreInp ? this.formatearNombrePropio(nombreInp.value) : '';
+        const apP = apPInp ? this.formatearNombrePropio(apPInp.value) : '';
+        const apM = apMInp ? this.formatearNombrePropio(apMInp.value) : '';
+
+        if (nombreInp) nombreInp.value = nombre;
+        if (apPInp) apPInp.value = apP;
+        if (apMInp) apMInp.value = apM;
 
         if (!nombre || !apP) {
             if (typeof Swal !== 'undefined') {
@@ -7248,6 +7714,12 @@ window.ejecutarAccion = (nombreFuncion, id) => {
     } else {
         console.error(`La función ${nombreFuncion} no existe en app.`);
     }
+};
+window.continuarDesdeAsientos = () => {
+    if (app && app.continuarDesdeAsientos) app.continuarDesdeAsientos();
+};
+window.regresarDeAsientos = () => {
+    if (app && app.regresarDeAsientos) app.regresarDeAsientos();
 };
 document.addEventListener('DOMContentLoaded', () => {
     // Inicializar filtro de destinos según el origen inicial
