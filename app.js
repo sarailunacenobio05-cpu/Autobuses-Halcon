@@ -443,23 +443,47 @@ class AppState {
             }
         }
 
-        // 4. Fecha de Nacimiento: estrictamente años después de 1900 y no en el futuro
+        // 4. Fecha de Nacimiento: estrictamente años después de 1900, no en el futuro y edad mínima 12 años
         if (fecha_nacimiento) {
             const parts = fecha_nacimiento.split('-');
             const birthYear = parseInt(parts[0], 10);
-            const currentYear = new Date().getFullYear();
-            if (isNaN(birthYear) || birthYear <= 1900 || birthYear > currentYear) {
+            const birthDate = new Date(birthYear, parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            let edad = today.getFullYear() - birthDate.getFullYear();
+            const mDiff = today.getMonth() - birthDate.getMonth();
+            if (mDiff < 0 || (mDiff === 0 && today.getDate() < birthDate.getDate())) {
+                edad--;
+            }
+
+            if (isNaN(birthYear) || birthYear <= 1900 || birthDate >= today || edad < 12) {
                 Swal.fire({
                     icon: 'warning',
-                    title: this.currentLang === 'en' ? 'Invalid Birthdate' : 'Fecha Inválida',
+                    title: this.currentLang === 'en' ? 'Invalid Birthdate' : 'Fecha de Nacimiento Inválida',
                     text: this.currentLang === 'en'
-                        ? 'Please enter a valid birthdate (years after 1900).'
-                        : 'Por favor, ingresa una fecha de nacimiento válida (años después de 1900).',
+                        ? 'Please enter a valid birthdate (cannot be today or a future date; minimum age 12).'
+                        : 'Ingresa una fecha de nacimiento válida (no puede ser hoy ni una fecha futura; edad mínima 12 años).',
                     confirmButtonColor: '#2B3B70',
                     confirmButtonText: 'Aceptar'
                 });
                 return;
             }
+        }
+
+        // 4b. Validar contraseña segura
+        const checkPass = this.validarContrasenaSegura(password);
+        if (!checkPass.valid) {
+            Swal.fire({
+                icon: 'warning',
+                title: this.currentLang === 'en' ? 'Weak Password' : 'Contraseña Insegura',
+                html: this.currentLang === 'en'
+                    ? `Your password must include:<br><b>${checkPass.missingEn.join(', ')}</b>`
+                    : `Por tu seguridad, la contraseña debe incluir:<br><b>${checkPass.missingEs.join(', ')}</b>`,
+                confirmButtonColor: '#2B3B70',
+                confirmButtonText: 'Aceptar'
+            });
+            return;
         }
 
         // 5. Verificar duplicidad de Nombre o Correo en Base de Datos (Seguridad y Unicidad)
@@ -7817,8 +7841,34 @@ async handleConductorSubmit(e) {
     }
 
     // =========================================================================
-    // UTILIDAD: MOSTRAR / OCULTAR CONTRASEÑA (OJITO)
+    // UTILIDAD: VALIDAR CONTRASEÑA SEGURA Y MOSTRAR/OCULTAR CONTRASEÑA
     // =========================================================================
+    validarContrasenaSegura(password) {
+        const missingEs = [];
+        const missingEn = [];
+        if (!password || password.length < 8) {
+            missingEs.push('mínimo 8 caracteres');
+            missingEn.push('at least 8 characters');
+        }
+        if (!/[A-Z]/.test(password || '')) {
+            missingEs.push('una letra mayúscula');
+            missingEn.push('one uppercase letter');
+        }
+        if (!/[a-z]/.test(password || '')) {
+            missingEs.push('una letra minúscula');
+            missingEn.push('one lowercase letter');
+        }
+        if (!/\d/.test(password || '')) {
+            missingEs.push('un número');
+            missingEn.push('one number');
+        }
+        if (!/[^A-Za-z0-9\s]/.test(password || '')) {
+            missingEs.push('un carácter especial (ej. !@#$%*)');
+            missingEn.push('one special character (e.g. !@#$%*)');
+        }
+        return { valid: missingEs.length === 0, missingEs, missingEn };
+    }
+
     togglePasswordVisibility(inputId, btnEl) {
         const inp = document.getElementById(inputId);
         if (!inp) return;
@@ -7943,8 +7993,14 @@ async handleConductorSubmit(e) {
             Swal.fire({ icon: 'error', title: 'Código incorrecto', text: 'El código ingresado no coincide.', confirmButtonColor: '#2B3B70' });
             return;
         }
-        if (pass1.length < 6) {
-            Swal.fire({ icon: 'warning', title: 'Contraseña muy corta', text: 'La nueva contraseña debe tener al menos 6 caracteres.', confirmButtonColor: '#2B3B70' });
+        const checkPass = this.validarContrasenaSegura(pass1);
+        if (!checkPass.valid) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Contraseña Insegura',
+                html: `Por tu seguridad, la contraseña debe incluir:<br><b>${checkPass.missingEs.join(', ')}</b>`,
+                confirmButtonColor: '#2B3B70'
+            });
             return;
         }
         if (pass1 !== pass2) {
@@ -8041,10 +8097,26 @@ async handleConductorSubmit(e) {
             return;
         }
 
+        if (fecha_nacimiento) {
+            const parts = fecha_nacimiento.split('-');
+            const birthDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            if (parseInt(parts[0], 10) <= 1900 || birthDate >= today) {
+                Swal.fire({ icon: 'warning', title: 'Fecha inválida', text: 'La fecha de nacimiento no puede ser hoy ni una fecha futura.', confirmButtonColor: '#2B3B70' });
+                return;
+            }
+        }
         const updates = { nombre, telefono, fecha_nacimiento };
         if (nuevaPass.trim()) {
-            if (nuevaPass.trim().length < 6) {
-                Swal.fire({ icon: 'warning', title: 'Contraseña muy corta', text: 'La nueva contraseña debe tener al menos 6 caracteres.', confirmButtonColor: '#2B3B70' });
+            const checkPass = this.validarContrasenaSegura(nuevaPass.trim());
+            if (!checkPass.valid) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Contraseña Insegura',
+                    html: `Por tu seguridad, la nueva contraseña debe incluir:<br><b>${checkPass.missingEs.join(', ')}</b>`,
+                    confirmButtonColor: '#2B3B70'
+                });
                 return;
             }
             updates.password = nuevaPass.trim();
@@ -8213,8 +8285,14 @@ async handleConductorSubmit(e) {
         }
 
         if (mode === 'add') {
-            if (!password || password.length < 6) {
-                Swal.fire({ icon: 'warning', title: 'Contraseña requerida', text: 'Ingresa una contraseña de al menos 6 caracteres.', confirmButtonColor: '#2B3B70' });
+            const checkPass = this.validarContrasenaSegura(password);
+            if (!checkPass.valid) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Contraseña Insegura',
+                    html: `La contraseña debe incluir:<br><b>${checkPass.missingEs.join(', ')}</b>`,
+                    confirmButtonColor: '#2B3B70'
+                });
                 return;
             }
             const { data: existe } = await supabaseClient.from('usuarios').select('id').eq('email', email).maybeSingle();
@@ -8230,7 +8308,19 @@ async handleConductorSubmit(e) {
             await this.registrarBitacora('CREAR_USUARIO', 'usuarios', `Usuario interno creado: ${email} (Rol: ${rol})`);
         } else {
             const updates = { nombre, telefono, rol };
-            if (password.trim()) updates.password = password.trim();
+            if (password.trim()) {
+                const checkPass = this.validarContrasenaSegura(password.trim());
+                if (!checkPass.valid) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Contraseña Insegura',
+                        html: `La contraseña debe incluir:<br><b>${checkPass.missingEs.join(', ')}</b>`,
+                        confirmButtonColor: '#2B3B70'
+                    });
+                    return;
+                }
+                updates.password = password.trim();
+            }
             const { error } = await supabaseClient.from('usuarios').update(updates).eq('id', parseInt(id, 10));
             if (error) {
                 Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
@@ -8476,9 +8566,18 @@ function inhabilitarFechasAnteriores() {
     const ddMax = String(oneMonthLater.getDate()).padStart(2, '0');
     const formattedMax = `${yyyyMax}-${mmMax}-${ddMax}`;
 
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const yyyyYest = yesterday.getFullYear();
+    const mmYest = String(yesterday.getMonth() + 1).padStart(2, '0');
+    const ddYest = String(yesterday.getDate()).padStart(2, '0');
+    const formattedYesterday = `${yyyyYest}-${mmYest}-${ddYest}`;
+
     document.querySelectorAll('input[type="date"]').forEach(input => {
-        // Excluir el campo de fecha de nacimiento del registro
-        if (input.closest('#register-form') || input.id === 'reg-birthdate') {
+        // Para fechas de nacimiento: permitir pasado (1901 hasta ayer) y bloquear hoy/futuro
+        if (input.closest('#register-form') || input.id === 'reg-birthdate' || input.id === 'perfil-fecha-nacimiento') {
+            input.setAttribute('min', '1901-01-01');
+            input.setAttribute('max', formattedYesterday);
             return;
         }
         input.setAttribute('min', formattedToday);

@@ -696,9 +696,10 @@
                         <div class="input-group-auth mt-3">
                             <label>Nueva Contraseña</label>
                             <div class="password-wrapper">
-                                <input type="password" id="recover-new-password" placeholder="Mínimo 6 caracteres">
+                                <input type="password" id="recover-new-password" placeholder="Mín. 8 caracteres, mayús., minús., número y símbolo">
                                 <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-new-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                             </div>
+                            <small style="display:block; margin-top:4px; color:#64748b; font-size:0.78rem;">Mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo.</small>
                         </div>
                         <div class="input-group-auth mt-3">
                             <label>Confirmar Nueva Contraseña</label>
@@ -734,9 +735,10 @@
     <div class="input-group-auth mt-3">
         <label>Contraseña</label>
         <div class="password-wrapper">
-            <input type="password" id="reg-password" placeholder="Crea una contraseña">
+            <input type="password" id="reg-password" placeholder="Crea una contraseña segura">
             <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('reg-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
+        <small style="display:block; margin-top:4px; color:#64748b; font-size:0.78rem;">Mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo.</small>
     </div>
     <button class="btn-primary full-width mt-4" onclick="app.handleRegister()">Crear Cuenta</button>
 </div>
