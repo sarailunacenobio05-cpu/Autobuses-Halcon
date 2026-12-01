@@ -4,7 +4,9 @@ const EMAILJS_SERVICE_ID = 'service_a5zpfdr';
 const EMAILJS_TICKET_TPL = 'template_gsexsyp';  // boleto confirmado
 const EMAILJS_CANCEL_TPL = 'template_j8gqrf2';  // boleto cancelado / devolución
 const EMAILJS_ACTIVATION_TPL = 'template_activation'; // código de activación
+const EMAILJS_RECOVERY_SERVICE_ID = 'service_xihpge8'; // servicio exclusivo recuperación
 const EMAILJS_RECOVERY_TPL = 'template_recovery'; // recuperación de contraseña
+const EMAILJS_RECOVERY_PUBLIC_KEY = 'XIRdXoNKAMpOg52hA'; // public key recuperación
 const EMAILJS_PUBLIC_KEY = 'Vl1LtIkMXeXRXXslL';
 // Initialize EmailJS when script loads
 document.addEventListener('DOMContentLoaded', () => {
@@ -7815,6 +7817,20 @@ async handleConductorSubmit(e) {
     }
 
     // =========================================================================
+    // UTILIDAD: MOSTRAR / OCULTAR CONTRASEÑA (OJITO)
+    // =========================================================================
+    togglePasswordVisibility(inputId, btnEl) {
+        const inp = document.getElementById(inputId);
+        if (!inp) return;
+        const mostrar = (inp.type === 'password');
+        inp.type = mostrar ? 'text' : 'password';
+        if (btnEl) {
+            btnEl.textContent = mostrar ? '🙈' : '👁️';
+            btnEl.title = mostrar ? 'Ocultar contraseña' : 'Ver contraseña';
+        }
+    }
+
+    // =========================================================================
     // HU-22: RECUPERACIÓN DE CONTRASEÑA
     // =========================================================================
     mostrarRecuperarContrasena() {
@@ -7871,30 +7887,20 @@ async handleConductorSubmit(e) {
         let enviadoPorCorreo = false;
         if (typeof emailjs !== 'undefined') {
             try {
-                await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_RECOVERY_TPL, {
-                    to_email: user.email,
-                    email: user.email,
-                    nombre: user.nombre || 'Usuario',
-                    codigo: codigo
-                });
+                await emailjs.send(
+                    EMAILJS_RECOVERY_SERVICE_ID,
+                    EMAILJS_RECOVERY_TPL,
+                    {
+                        to_email: user.email,
+                        email: user.email,
+                        nombre: user.nombre || 'Usuario',
+                        codigo: codigo
+                    },
+                    { publicKey: EMAILJS_RECOVERY_PUBLIC_KEY }
+                );
                 enviadoPorCorreo = true;
             } catch (mailErr) {
-                console.warn('Plantilla template_recovery no disponible, intentando con plantilla principal:', mailErr);
-                try {
-                    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TICKET_TPL, {
-                        to_email: user.email,
-                        nombre_pasajero: user.nombre || 'Usuario',
-                        ruta: 'Código de Recuperación de Contraseña - Halcón',
-                        fecha: new Date().toLocaleDateString('es-MX'),
-                        asientos: 'Verificación',
-                        precio: 'Válido 10 min',
-                        folio: codigo,
-                        pdf_url: ''
-                    });
-                    enviadoPorCorreo = true;
-                } catch (fallbackErr) {
-                    console.error('Error al enviar correo de recuperación:', fallbackErr);
-                }
+                console.error('Error al enviar correo de recuperación:', mailErr);
             }
         }
 

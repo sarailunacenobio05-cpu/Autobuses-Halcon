@@ -623,7 +623,10 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Contraseña</label>
-                        <input type="password" id="login-password" placeholder="••••••••">
+                        <div class="password-wrapper">
+                            <input type="password" id="login-password" placeholder="••••••••">
+                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('login-password', this)" title="Ver contraseña">👁️</button>
+                        </div>
                     </div>
                     <div style="text-align: right; margin-top: 8px;">
                         <a href="#" onclick="event.preventDefault(); app.mostrarRecuperarContrasena();" style="font-size: 0.85rem; color: var(--primary); text-decoration: underline; font-weight: 500;">¿Olvidaste tu contraseña?</a>
@@ -649,11 +652,17 @@
                         </div>
                         <div class="input-group-auth mt-3">
                             <label>Nueva Contraseña</label>
-                            <input type="password" id="recover-new-password" placeholder="Mínimo 6 caracteres">
+                            <div class="password-wrapper">
+                                <input type="password" id="recover-new-password" placeholder="Mínimo 6 caracteres">
+                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-new-password', this)" title="Ver contraseña">👁️</button>
+                            </div>
                         </div>
                         <div class="input-group-auth mt-3">
                             <label>Confirmar Nueva Contraseña</label>
-                            <input type="password" id="recover-confirm-password" placeholder="Repite tu contraseña">
+                            <div class="password-wrapper">
+                                <input type="password" id="recover-confirm-password" placeholder="Repite tu contraseña">
+                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-confirm-password', this)" title="Ver contraseña">👁️</button>
+                            </div>
                         </div>
                         <button class="btn-primary full-width mt-4" onclick="app.confirmarNuevaContrasena()">Restablecer Contraseña</button>
                     </div>
@@ -682,7 +691,10 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Contraseña</label>
-                        <input type="password" id="reg-password" placeholder="Crea una contraseña">
+                        <div class="password-wrapper">
+                            <input type="password" id="reg-password" placeholder="Crea una contraseña">
+                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('reg-password', this)" title="Ver contraseña">👁️</button>
+                        </div>
                     </div>
                     <button class="btn-primary full-width mt-4" onclick="app.handleRegister()">Crear Cuenta</button>
                 </div>
@@ -720,7 +732,10 @@
                         </div>
                         <div class="input-group-auth mt-3">
                             <label>Nueva Contraseña (opcional)</label>
-                            <input type="password" id="perfil-password" placeholder="Dejar vacío para mantener la actual">
+                            <div class="password-wrapper">
+                                <input type="password" id="perfil-password" placeholder="Dejar vacío para mantener la actual">
+                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('perfil-password', this)" title="Ver contraseña">👁️</button>
+                            </div>
                         </div>
                         <button type="submit" class="btn-primary full-width mt-4">💾 Guardar Cambios</button>
                     </form>
@@ -1479,7 +1494,10 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Contraseña *</label>
-                        <input type="password" id="usuario-password" placeholder="Contraseña de acceso">
+                        <div class="password-wrapper">
+                            <input type="password" id="usuario-password" placeholder="Contraseña de acceso">
+                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('usuario-password', this)" title="Ver contraseña">👁️</button>
+                        </div>
                         <small id="usuario-pass-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: none;">Dejar vacío para conservar la contraseña actual.</small>
                     </div>
                     <div class="input-group-auth mt-3">

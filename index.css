@@ -2543,6 +2543,38 @@ input[type="radio"]:checked + .radio-custom::after {
     margin: 12px 0;
 }
 
+/* ─── BOTÓN OJITO PARA VER CONTRASEÑA ─────────────────────── */
+.password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+.password-wrapper input {
+    width: 100%;
+    padding-right: 44px !important;
+}
+.toggle-pass-btn {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    color: #64748B;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    line-height: 1;
+    transition: color 0.15s ease;
+}
+.toggle-pass-btn:hover {
+    color: var(--primary);
+}
+
 /* ─── MEJORAS GENERALES DE RESPONSIVIDAD (MOBILE & TABLET) ─── */
 .cancel-policy-banner {
     display: flex;
