@@ -82,6 +82,7 @@
                 </div>
                 <a href="#" id="nav-help-link" class="action-link" onclick="app.navigate('ayuda')">Ayuda</a>
                 <a href="#" id="nav-trips-link" class="action-link" style="display: none;" onclick="app.navigate('trips')">Mis viajes</a>
+                <a href="#" id="nav-perfil-link" class="action-link" style="display: none;" onclick="app.navigate('perfil')">Mi Perfil</a>
                 <a href="#" id="nav-admin-link" class="action-link" style="display: none;" onclick="app.navigate('admin')">Admin Panel</a>
                 <a href="#" id="nav-cajero-link" class="action-link" style="display: none;" onclick="app.navigate('cajero')">Caja</a>
                 <a href="#" id="nav-login-link" class="action-link" onclick="app.navigate('login')">Iniciar sesión</a>
@@ -527,6 +528,15 @@
                     
                     <button class="btn-primary full-width mt-4" onclick="app.enviarQueja()">Enviar Reporte</button>
                 </div>
+
+                <!-- MIS REPORTES Y QUEJAS (HU-26) -->
+                <div class="help-box mt-4" id="mis-quejas-section" style="margin-top: 24px;">
+                    <h3>Mis Reportes y Quejas</h3>
+                    <p class="mb-2" style="font-size: 0.9rem; color: var(--text-gray);">Consulta aquí el estado de seguimiento de los reportes que has enviado (Pendiente, En Revisión o Resuelta).</p>
+                    <div id="mis-quejas-container">
+                        <p style="color: var(--gray-dark); font-size: 0.9rem;">Inicia sesión para ver el seguimiento de tus reportes.</p>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -615,7 +625,41 @@
                         <label>Contraseña</label>
                         <input type="password" id="login-password" placeholder="••••••••">
                     </div>
+                    <div style="text-align: right; margin-top: 8px;">
+                        <a href="#" onclick="event.preventDefault(); app.mostrarRecuperarContrasena();" style="font-size: 0.85rem; color: var(--primary); text-decoration: underline; font-weight: 500;">¿Olvidaste tu contraseña?</a>
+                    </div>
                     <button class="btn-primary full-width mt-4" onclick="app.handleLogin()">Ingresar</button>
+                </div>
+
+                <!-- Formulario Recuperación de Contraseña (HU-22) -->
+                <div class="login-box" id="recover-form" style="display: none;">
+                    <h3 style="margin-bottom: 8px; color: var(--primary);">Recuperar Contraseña</h3>
+                    <p class="text-gray mb-3" style="font-size: 0.88rem;">Ingresa tu correo registrado para recibir un código temporal y restablecer tu contraseña.</p>
+                    <div id="recover-step-1">
+                        <div class="input-group-auth">
+                            <label>Correo Electrónico Registrado</label>
+                            <input type="email" id="recover-email" placeholder="tu@correo.com">
+                        </div>
+                        <button class="btn-primary full-width mt-4" onclick="app.enviarCodigoRecuperacion()">Enviar código de recuperación</button>
+                    </div>
+                    <div id="recover-step-2" style="display: none;">
+                        <div class="input-group-auth">
+                            <label>Código de Verificación (6 dígitos)</label>
+                            <input type="text" id="recover-code" maxlength="6" placeholder="Ej. 482910">
+                        </div>
+                        <div class="input-group-auth mt-3">
+                            <label>Nueva Contraseña</label>
+                            <input type="password" id="recover-new-password" placeholder="Mínimo 6 caracteres">
+                        </div>
+                        <div class="input-group-auth mt-3">
+                            <label>Confirmar Nueva Contraseña</label>
+                            <input type="password" id="recover-confirm-password" placeholder="Repite tu contraseña">
+                        </div>
+                        <button class="btn-primary full-width mt-4" onclick="app.confirmarNuevaContrasena()">Restablecer Contraseña</button>
+                    </div>
+                    <div style="text-align: center; margin-top: 14px;">
+                        <a href="#" onclick="event.preventDefault(); app.volverALoginDesdeRecuperar();" style="font-size: 0.85rem; color: var(--text-gray); text-decoration: underline;">← Volver a Iniciar Sesión</a>
+                    </div>
                 </div>
 
                 <!-- Formulario Registro de Usuario -->
@@ -645,6 +689,51 @@
             </div>
         </div>
 
+        <!-- MI PERFIL VIEW (HU-23) -->
+        <div id="perfil-view" class="view">
+            <div class="container" style="max-width: 560px;">
+                <div class="view-header" style="margin-bottom: 20px;">
+                    <button class="btn-back" onclick="app.navigate('home')">← Volver al inicio</button>
+                    <h2 class="view-title" style="margin: 0;">Mi Perfil</h2>
+                </div>
+
+                <div class="login-box">
+                    <h3 style="margin-bottom: 6px; color: var(--primary);">Datos Personales</h3>
+                    <p class="text-gray mb-3" style="font-size: 0.9rem;">Consulta y actualiza tu información personal registrada en Autobuses Halcón.</p>
+
+                    <form id="form-perfil" onsubmit="event.preventDefault(); app.guardarPerfil();">
+                        <div class="input-group-auth">
+                            <label>Nombre Completo *</label>
+                            <input type="text" id="perfil-nombre" required placeholder="Tu nombre completo">
+                        </div>
+                        <div class="input-group-auth mt-3">
+                            <label>Correo Electrónico</label>
+                            <input type="email" id="perfil-email" readonly style="background-color: #F1F5F9; color: #64748B;">
+                        </div>
+                        <div class="input-group-auth mt-3">
+                            <label>Teléfono (10 dígitos)</label>
+                            <input type="tel" id="perfil-telefono" maxlength="10" placeholder="10 dígitos">
+                        </div>
+                        <div class="input-group-auth mt-3">
+                            <label>Fecha de Nacimiento</label>
+                            <input type="date" id="perfil-fecha-nacimiento" min="1901-01-01">
+                        </div>
+                        <div class="input-group-auth mt-3">
+                            <label>Nueva Contraseña (opcional)</label>
+                            <input type="password" id="perfil-password" placeholder="Dejar vacío para mantener la actual">
+                        </div>
+                        <button type="submit" class="btn-primary full-width mt-4">💾 Guardar Cambios</button>
+                    </form>
+
+                    <div style="margin-top: 28px; padding-top: 20px; border-top: 1px dashed #CBD5E1;">
+                        <h4 style="color: #B91C1C; margin-bottom: 6px; font-size: 1rem;">Zona de Privacidad</h4>
+                        <p class="text-gray" style="font-size: 0.85rem; margin-bottom: 12px;">Si ya no deseas utilizar la plataforma, puedes desactivar y eliminar el acceso a tu cuenta.</p>
+                        <button type="button" class="btn-secondary full-width" style="background-color: #EF4444; color: white; border: none;" onclick="app.eliminarMiCuenta()">🗑️ Desactivar / Eliminar mi Cuenta</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- ADMIN VIEW -->
         <div id="admin-view" class="view">
             <div class="container">
@@ -663,6 +752,7 @@
                         <span id="quejas-badge" class="badge-dot" style="display: none; background-color: #ef4444; width: 8px; height: 8px; border-radius: 50%;"></span>
                     </h3>
                     <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('rastreo', this); rastreo.abrir()">Rastreo GPS</h3>
+                    <h3 style="margin-bottom: 0; padding-bottom: 0.5rem; color: var(--gray-dark); cursor: pointer; flex: 1; text-align: center;" onclick="app.switchAdminTab('usuarios', this)">Usuarios</h3>
                 </div>
 
                 <!-- SOCIOS TAB -->
@@ -800,6 +890,32 @@
                     <div id="rastreo-mapa" style="height: 480px; width: 100%; border-radius: 12px; border: 1px solid var(--border); z-index: 0;"></div>
                     <p id="rastreo-estado" style="font-size: 13px; color: var(--gray-dark); margin: 8px 0 12px;">Abre la pestaña para cargar el mapa.</p>
                     <div id="rastreo-lista"></div>
+                </div>
+
+                <!-- USUARIOS INTERNOS TAB (HU-24) -->
+                <div id="admin-usuarios" class="admin-tab" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>Gestión de Usuarios y Personal</h3>
+                        <button class="btn-primary" onclick="app.openUsuarioModal('add')">+ Nuevo Usuario</button>
+                    </div>
+                    <div class="results-table-container">
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nombre</th>
+                                    <th>Correo</th>
+                                    <th>Teléfono</th>
+                                    <th>Rol</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="usuarios-table-body">
+                                <tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">Cargando usuarios...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div id="admin-quejas" class="admin-tab" style="display: none;">
@@ -1334,6 +1450,49 @@
                     <div style="display: flex; gap: 10px; margin-top: 24px;">
                         <button type="submit" class="btn-primary" style="flex: 1;">Guardar</button>
                         <button type="button" class="btn-back" style="flex: 1;" onclick="app.closeAdminModal('modal-viaje')">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- MODAL USUARIO INTERNO (HU-24) -->
+        <div id="modal-usuario" class="admin-modal">
+            <div class="admin-modal-content">
+                <div class="admin-modal-header">
+                    <h3 id="modal-usuario-title">Agregar Usuario</h3>
+                    <span class="admin-modal-close" onclick="app.closeAdminModal('modal-usuario')">&times;</span>
+                </div>
+                <form id="form-usuario" onsubmit="event.preventDefault(); app.saveUsuario();">
+                    <input type="hidden" id="usuario-mode" value="add">
+                    <input type="hidden" id="usuario-id" value="">
+                    <div class="input-group-auth">
+                        <label>Nombre Completo *</label>
+                        <input type="text" id="usuario-nombre" required placeholder="Ej. Laura Gómez">
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Correo Electrónico *</label>
+                        <input type="email" id="usuario-email" required placeholder="correo@halcon.com">
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Teléfono (10 dígitos)</label>
+                        <input type="tel" id="usuario-telefono" maxlength="10" placeholder="10 dígitos">
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Contraseña *</label>
+                        <input type="password" id="usuario-password" placeholder="Contraseña de acceso">
+                        <small id="usuario-pass-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: none;">Dejar vacío para conservar la contraseña actual.</small>
+                    </div>
+                    <div class="input-group-auth mt-3">
+                        <label>Rol / Perfil *</label>
+                        <select id="usuario-rol" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
+                            <option value="cajero">Taquillero / Cajero</option>
+                            <option value="admin">Administrador</option>
+                            <option value="user">Pasajero</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 24px;">
+                        <button type="submit" class="btn-primary" style="flex: 1;">Guardar</button>
+                        <button type="button" class="btn-back" style="flex: 1;" onclick="app.closeAdminModal('modal-usuario')">Cancelar</button>
                     </div>
                 </form>
             </div>

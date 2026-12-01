@@ -648,6 +648,18 @@ class AppState {
              });
          } else {
              const usuarioLogueado = data[0];
+             if (usuarioLogueado.rol === 'Inactivo' || usuarioLogueado.estado === 'Inactivo') {
+                 Swal.fire({
+                     icon: 'error',
+                     title: this.currentLang === 'en' ? 'Account Deactivated' : 'Cuenta Desactivada',
+                     text: this.currentLang === 'en'
+                         ? 'This account has been deactivated. Contact the administrator if you need to reactivate it.'
+                         : 'Esta cuenta ha sido desactivada. Contacta al administrador si requieres reactivarla.',
+                     confirmButtonColor: '#2B3B70',
+                     confirmButtonText: 'Aceptar'
+                 });
+                 return;
+             }
              // --- LIMPIEZA Y SOBREESCRITURA ---
              localStorage.removeItem('usuario_id_activo');
              localStorage.removeItem('usuario_nombre_activo');
@@ -1503,6 +1515,7 @@ class AppState {
         else if (viewId === 'passenger-info') this.setupPassengerForms();
         //else if (viewId === 'trips') this.renderTrips();
         else if (viewId === 'results') this.renderResultadosViajes();
+        else if (viewId === 'perfil') this.cargarPerfil();
         else if (viewId === 'trips') {
             // cargarMisViajes es async y llama renderTrips() internamente al terminar
             this.cargarMisViajes();
@@ -4632,12 +4645,19 @@ procesarYRenderizarViajes(data) {
                 .select('*, viajes(fecha_salida, rutas(origen, destino))')
                 .eq('estado', 'Solicitado Cancelar');
 
+            // 3. Consultar usuarios para gestión interna (HU-24)
+            const { data: usuarios, error: errUsr } = await supabaseClient
+                .from('usuarios')
+                .select('*')
+                .order('id', { ascending: true });
+
             if (errS) console.error("Error cargando socios:", errS);
             if (errU) console.error("Error cargando unidades:", errU);
             if (errC) console.error("Error cargando conductores:", errC);
             if (errV) console.error("Error cargando viajes:", errV);
             if (errQ) console.error("Error cargando quejas:", errQ);
             if (errCan) console.error("Error cargando cancelaciones:", errCan);
+            if (errUsr) console.error("Error cargando usuarios:", errUsr);
 
             this.renderTablaAdmin('socios-table-body', socios, ['id', 'nombre', 'concesiones', 'participacion'], 'socio');
             this.renderTablaAdmin('unidades-table-body', unidades, ['numero_eco', 'placa', 'capacidad', 'servicio', 'estado', 'socio_id'], 'unidad');
@@ -4649,12 +4669,16 @@ procesarYRenderizarViajes(data) {
             // Renderizar la tabla de viajes
             this.renderTablaViajes(viajes || []);
             
-            // 3. Renderizar las quejas y solicitudes de cancelación
+            // 3. Renderizar las quejas, solicitudes de cancelación y usuarios internos
             this.renderTablaQuejas(quejas || []);
             this.renderTablaCancelaciones(cancelaciones || []);
+            this.renderTablaUsuarios(usuarios || []);
 
-            // 4. Mostrar insignia de notificación (punto rojo) si hay quejas no leídas
-            const unreadCount = quejas ? quejas.filter(q => !q.leido).length : 0;
+            // 4. Mostrar insignia de notificación (punto rojo) si hay quejas pendientes
+            const unreadCount = quejas ? quejas.filter(q => {
+                const est = q.estado || (q.leido ? 'Resuelta' : 'Pendiente');
+                return est === 'Pendiente';
+            }).length : 0;
             const badgeEl = document.getElementById('quejas-badge');
             if (badgeEl) {
                 badgeEl.style.display = unreadCount > 0 ? 'inline-block' : 'none';
@@ -4688,14 +4712,19 @@ procesarYRenderizarViajes(data) {
         
         console.log("🚀 Enviando queja...", { tipo, descripcion, userId });
         
-        const { error } = await supabaseClient
-            .from('quejas')
-            .insert([{
-                usuario_id: userId ? parseInt(userId, 10) : null,
-                tipo_reporte: tipo,
-                descripcion: descripcion,
-                leido: false
-            }]);
+        const payload = {
+            usuario_id: userId ? parseInt(userId, 10) : null,
+            tipo_reporte: tipo,
+            descripcion: descripcion,
+            leido: false,
+            estado: 'Pendiente'
+        };
+        let { error } = await supabaseClient.from('quejas').insert([payload]);
+        if (error && error.message && error.message.includes('estado')) {
+            const { estado, ...fallbackPayload } = payload;
+            const resFallback = await supabaseClient.from('quejas').insert([fallbackPayload]);
+            error = resFallback.error;
+        }
             
         if (error) {
             console.error("Error al enviar queja:", error);
@@ -4718,6 +4747,7 @@ procesarYRenderizarViajes(data) {
         });
         descEl.value = ''; // Limpiar campo
         
+        await this.cargarMisQuejas();
         if (this.isAdmin) {
             await this.cargarDatosAdmin();
         }
@@ -4726,6 +4756,7 @@ procesarYRenderizarViajes(data) {
     async cargarAyudaView() {
         const userId = localStorage.getItem('usuario_id_activo');
         const container = document.getElementById('cancelacion-boletos-container');
+        await this.cargarMisQuejas();
         if (!container) return;
         
         if (!userId) {
@@ -4991,14 +5022,16 @@ procesarYRenderizarViajes(data) {
         
         quejas.forEach(q => {
             const usuarioInfo = q.usuarios ? `${q.usuarios.nombre} (${q.usuarios.email})` : 'Invitado';
-            const estadoBadge = q.leido 
-                ? `<span class="badge available">${this.currentLang === 'en' ? 'Read' : 'Leído'}</span>`
-                : `<span class="badge sold-out" style="background-color: #ef4444; color: white;">${this.currentLang === 'en' ? 'New' : 'Nuevo'}</span>`;
-            
-            const actionBtn = q.leido 
-                ? '' 
-                : `<button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; margin-right: 5px;" onclick="app.marcarQuejaLeida(${q.id})">${this.currentLang === 'en' ? 'Mark as Read' : 'Leído'}</button>`;
-            
+            const estadoActual = q.estado || (q.leido ? 'Resuelta' : 'Pendiente');
+
+            let badgeStyle = 'background-color: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA;';
+            if (estadoActual === 'En Revisión') {
+                badgeStyle = 'background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;';
+            } else if (estadoActual === 'Resuelta') {
+                badgeStyle = 'background-color: #ECFDF5; color: #047857; border: 1px solid #A7F3D0;';
+            }
+
+            const estadoBadge = `<span class="badge" style="${badgeStyle} font-weight: 700; padding: 4px 10px; border-radius: 999px; font-size: 12px;">${estadoActual}</span>`;
             const fechaStr = q.fecha_creacion ? new Date(q.fecha_creacion).toLocaleString(this.currentLang === 'en' ? 'en-US' : 'es-MX') : '-';
 
             const tr = document.createElement('tr');
@@ -5009,8 +5042,12 @@ procesarYRenderizarViajes(data) {
                 <td style="max-width: 250px; white-space: normal; word-wrap: break-word;">${q.descripcion}</td>
                 <td>${fechaStr}</td>
                 <td>${estadoBadge}</td>
-                <td>
-                    ${actionBtn}
+                <td style="white-space: nowrap;">
+                    <select onchange="app.cambiarEstadoQueja(${q.id}, this.value)" style="padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-weight: 600; margin-right: 6px; background: white;">
+                        <option value="Pendiente" ${estadoActual === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+                        <option value="En Revisión" ${estadoActual === 'En Revisión' ? 'selected' : ''}>En Revisión</option>
+                        <option value="Resuelta" ${estadoActual === 'Resuelta' ? 'selected' : ''}>Resuelta</option>
+                    </select>
                     <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; background-color: #ef4444; color: white; border: none;" onclick="app.eliminarQueja(${q.id})">${this.currentLang === 'en' ? 'Delete' : 'Eliminar'}</button>
                 </td>
             `;
@@ -5059,24 +5096,54 @@ procesarYRenderizarViajes(data) {
 
 
 
-    async marcarQuejaLeida(id) {
-        console.log("🚀 Marcando queja como leída ID:", id);
-        const { error } = await supabaseClient
+    async cambiarEstadoQueja(id, nuevoEstado) {
+        console.log(`🚀 Actualizando estado de queja #${id} a:`, nuevoEstado);
+        const leidoBool = (nuevoEstado !== 'Pendiente');
+        let { error } = await supabaseClient
             .from('quejas')
-            .update({ leido: true })
+            .update({ estado: nuevoEstado, leido: leidoBool })
             .eq('id', id);
-            
+
+        if (error && error.message && error.message.includes('estado')) {
+            const resFb = await supabaseClient
+                .from('quejas')
+                .update({ leido: leidoBool })
+                .eq('id', id);
+            error = resFb.error;
+        }
+
         if (error) {
-            console.error("Error al marcar queja como leída:", error);
-            alert("Error: " + error.message);
+            console.error("Error al actualizar estado de queja:", error);
+            Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
         } else {
-            await this.registrarBitacora('MARCAR_LEIDA', 'quejas', `Queja #${id} marcada como leída`);
+            await this.registrarBitacora('ACTUALIZAR_QUEJA', 'quejas', `Queja #${id} actualizada a estado: ${nuevoEstado}`);
+            Swal.fire({
+                icon: 'success',
+                title: 'Estado Actualizado',
+                text: `El reporte #${id} ahora se encuentra: ${nuevoEstado}`,
+                timer: 1500,
+                showConfirmButton: false
+            });
             await this.cargarDatosAdmin();
         }
     }
 
+    async marcarQuejaLeida(id) {
+        await this.cambiarEstadoQueja(id, 'Resuelta');
+    }
+
     async eliminarQueja(id) {
-        if (!confirm(this.currentLang === 'en' ? "Are you sure you want to delete this complaint?" : "¿Está seguro de que desea eliminar esta queja?")) return;
+        const res = await Swal.fire({
+            title: this.currentLang === 'en' ? 'Delete Complaint?' : '¿Eliminar Reporte?',
+            text: this.currentLang === 'en' ? 'Are you sure you want to delete this complaint?' : '¿Está seguro de que desea eliminar este reporte?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#EF4444',
+            cancelButtonColor: '#64748B',
+            confirmButtonText: this.currentLang === 'en' ? 'Yes, delete' : 'Sí, eliminar',
+            cancelButtonText: this.currentLang === 'en' ? 'Cancel' : 'Cancelar'
+        });
+        if (!res.isConfirmed) return;
         
         console.log("🚀 Eliminando queja ID:", id);
         const { error } = await supabaseClient
@@ -5086,7 +5153,7 @@ procesarYRenderizarViajes(data) {
             
         if (error) {
             console.error("Error al eliminar queja:", error);
-            alert("Error: " + error.message);
+            Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
         } else {
             await this.registrarBitacora('ELIMINAR', 'quejas', `Queja #${id} eliminada`);
             await this.cargarDatosAdmin();
@@ -5684,6 +5751,7 @@ async handleConductorSubmit(e) {
         const loginLink = document.getElementById('nav-login-link');
         const logoutLink = document.getElementById('nav-logout-link');
         const tripsLink = document.getElementById('nav-trips-link');
+        const perfilLink = document.getElementById('nav-perfil-link');
         const helpLink = document.getElementById('nav-help-link');
         const adminLink = document.getElementById('nav-admin-link');
         const cajeroLink = document.getElementById('nav-cajero-link');
@@ -5694,18 +5762,21 @@ async handleConductorSubmit(e) {
         
         if (this.isCajero) {
             if (tripsLink) tripsLink.style.display = 'none';
+            if (perfilLink) perfilLink.style.display = 'none';
             if (helpLink) helpLink.style.display = 'none';
             if (adminLink) adminLink.style.display = 'none';
             if (cajeroLink) cajeroLink.style.display = 'inline-block';
             if (monitoreoLink) monitoreoLink.style.display = 'none';
         } else if (this.isAdmin) {
             if (tripsLink) tripsLink.style.display = 'none';
+            if (perfilLink) perfilLink.style.display = 'none';
             if (helpLink) helpLink.style.display = 'none';
             if (adminLink) adminLink.style.display = 'inline-block';
             if (cajeroLink) cajeroLink.style.display = 'none';
             if (monitoreoLink) monitoreoLink.style.display = 'inline-block';
         } else {
             if (tripsLink) tripsLink.style.display = isLoggedIn ? 'inline-block' : 'none';
+            if (perfilLink) perfilLink.style.display = isLoggedIn ? 'inline-block' : 'none';
             if (helpLink) helpLink.style.display = 'inline-block';
             if (adminLink) adminLink.style.display = 'none';
             if (cajeroLink) cajeroLink.style.display = 'none';
@@ -7741,6 +7812,471 @@ async handleConductorSubmit(e) {
             alert(this.currentLang === 'en' ? "Ticket updated successfully!" : "¡Boleto actualizado con éxito!");
             await this.cargarDatosCajero();
         }
+    }
+
+    // =========================================================================
+    // HU-22: RECUPERACIÓN DE CONTRASEÑA
+    // =========================================================================
+    mostrarRecuperarContrasena() {
+        const loginForm = document.getElementById('login-form');
+        const regForm = document.getElementById('register-form');
+        const recoverForm = document.getElementById('recover-form');
+        const step1 = document.getElementById('recover-step-1');
+        const step2 = document.getElementById('recover-step-2');
+        if (loginForm) loginForm.style.display = 'none';
+        if (regForm) regForm.style.display = 'none';
+        if (recoverForm) recoverForm.style.display = 'block';
+        if (step1) step1.style.display = 'block';
+        if (step2) step2.style.display = 'none';
+    }
+
+    volverALoginDesdeRecuperar() {
+        const loginForm = document.getElementById('login-form');
+        const recoverForm = document.getElementById('recover-form');
+        if (recoverForm) recoverForm.style.display = 'none';
+        if (loginForm) loginForm.style.display = 'block';
+    }
+
+    async enviarCodigoRecuperacion() {
+        const emailEl = document.getElementById('recover-email');
+        const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+        if (!email) {
+            Swal.fire({ icon: 'warning', title: 'Correo requerido', text: 'Ingresa tu correo electrónico registrado.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        const { data: user, error } = await supabaseClient
+            .from('usuarios')
+            .select('id, nombre, email, rol')
+            .eq('email', email)
+            .maybeSingle();
+
+        if (error || !user) {
+            Swal.fire({ icon: 'error', title: 'Correo no encontrado', text: 'No existe una cuenta registrada con ese correo electrónico.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+        if (user.rol === 'Inactivo') {
+            Swal.fire({ icon: 'error', title: 'Cuenta Desactivada', text: 'Esta cuenta se encuentra desactivada.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        const codigo = String(Math.floor(100000 + Math.random() * 900000));
+        this._recoveryState = {
+            email: user.email,
+            userId: user.id,
+            codigo,
+            expira: Date.now() + 10 * 60 * 1000
+        };
+
+        let enviadoPorCorreo = false;
+        if (typeof emailjs !== 'undefined') {
+            try {
+                await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_RECOVERY_TPL, {
+                    to_email: user.email,
+                    email: user.email,
+                    nombre: user.nombre || 'Usuario',
+                    codigo: codigo
+                });
+                enviadoPorCorreo = true;
+            } catch (mailErr) {
+                console.warn('EmailJS recovery fallback:', mailErr);
+            }
+        }
+
+        const step1 = document.getElementById('recover-step-1');
+        const step2 = document.getElementById('recover-step-2');
+        if (step1) step1.style.display = 'none';
+        if (step2) step2.style.display = 'block';
+
+        if (enviadoPorCorreo) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Código Enviado',
+                text: `Se ha enviado un código de verificación temporal a ${user.email}.`,
+                confirmButtonColor: '#2B3B70'
+            });
+        } else {
+            Swal.fire({
+                icon: 'info',
+                title: 'Código Temporal Generado',
+                html: `Se generó tu código temporal de recuperación para <b>${user.email}</b>:<br><br><span style="font-size: 22px; font-weight: 800; letter-spacing: 3px; color: #2B3B70;">${codigo}</span>`,
+                confirmButtonColor: '#2B3B70'
+            });
+        }
+    }
+
+    async confirmarNuevaContrasena() {
+        const code = (document.getElementById('recover-code')?.value || '').trim();
+        const pass1 = document.getElementById('recover-new-password')?.value || '';
+        const pass2 = document.getElementById('recover-confirm-password')?.value || '';
+
+        if (!this._recoveryState || Date.now() > this._recoveryState.expira) {
+            Swal.fire({ icon: 'error', title: 'Código expirado', text: 'Solicita un nuevo código de recuperación.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+        if (code !== this._recoveryState.codigo) {
+            Swal.fire({ icon: 'error', title: 'Código incorrecto', text: 'El código ingresado no coincide.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+        if (pass1.length < 6) {
+            Swal.fire({ icon: 'warning', title: 'Contraseña muy corta', text: 'La nueva contraseña debe tener al menos 6 caracteres.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+        if (pass1 !== pass2) {
+            Swal.fire({ icon: 'warning', title: 'No coinciden', text: 'Las contraseñas ingresadas no coinciden.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        const { error } = await supabaseClient
+            .from('usuarios')
+            .update({ password: pass1 })
+            .eq('id', this._recoveryState.userId);
+
+        if (error) {
+            Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        await this.registrarBitacora('RECUPERAR_CONTRASENA', 'usuarios', `Contraseña restablecida para ${this._recoveryState.email}`);
+        this._recoveryState = null;
+
+        await Swal.fire({
+            icon: 'success',
+            title: '¡Contraseña Actualizada!',
+            text: 'Ya puedes iniciar sesión con tu nueva contraseña.',
+            confirmButtonColor: '#2B3B70'
+        });
+
+        ['recover-email', 'recover-code', 'recover-new-password', 'recover-confirm-password'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        this.volverALoginDesdeRecuperar();
+    }
+
+    // =========================================================================
+    // HU-23: MI PERFIL (CONSULTAR, EDITAR Y DESACTIVAR CUENTA)
+    // =========================================================================
+    async cargarPerfil() {
+        const userId = localStorage.getItem('usuario_id_activo');
+        if (!userId) {
+            this.navigate('login');
+            return;
+        }
+        const { data: user, error } = await supabaseClient
+            .from('usuarios')
+            .select('*')
+            .eq('id', parseInt(userId, 10))
+            .maybeSingle();
+
+        if (error || !user) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo cargar la información del perfil.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        const nomEl = document.getElementById('perfil-nombre');
+        const emailEl = document.getElementById('perfil-email');
+        const telEl = document.getElementById('perfil-telefono');
+        const fecEl = document.getElementById('perfil-fecha-nacimiento');
+        const passEl = document.getElementById('perfil-password');
+
+        if (nomEl) nomEl.value = user.nombre || '';
+        if (emailEl) emailEl.value = user.email || '';
+        if (telEl) telEl.value = user.telefono || '';
+        if (fecEl) fecEl.value = user.fecha_nacimiento || '';
+        if (passEl) passEl.value = '';
+    }
+
+    async guardarPerfil() {
+        const userId = localStorage.getItem('usuario_id_activo');
+        if (!userId) return;
+
+        const nombreRaw = document.getElementById('perfil-nombre')?.value || '';
+        const nombre = this.formatearNombrePropio(nombreRaw);
+        const telefono = (document.getElementById('perfil-telefono')?.value || '').replace(/\D/g, '').slice(0, 10);
+        const fecha_nacimiento = document.getElementById('perfil-fecha-nacimiento')?.value || null;
+        const nuevaPass = document.getElementById('perfil-password')?.value || '';
+
+        if (!nombre || nombre.length < 2) {
+            Swal.fire({ icon: 'warning', title: 'Nombre inválido', text: 'Ingresa tu nombre completo.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+        if (telefono && telefono.length !== 10) {
+            Swal.fire({ icon: 'warning', title: 'Teléfono inválido', text: 'El teléfono debe tener exactamente 10 dígitos.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        const updates = { nombre, telefono, fecha_nacimiento };
+        if (nuevaPass.trim()) {
+            if (nuevaPass.trim().length < 6) {
+                Swal.fire({ icon: 'warning', title: 'Contraseña muy corta', text: 'La nueva contraseña debe tener al menos 6 caracteres.', confirmButtonColor: '#2B3B70' });
+                return;
+            }
+            updates.password = nuevaPass.trim();
+        }
+
+        const { error } = await supabaseClient
+            .from('usuarios')
+            .update(updates)
+            .eq('id', parseInt(userId, 10));
+
+        if (error) {
+            Swal.fire({ icon: 'error', title: 'Error al guardar', text: error.message, confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        localStorage.setItem('usuario_nombre_activo', nombre);
+        await this.registrarBitacora('ACTUALIZAR_PERFIL', 'usuarios', `El usuario #${userId} actualizó su perfil`);
+        Swal.fire({
+            icon: 'success',
+            title: '¡Perfil Actualizado!',
+            text: 'Tus datos personales se guardaron correctamente.',
+            confirmButtonColor: '#2B3B70'
+        });
+        const passEl = document.getElementById('perfil-password');
+        if (passEl) passEl.value = '';
+    }
+
+    async eliminarMiCuenta() {
+        const userId = localStorage.getItem('usuario_id_activo');
+        if (!userId) return;
+
+        const conf = await Swal.fire({
+            icon: 'warning',
+            title: '¿Desactivar / Eliminar tu cuenta?',
+            text: 'Esta acción desactivará tu cuenta y ya no podrás volver a iniciar sesión con ella.',
+            showCancelButton: true,
+            confirmButtonColor: '#EF4444',
+            cancelButtonColor: '#64748B',
+            confirmButtonText: 'Sí, desactivar mi cuenta',
+            cancelButtonText: 'Cancelar',
+            reverseButtons: true
+        });
+        if (!conf.isConfirmed) return;
+
+        const { error } = await supabaseClient
+            .from('usuarios')
+            .update({ rol: 'Inactivo' })
+            .eq('id', parseInt(userId, 10));
+
+        if (error) {
+            Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        await this.registrarBitacora('DESACTIVAR_CUENTA', 'usuarios', `El usuario #${userId} desactivó su propia cuenta`);
+        await Swal.fire({
+            icon: 'info',
+            title: 'Cuenta Desactivada',
+            text: 'Tu cuenta ha sido desactivada correctamente.',
+            confirmButtonColor: '#2B3B70'
+        });
+        this.handleLogout();
+    }
+
+    // =========================================================================
+    // HU-24: ADMINISTRAR USUARIOS INTERNOS (CRUD EN ADMIN PANEL)
+    // =========================================================================
+    renderTablaUsuarios(usuarios) {
+        const tbody = document.getElementById('usuarios-table-body');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        if (!usuarios || usuarios.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay usuarios registrados.</td></tr>';
+            return;
+        }
+
+        const rolLabels = {
+            'admin': 'Administrador',
+            'cajero': 'Taquillero / Cajero',
+            'user': 'Pasajero',
+            'Inactivo': 'Inactivo'
+        };
+
+        usuarios.forEach(u => {
+            const esInactivo = (u.rol === 'Inactivo' || u.estado === 'Inactivo');
+            const rolBadge = rolLabels[u.rol] || u.rol || 'Pasajero';
+            const estadoBadge = esInactivo
+                ? '<span class="badge sold-out">Inactivo</span>'
+                : '<span class="badge available">Activo</span>';
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${u.id}</td>
+                <td><strong>${u.nombre || '-'}</strong></td>
+                <td>${u.email || '-'}</td>
+                <td>${u.telefono || '-'}</td>
+                <td><span class="badge" style="background:#EEF2FF;color:#3730A3;padding:3px 8px;border-radius:6px;font-size:12px;">${rolBadge}</span></td>
+                <td>${estadoBadge}</td>
+                <td style="white-space: nowrap;">
+                    <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; margin-right: 4px;" onclick="app.openUsuarioModal('edit', ${u.id})">Editar</button>
+                    <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; background-color: ${esInactivo ? '#10B981' : '#EF4444'}; color: white; border: none;" onclick="app.toggleEstadoUsuario(${u.id}, '${u.rol || 'user'}')">
+                        ${esInactivo ? 'Reactivar' : 'Desactivar'}
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async openUsuarioModal(mode, id = null) {
+        const modal = document.getElementById('modal-usuario');
+        const titleEl = document.getElementById('modal-usuario-title');
+        const modeEl = document.getElementById('usuario-mode');
+        const idEl = document.getElementById('usuario-id');
+        const nomEl = document.getElementById('usuario-nombre');
+        const emailEl = document.getElementById('usuario-email');
+        const telEl = document.getElementById('usuario-telefono');
+        const passEl = document.getElementById('usuario-password');
+        const passHelp = document.getElementById('usuario-pass-help');
+        const rolEl = document.getElementById('usuario-rol');
+
+        if (!modal) return;
+        document.getElementById('form-usuario')?.reset();
+        if (modeEl) modeEl.value = mode;
+        if (idEl) idEl.value = id || '';
+
+        if (mode === 'add') {
+            if (titleEl) titleEl.textContent = 'Agregar Usuario Interno';
+            if (emailEl) emailEl.disabled = false;
+            if (passEl) passEl.required = true;
+            if (passHelp) passHelp.style.display = 'none';
+            if (rolEl) rolEl.value = 'cajero';
+        } else {
+            if (titleEl) titleEl.textContent = 'Editar Usuario';
+            if (passEl) passEl.required = false;
+            if (passHelp) passHelp.style.display = 'block';
+            const { data: u } = await supabaseClient.from('usuarios').select('*').eq('id', id).maybeSingle();
+            if (u) {
+                if (nomEl) nomEl.value = u.nombre || '';
+                if (emailEl) { emailEl.value = u.email || ''; emailEl.disabled = true; }
+                if (telEl) telEl.value = u.telefono || '';
+                if (rolEl) rolEl.value = (u.rol === 'Inactivo' ? 'user' : (u.rol || 'user'));
+            }
+        }
+        modal.style.display = 'flex';
+    }
+
+    async saveUsuario() {
+        const mode = document.getElementById('usuario-mode')?.value || 'add';
+        const id = document.getElementById('usuario-id')?.value;
+        const nombre = this.formatearNombrePropio(document.getElementById('usuario-nombre')?.value || '');
+        const email = (document.getElementById('usuario-email')?.value || '').trim().toLowerCase();
+        const telefono = (document.getElementById('usuario-telefono')?.value || '').replace(/\D/g, '').slice(0, 10);
+        const password = document.getElementById('usuario-password')?.value || '';
+        const rol = document.getElementById('usuario-rol')?.value || 'cajero';
+
+        if (!nombre || !email) {
+            Swal.fire({ icon: 'warning', title: 'Campos requeridos', text: 'Nombre y correo son obligatorios.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        if (mode === 'add') {
+            if (!password || password.length < 6) {
+                Swal.fire({ icon: 'warning', title: 'Contraseña requerida', text: 'Ingresa una contraseña de al menos 6 caracteres.', confirmButtonColor: '#2B3B70' });
+                return;
+            }
+            const { data: existe } = await supabaseClient.from('usuarios').select('id').eq('email', email).maybeSingle();
+            if (existe) {
+                Swal.fire({ icon: 'error', title: 'Correo duplicado', text: 'Ya existe un usuario registrado con ese correo.', confirmButtonColor: '#2B3B70' });
+                return;
+            }
+            const { error } = await supabaseClient.from('usuarios').insert([{ nombre, email, telefono, password, rol }]);
+            if (error) {
+                Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
+                return;
+            }
+            await this.registrarBitacora('CREAR_USUARIO', 'usuarios', `Usuario interno creado: ${email} (Rol: ${rol})`);
+        } else {
+            const updates = { nombre, telefono, rol };
+            if (password.trim()) updates.password = password.trim();
+            const { error } = await supabaseClient.from('usuarios').update(updates).eq('id', parseInt(id, 10));
+            if (error) {
+                Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
+                return;
+            }
+            await this.registrarBitacora('ACTUALIZAR_USUARIO', 'usuarios', `Usuario #${id} actualizado (Rol: ${rol})`);
+        }
+
+        this.closeAdminModal('modal-usuario');
+        Swal.fire({ icon: 'success', title: 'Guardado', text: 'Usuario guardado correctamente.', timer: 1600, showConfirmButton: false });
+        await this.cargarDatosAdmin();
+    }
+
+    async toggleEstadoUsuario(id, rolActual) {
+        const esInactivo = (rolActual === 'Inactivo');
+        const nuevoRol = esInactivo ? 'cajero' : 'Inactivo';
+        const res = await Swal.fire({
+            icon: 'warning',
+            title: esInactivo ? '¿Reactivar Usuario?' : '¿Desactivar Usuario?',
+            text: esInactivo
+                ? 'La cuenta volverá a tener acceso con rol Taquillero (puedes editar su rol después).'
+                : 'El usuario ya no podrá iniciar sesión en el sistema.',
+            showCancelButton: true,
+            confirmButtonColor: esInactivo ? '#10B981' : '#EF4444',
+            cancelButtonColor: '#64748B',
+            confirmButtonText: esInactivo ? 'Sí, reactivar' : 'Sí, desactivar',
+            cancelButtonText: 'Cancelar'
+        });
+        if (!res.isConfirmed) return;
+
+        const { error } = await supabaseClient.from('usuarios').update({ rol: nuevoRol }).eq('id', parseInt(id, 10));
+        if (error) {
+            Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
+            return;
+        }
+        await this.registrarBitacora(esInactivo ? 'REACTIVAR_USUARIO' : 'DESACTIVAR_USUARIO', 'usuarios', `Usuario #${id} cambiado a rol ${nuevoRol}`);
+        await this.cargarDatosAdmin();
+    }
+
+    // =========================================================================
+    // HU-26: SEGUIMIENTO DE REPORTES DEL PASAJERO (MIS REPORTES EN AYUDA)
+    // =========================================================================
+    async cargarMisQuejas() {
+        const container = document.getElementById('mis-quejas-container');
+        if (!container) return;
+        const userId = localStorage.getItem('usuario_id_activo');
+        if (!userId) {
+            container.innerHTML = `<p style="color: var(--gray-dark); font-size: 0.9rem;">${this.currentLang === 'en' ? 'Log in to track your reports.' : 'Inicia sesión para ver el seguimiento de tus reportes.'}</p>`;
+            return;
+        }
+
+        const { data, error } = await supabaseClient
+            .from('quejas')
+            .select('*')
+            .eq('usuario_id', parseInt(userId, 10))
+            .order('fecha_creacion', { ascending: false });
+
+        if (error) {
+            container.innerHTML = `<p style="color: var(--error); font-size: 0.9rem;">Error al cargar reportes.</p>`;
+            return;
+        }
+        if (!data || data.length === 0) {
+            container.innerHTML = `<p style="color: var(--gray-dark); font-size: 0.9rem;">Aún no has enviado reportes o quejas.</p>`;
+            return;
+        }
+
+        let html = '<div style="display: grid; gap: 10px; margin-top: 10px;">';
+        data.forEach(q => {
+            const estadoActual = q.estado || (q.leido ? 'Resuelta' : 'Pendiente');
+            let badgeStyle = 'background-color: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA;';
+            if (estadoActual === 'En Revisión') badgeStyle = 'background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;';
+            else if (estadoActual === 'Resuelta') badgeStyle = 'background-color: #ECFDF5; color: #047857; border: 1px solid #A7F3D0;';
+            const fecha = q.fecha_creacion ? new Date(q.fecha_creacion).toLocaleDateString('es-MX') : '';
+
+            html += `
+                <div style="background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                    <div>
+                        <div style="font-weight: 700; color: #1E293B; font-size: 13.5px;">${q.tipo_reporte} <span style="font-weight: 400; color: #64748B; font-size: 12px;">(${fecha})</span></div>
+                        <div style="font-size: 13px; color: #475569; margin-top: 4px;">${q.descripcion}</div>
+                    </div>
+                    <span style="${badgeStyle} font-weight: 700; padding: 4px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap;">${estadoActual}</span>
+                </div>
+            `;
+        });
+        html += '</div>';
+        container.innerHTML = html;
     }
 }
 const app = new AppState(); 
