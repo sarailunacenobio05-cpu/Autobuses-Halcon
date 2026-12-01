@@ -7944,13 +7944,23 @@ async handleConductorSubmit(e) {
             return;
         }
 
-        const { error } = await supabaseClient
+        const { data: updatedRows, error } = await supabaseClient
             .from('usuarios')
             .update({ password: pass1 })
-            .eq('id', this._recoveryState.userId);
+            .eq('id', this._recoveryState.userId)
+            .select();
 
         if (error) {
             Swal.fire({ icon: 'error', title: 'Error', text: error.message, confirmButtonColor: '#2B3B70' });
+            return;
+        }
+        if (!updatedRows || updatedRows.length === 0) {
+            Swal.fire({
+                icon: 'error',
+                title: 'No se pudo actualizar',
+                text: 'La base de datos bloqueó la actualización (revisa la política RLS de UPDATE en la tabla usuarios de Supabase).',
+                confirmButtonColor: '#2B3B70'
+            });
             return;
         }
 
