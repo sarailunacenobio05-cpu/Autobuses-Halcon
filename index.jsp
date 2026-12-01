@@ -625,7 +625,7 @@
                         <label>Contraseña</label>
                         <div class="password-wrapper">
                             <input type="password" id="login-password" placeholder="••••••••">
-                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('login-password', this)" title="Ver contraseña">👁️</button>
+                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('login-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                         </div>
                     </div>
                     <div style="text-align: right; margin-top: 8px;">
@@ -654,14 +654,14 @@
                             <label>Nueva Contraseña</label>
                             <div class="password-wrapper">
                                 <input type="password" id="recover-new-password" placeholder="Mínimo 6 caracteres">
-                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-new-password', this)" title="Ver contraseña">👁️</button>
+                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-new-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                             </div>
                         </div>
                         <div class="input-group-auth mt-3">
                             <label>Confirmar Nueva Contraseña</label>
                             <div class="password-wrapper">
                                 <input type="password" id="recover-confirm-password" placeholder="Repite tu contraseña">
-                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-confirm-password', this)" title="Ver contraseña">👁️</button>
+                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-confirm-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                             </div>
                         </div>
                         <button class="btn-primary full-width mt-4" onclick="app.confirmarNuevaContrasena()">Restablecer Contraseña</button>
@@ -693,7 +693,7 @@
                         <label>Contraseña</label>
                         <div class="password-wrapper">
                             <input type="password" id="reg-password" placeholder="Crea una contraseña">
-                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('reg-password', this)" title="Ver contraseña">👁️</button>
+                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('reg-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                         </div>
                     </div>
                     <button class="btn-primary full-width mt-4" onclick="app.handleRegister()">Crear Cuenta</button>
@@ -734,7 +734,7 @@
                             <label>Nueva Contraseña (opcional)</label>
                             <div class="password-wrapper">
                                 <input type="password" id="perfil-password" placeholder="Dejar vacío para mantener la actual">
-                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('perfil-password', this)" title="Ver contraseña">👁️</button>
+                                <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('perfil-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                             </div>
                         </div>
                         <button type="submit" class="btn-primary full-width mt-4">💾 Guardar Cambios</button>
@@ -1496,7 +1496,7 @@
                         <label>Contraseña *</label>
                         <div class="password-wrapper">
                             <input type="password" id="usuario-password" placeholder="Contraseña de acceso">
-                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('usuario-password', this)" title="Ver contraseña">👁️</button>
+                            <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('usuario-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                         </div>
                         <small id="usuario-pass-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: none;">Dejar vacío para conservar la contraseña actual.</small>
                     </div>
