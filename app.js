@@ -648,7 +648,7 @@ class AppState {
              });
          } else {
              const usuarioLogueado = data[0];
-             if (usuarioLogueado.rol === 'Inactivo' || usuarioLogueado.estado === 'Inactivo') {
+             if ((usuarioLogueado.rol && usuarioLogueado.rol.startsWith('Inactivo')) || usuarioLogueado.estado === 'Inactivo') {
                  Swal.fire({
                      icon: 'error',
                      title: this.currentLang === 'en' ? 'Account Deactivated' : 'Cuenta Desactivada',
@@ -7855,7 +7855,7 @@ async handleConductorSubmit(e) {
             Swal.fire({ icon: 'error', title: 'Correo no encontrado', text: 'No existe una cuenta registrada con ese correo electrónico.', confirmButtonColor: '#2B3B70' });
             return;
         }
-        if (user.rol === 'Inactivo') {
+        if (user.rol && user.rol.startsWith('Inactivo')) {
             Swal.fire({ icon: 'error', title: 'Cuenta Desactivada', text: 'Esta cuenta se encuentra desactivada.', confirmButtonColor: '#2B3B70' });
             return;
         }
@@ -7879,8 +7879,34 @@ async handleConductorSubmit(e) {
                 });
                 enviadoPorCorreo = true;
             } catch (mailErr) {
-                console.warn('EmailJS recovery fallback:', mailErr);
+                console.warn('Plantilla template_recovery no disponible, intentando con plantilla principal:', mailErr);
+                try {
+                    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TICKET_TPL, {
+                        to_email: user.email,
+                        nombre_pasajero: user.nombre || 'Usuario',
+                        ruta: 'Código de Recuperación de Contraseña - Halcón',
+                        fecha: new Date().toLocaleDateString('es-MX'),
+                        asientos: 'Verificación',
+                        precio: 'Válido 10 min',
+                        folio: codigo,
+                        pdf_url: ''
+                    });
+                    enviadoPorCorreo = true;
+                } catch (fallbackErr) {
+                    console.error('Error al enviar correo de recuperación:', fallbackErr);
+                }
             }
+        }
+
+        if (!enviadoPorCorreo) {
+            this._recoveryState = null;
+            Swal.fire({
+                icon: 'error',
+                title: 'Error al enviar correo',
+                text: 'No se pudo enviar el código de recuperación a tu correo en este momento. Intenta nuevamente más tarde.',
+                confirmButtonColor: '#2B3B70'
+            });
+            return;
         }
 
         const step1 = document.getElementById('recover-step-1');
@@ -7888,21 +7914,12 @@ async handleConductorSubmit(e) {
         if (step1) step1.style.display = 'none';
         if (step2) step2.style.display = 'block';
 
-        if (enviadoPorCorreo) {
-            Swal.fire({
-                icon: 'success',
-                title: 'Código Enviado',
-                text: `Se ha enviado un código de verificación temporal a ${user.email}.`,
-                confirmButtonColor: '#2B3B70'
-            });
-        } else {
-            Swal.fire({
-                icon: 'info',
-                title: 'Código Temporal Generado',
-                html: `Se generó tu código temporal de recuperación para <b>${user.email}</b>:<br><br><span style="font-size: 22px; font-weight: 800; letter-spacing: 3px; color: #2B3B70;">${codigo}</span>`,
-                confirmButtonColor: '#2B3B70'
-            });
-        }
+        Swal.fire({
+            icon: 'success',
+            title: 'Código Enviado',
+            text: `Hemos enviado un código de verificación a ${user.email}. Revisa tu bandeja de entrada o spam.`,
+            confirmButtonColor: '#2B3B70'
+        });
     }
 
     async confirmarNuevaContrasena() {
@@ -8082,21 +8099,26 @@ async handleConductorSubmit(e) {
         if (!tbody) return;
         tbody.innerHTML = '';
 
-        if (!usuarios || usuarios.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay usuarios registrados.</td></tr>';
+        // Por seguridad, solo se monitorean cuentas internas (Administradores y Cajeros), nunca pasajeros
+        const personalInterno = (usuarios || []).filter(u =>
+            ['admin', 'cajero', 'Inactivo_admin', 'Inactivo_cajero'].includes(u.rol)
+        );
+
+        if (personalInterno.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color: var(--gray-dark); padding: 2rem;">No hay cajeros o administradores registrados.</td></tr>';
             return;
         }
 
         const rolLabels = {
             'admin': 'Administrador',
             'cajero': 'Taquillero / Cajero',
-            'user': 'Pasajero',
-            'Inactivo': 'Inactivo'
+            'Inactivo_admin': 'Administrador (Inactivo)',
+            'Inactivo_cajero': 'Taquillero / Cajero (Inactivo)'
         };
 
-        usuarios.forEach(u => {
-            const esInactivo = (u.rol === 'Inactivo' || u.estado === 'Inactivo');
-            const rolBadge = rolLabels[u.rol] || u.rol || 'Pasajero';
+        personalInterno.forEach(u => {
+            const esInactivo = (u.rol && u.rol.startsWith('Inactivo')) || u.estado === 'Inactivo';
+            const rolBadge = rolLabels[u.rol] || u.rol;
             const estadoBadge = esInactivo
                 ? '<span class="badge sold-out">Inactivo</span>'
                 : '<span class="badge available">Activo</span>';
@@ -8111,7 +8133,7 @@ async handleConductorSubmit(e) {
                 <td>${estadoBadge}</td>
                 <td style="white-space: nowrap;">
                     <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; margin-right: 4px;" onclick="app.openUsuarioModal('edit', ${u.id})">Editar</button>
-                    <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; background-color: ${esInactivo ? '#10B981' : '#EF4444'}; color: white; border: none;" onclick="app.toggleEstadoUsuario(${u.id}, '${u.rol || 'user'}')">
+                    <button class="btn-secondary" style="padding: 5px 10px; font-size: 12px; background-color: ${esInactivo ? '#10B981' : '#EF4444'}; color: white; border: none;" onclick="app.toggleEstadoUsuario(${u.id}, '${u.rol || 'cajero'}')">
                         ${esInactivo ? 'Reactivar' : 'Desactivar'}
                     </button>
                 </td>
@@ -8152,7 +8174,7 @@ async handleConductorSubmit(e) {
                 if (nomEl) nomEl.value = u.nombre || '';
                 if (emailEl) { emailEl.value = u.email || ''; emailEl.disabled = true; }
                 if (telEl) telEl.value = u.telefono || '';
-                if (rolEl) rolEl.value = (u.rol === 'Inactivo' ? 'user' : (u.rol || 'user'));
+                if (rolEl) rolEl.value = (u.rol === 'Inactivo_admin' || u.rol === 'admin') ? 'admin' : 'cajero';
             }
         }
         modal.style.display = 'flex';
@@ -8205,13 +8227,18 @@ async handleConductorSubmit(e) {
     }
 
     async toggleEstadoUsuario(id, rolActual) {
-        const esInactivo = (rolActual === 'Inactivo');
-        const nuevoRol = esInactivo ? 'cajero' : 'Inactivo';
+        const esInactivo = rolActual && rolActual.startsWith('Inactivo');
+        let nuevoRol;
+        if (esInactivo) {
+            nuevoRol = (rolActual === 'Inactivo_admin') ? 'admin' : 'cajero';
+        } else {
+            nuevoRol = (rolActual === 'admin') ? 'Inactivo_admin' : 'Inactivo_cajero';
+        }
         const res = await Swal.fire({
             icon: 'warning',
             title: esInactivo ? '¿Reactivar Usuario?' : '¿Desactivar Usuario?',
             text: esInactivo
-                ? 'La cuenta volverá a tener acceso con rol Taquillero (puedes editar su rol después).'
+                ? 'La cuenta volverá a tener acceso al sistema con su rol asignado.'
                 : 'El usuario ya no podrá iniciar sesión en el sistema.',
             showCancelButton: true,
             confirmButtonColor: esInactivo ? '#10B981' : '#EF4444',
