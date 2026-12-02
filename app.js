@@ -564,6 +564,7 @@ class AppState {
                 if (usuarioRegistrado) {
                     localStorage.setItem('usuario_id_activo', usuarioRegistrado.id);
                     localStorage.setItem('usuario_nombre_activo', usuarioRegistrado.nombre);
+                    localStorage.setItem('usuario_rol_activo', usuarioRegistrado.rol || 'pasajero');
                 }
 
                 this.isAdmin = false;
@@ -625,6 +626,7 @@ class AppState {
          this.isLoggedIn = true;
          localStorage.setItem('usuario_id_activo', '1');
          localStorage.setItem('usuario_nombre_activo', 'Administrador');
+         localStorage.setItem('usuario_rol_activo', 'admin');
          const adminLink = document.getElementById('nav-admin-link');
          if (adminLink) adminLink.style.display = 'inline-block';
          const cajeroLink = document.getElementById('nav-cajero-link');
@@ -689,10 +691,12 @@ class AppState {
              // --- LIMPIEZA Y SOBREESCRITURA ---
              localStorage.removeItem('usuario_id_activo');
              localStorage.removeItem('usuario_nombre_activo');
+             localStorage.removeItem('usuario_rol_activo');
              
              // Ahora guardamos la identidad del usuario nuevo
              localStorage.setItem('usuario_id_activo', usuarioLogueado.id);
              localStorage.setItem('usuario_nombre_activo', usuarioLogueado.nombre);
+             localStorage.setItem('usuario_rol_activo', usuarioLogueado.rol || 'pasajero');
              // ---------------------------------
              
              // Evaluamos el rol guardado en Supabase
@@ -1434,15 +1438,40 @@ class AppState {
         this.generateSeats();
         this.setupPaymentMethods();
 
+        // Restaurar sesión activa si existe en localStorage
+        const activeUserId = localStorage.getItem('usuario_id_activo');
+        const activeUserRol = localStorage.getItem('usuario_rol_activo') || 'pasajero';
+        if (activeUserId) {
+            this.isLoggedIn = true;
+            this.isAdmin = (activeUserRol === 'admin');
+            this.isCajero = (activeUserRol === 'cajero');
+            this.toggleNavForLogin(true);
+        } else {
+            this.isLoggedIn = false;
+            this.isAdmin = false;
+            this.isCajero = false;
+            this.toggleNavForLogin(false);
+        }
+
         // Convert hero title to text nodes if needed, or handle it specially
         const heroTitle = document.querySelector('.hero-content h1');
         if (heroTitle) heroTitle.setAttribute('data-html-i18n', 'hero-title');
 
-        this.navigate('home');
-        this.updatePrices();
-        if (typeof supabaseClient !== 'undefined' && this.isAdmin) {
-            this.cargarDatosAdmin();
+        const savedView = localStorage.getItem('vista_activa_respaldo');
+        const safeViews = ['home', 'admin', 'cajero', 'trips', 'perfil', 'ayuda', 'monitoreo', 'rutas', 'destinos'];
+        let initialView = 'home';
+        if (this.isLoggedIn) {
+            if (this.isCajero) {
+                initialView = 'cajero';
+            } else if (savedView && safeViews.includes(savedView)) {
+                initialView = savedView;
+            } else if (this.isAdmin) {
+                initialView = 'admin';
+            }
         }
+
+        this.navigate(initialView);
+        this.updatePrices();
     }
     navigate(viewId, data = null) {
     console.log("Navegando a:", viewId);
@@ -1484,6 +1513,12 @@ class AppState {
         });
         this.navigate('login');
         return;
+    }
+
+    // Guardar vista segura actual para mantenerla al recargar la página
+    const safeSaveViews = ['home', 'admin', 'cajero', 'trips', 'perfil', 'ayuda', 'monitoreo', 'rutas', 'destinos'];
+    if (safeSaveViews.includes(viewId)) {
+        localStorage.setItem('vista_activa_respaldo', viewId);
     }
 
     // 2. Lógica específica de carga antes de mostrar la vista
@@ -2113,11 +2148,21 @@ class AppState {
     setupPaymentMethods() {
         const options = document.querySelectorAll('.payment-option');
         const radios = document.querySelectorAll('input[name="payment"]');
+        const syncCardVisibility = () => {
+            const cardForm = document.getElementById('card-payment-form') || document.querySelector('.card-form');
+            if (!cardForm) return;
+            const esEfectivo = radios.length >= 2 && radios[1].checked;
+            cardForm.style.display = esEfectivo ? 'none' : 'block';
+        };
+        this.syncCardVisibility = syncCardVisibility;
+
         radios.forEach((radio, index) => {
             radio.addEventListener('change', () => {
                 options.forEach(opt => opt.classList.remove('active-option'));
                 options[index].classList.add('active-option');
-                this.updatePaymentButtonText();
+                syncCardVisibility();
+                if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
+        this.updatePaymentButtonText();
             });
         });
         options.forEach((opt, index) => {
@@ -2126,10 +2171,37 @@ class AppState {
                     radios[index].checked = true;
                     options.forEach(o => o.classList.remove('active-option'));
                     opt.classList.add('active-option');
-                    this.updatePaymentButtonText();
+                    syncCardVisibility();
+                    if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
+        this.updatePaymentButtonText();
                 }
             });
         });
+
+        // Formateo automático de campos de tarjeta
+        const cardNumEl = document.getElementById('card-number');
+        if (cardNumEl) {
+            cardNumEl.addEventListener('input', (e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
+                e.target.value = digits.replace(/(.{4})/g, '$1 ').trim();
+            });
+        }
+        const cardExpEl = document.getElementById('card-expiry');
+        if (cardExpEl) {
+            cardExpEl.addEventListener('input', (e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                e.target.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+            });
+        }
+        const cardCvcEl = document.getElementById('card-cvc');
+        if (cardCvcEl) {
+            cardCvcEl.addEventListener('input', (e) => {
+                e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+            });
+        }
+
+        syncCardVisibility();
+        if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
         this.updatePaymentButtonText();
     }
 
@@ -2180,7 +2252,7 @@ class AppState {
                 <p>${en ? 'This email will be applied to all passengers in this purchase. All tickets and receipts will be sent here.' : 'Este correo se aplicará a todos los pasajeros de esta compra. Aquí se enviarán las confirmaciones y los boletos con código QR.'}</p>
                 <div class="input-group-auth">
                     <label for="pass-shared-email">${en ? 'Email Address *' : 'Correo Electrónico *'}</label>
-                    <input type="email" id="pass-shared-email" placeholder="${en ? 'you@email.com' : 'tu@correo.com'}" value="${sharedEmailVal}" required autocomplete="email">
+                    <input type="email" id="pass-shared-email" placeholder="${en ? 'e.g. name@example.com' : 'Ej. correo@ejemplo.com'}" value="${sharedEmailVal}" required autocomplete="email">
                     <span class="field-error-msg" id="err-shared-email" style="display: none;"></span>
                 </div>
             </div>
@@ -2210,19 +2282,19 @@ class AppState {
                     
                     <div class="input-group-auth">
                         <label for="pass-name-${i}">${en ? 'First Name(s) *' : 'Nombre(s) *'}</label>
-                        <input type="text" id="pass-name-${i}" style="text-transform: capitalize;" placeholder="${en ? 'First name(s)' : 'Nombre(s) como en identificación'}" value="${nameVal}" required autocomplete="given-name">
+                        <input type="text" id="pass-name-${i}" style="text-transform: capitalize;" placeholder="${en ? 'e.g. John' : 'Ej. Juan Carlos'}" value="${nameVal}" required autocomplete="given-name">
                         <span class="field-error-msg" id="err-name-${i}" style="display: none;"></span>
                     </div>
 
                     <div class="input-group-auth mt-3">
                         <label for="pass-apellidoP-${i}">${en ? 'Paternal Surname *' : 'Apellido Paterno *'}</label>
-                        <input type="text" id="pass-apellidoP-${i}" style="text-transform: capitalize;" placeholder="${en ? 'Paternal surname' : 'Primer apellido'}" value="${apellidoPVal}" required autocomplete="family-name">
+                        <input type="text" id="pass-apellidoP-${i}" style="text-transform: capitalize;" placeholder="${en ? 'e.g. Smith' : 'Ej. Pérez'}" value="${apellidoPVal}" required autocomplete="family-name">
                         <span class="field-error-msg" id="err-apellidoP-${i}" style="display: none;"></span>
                     </div>
 
                     <div class="input-group-auth mt-3">
                         <label for="pass-apellidoM-${i}">${en ? 'Maternal Surname *' : 'Apellido Materno *'}</label>
-                        <input type="text" id="pass-apellidoM-${i}" style="text-transform: capitalize;" placeholder="${en ? 'Maternal surname' : 'Segundo apellido'}" value="${apellidoMVal}" required autocomplete="additional-name">
+                        <input type="text" id="pass-apellidoM-${i}" style="text-transform: capitalize;" placeholder="${en ? 'e.g. Brown' : 'Ej. Gómez'}" value="${apellidoMVal}" required autocomplete="additional-name">
                         <span class="field-error-msg" id="err-apellidoM-${i}" style="display: none;"></span>
                     </div>
 
@@ -2614,6 +2686,7 @@ class AppState {
             if (notice) notice.remove();
         }
 
+        if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
         this.updatePaymentButtonText();
 
         if (typeof this.updateCheckoutPrice === 'function') {
@@ -2669,6 +2742,70 @@ class AppState {
 
     async confirmarPago() {
         console.log("🔒 Procesando confirmarPago...");
+        const en = this.currentLang === 'en';
+        const radios = document.querySelectorAll('input[name="payment"]');
+        const esEfectivo = radios.length >= 2 && radios[1].checked;
+
+        // Validar datos de tarjeta cuando el pago es con Tarjeta Bancaria
+        if (!esEfectivo) {
+            const cardNumEl = document.getElementById('card-number');
+            const cardExpEl = document.getElementById('card-expiry');
+            const cardCvcEl = document.getElementById('card-cvc');
+
+            const cardDigits = (cardNumEl?.value || '').replace(/\D/g, '');
+            const expVal = (cardExpEl?.value || '').trim();
+            const cvcVal = (cardCvcEl?.value || '').replace(/\D/g, '');
+
+            if (cardDigits.length !== 16 || /^(\d)\1{15}$/.test(cardDigits)) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: en ? 'Invalid Card Number' : 'Número de Tarjeta Inválido',
+                    text: en ? 'Please enter a valid 16-digit card number.' : 'Ingresa un número de tarjeta válido de 16 dígitos.',
+                    confirmButtonColor: '#2B3B70'
+                });
+                if (cardNumEl) cardNumEl.focus();
+                return;
+            }
+
+            const expMatch = expVal.match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
+            if (!expMatch) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: en ? 'Invalid Expiration Date' : 'Fecha de Vencimiento Inválida',
+                    text: en ? 'Use MM/YY format (e.g., 12/28).' : 'Usa el formato MM/AA (ej. 12/28).',
+                    confirmButtonColor: '#2B3B70'
+                });
+                if (cardExpEl) cardExpEl.focus();
+                return;
+            }
+
+            const expMonth = parseInt(expMatch[1], 10);
+            const expYear = 2000 + parseInt(expMatch[2], 10);
+            const now = new Date();
+            const curYear = now.getFullYear();
+            const curMonth = now.getMonth() + 1;
+            if (expYear < curYear || (expYear === curYear && expMonth < curMonth)) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: en ? 'Card Expired' : 'Tarjeta Vencida',
+                    text: en ? 'The card expiration date cannot be in the past.' : 'La fecha de vencimiento de la tarjeta ya expiró.',
+                    confirmButtonColor: '#2B3B70'
+                });
+                if (cardExpEl) cardExpEl.focus();
+                return;
+            }
+
+            if (cvcVal.length < 3 || cvcVal.length > 4) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: en ? 'Invalid CVC' : 'CVC Inválido',
+                    text: en ? 'Enter a 3 or 4 digit security code (CVC).' : 'Ingresa un código de seguridad (CVC) de 3 o 4 dígitos.',
+                    confirmButtonColor: '#2B3B70'
+                });
+                if (cardCvcEl) cardCvcEl.focus();
+                return;
+            }
+        }
 
         // 1. Mostrar estado de carga y deshabilitar botón para evitar clics múltiples
         const btn = document.querySelector('#checkout-view .btn-primary');
@@ -2686,6 +2823,10 @@ class AppState {
             
             if (éxito) {
                 this.compraGuardada = true; // Evitar que setupConfirmation intente comprar de nuevo
+                ['card-number', 'card-expiry', 'card-cvc'].forEach(cid => {
+                    const el = document.getElementById(cid);
+                    if (el) el.value = '';
+                });
                 // 3. Si todo sale bien, navegar al boleto
                 this.navigate('confirmation');
             } else {
@@ -2700,7 +2841,8 @@ class AppState {
         } finally {
             if (btn) {
                 btn.disabled = false;
-                this.updatePaymentButtonText();
+                if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
+        this.updatePaymentButtonText();
             }
         }
     }
@@ -4607,6 +4749,8 @@ procesarYRenderizarViajes(data) {
     // 2. Limpiar TODA la información del usuario en el navegador
     localStorage.removeItem('usuario_id_activo');
     localStorage.removeItem('usuario_nombre_activo'); // ¡Muy importante!
+    localStorage.removeItem('usuario_rol_activo');
+    localStorage.removeItem('vista_activa_respaldo');
     localStorage.removeItem('viaje_id_respaldo');    // Opcional: limpiar rastros de compras
     localStorage.removeItem('asiento_respaldo');
     

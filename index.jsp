@@ -335,17 +335,17 @@
                                 <div class="card-icons">💳</div>
                             </div>
                             
-                            <div class="card-form">
+                            <div class="card-form" id="card-payment-form">
                                 <div class="input-group">
                                     <span class="input-icon">💳</span>
-                                    <input type="text" placeholder="Número de Tarjeta" value="4532 0192 8374 9182">
+                                    <input type="text" id="card-number" maxlength="19" inputmode="numeric" autocomplete="cc-number" placeholder="Ej. 4532 0192 8374 9182">
                                 </div>
                                 <div class="row">
                                     <div class="col">
-                                        <input type="text" placeholder="MM/AA" value="12/28">
+                                        <input type="text" id="card-expiry" maxlength="5" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA (Ej. 12/28)">
                                     </div>
                                     <div class="col">
-                                        <input type="text" placeholder="CVC" value="***">
+                                        <input type="password" id="card-cvc" maxlength="4" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC (Ej. 123)">
                                     </div>
                                 </div>
                             </div>
@@ -523,7 +523,7 @@
                     
                     <div class="input-group-auth mt-3">
                         <label>Descripción del incidente</label>
-                        <textarea id="queja-descripcion" placeholder="Describe detalladamente la situación..." style="width: 100%; padding: 0.8rem; border: 1px solid var(--gray-medium); border-radius: 8px; font-family: inherit; min-height: 100px; resize: vertical;"></textarea>
+                        <textarea id="queja-descripcion" placeholder="Ej. El aire acondicionado no funcionaba en el asiento 12..." style="width: 100%; padding: 0.8rem; border: 1px solid var(--gray-medium); border-radius: 8px; font-family: inherit; min-height: 100px; resize: vertical;"></textarea>
                     </div>
                     
                     <button class="btn-primary full-width mt-4" onclick="app.enviarQueja()">Enviar Reporte</button>
@@ -619,7 +619,7 @@
                 <div class="login-box" id="login-form">
                     <div class="input-group-auth">
                         <label>Correo Electrónico</label>
-                        <input type="email" id="login-email" placeholder="tu@correo.com">
+                        <input type="email" id="login-email" placeholder="Ej. correo@ejemplo.com">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Contraseña</label>
@@ -641,7 +641,7 @@
                     <div id="recover-step-1">
                         <div class="input-group-auth">
                             <label>Correo Electrónico Registrado</label>
-                            <input type="email" id="recover-email" placeholder="tu@correo.com">
+                            <input type="email" id="recover-email" placeholder="Ej. correo@ejemplo.com">
                         </div>
                         <button class="btn-primary full-width mt-4" onclick="app.enviarCodigoRecuperacion()">Enviar código de recuperación</button>
                     </div>
@@ -680,11 +680,11 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Correo Electrónico</label>
-                        <input type="email" id="reg-email" placeholder="tu@correo.com">
+                        <input type="email" id="reg-email" placeholder="Ej. correo@ejemplo.com">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Teléfono</label>
-                        <input type="tel" id="reg-phone" placeholder="10 dígitos">
+                        <input type="tel" id="reg-phone" placeholder="Ej. 5512345678">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Fecha de Nacimiento</label>
@@ -718,7 +718,7 @@
                     <form id="form-perfil" onsubmit="event.preventDefault(); app.guardarPerfil();">
                         <div class="input-group-auth">
                             <label>Nombre Completo *</label>
-                            <input type="text" id="perfil-nombre" required placeholder="Tu nombre completo">
+                            <input type="text" id="perfil-nombre" required placeholder="Ej. Juan Pérez">
                         </div>
                         <div class="input-group-auth mt-3">
                             <label>Correo Electrónico</label>
@@ -726,7 +726,7 @@
                         </div>
                         <div class="input-group-auth mt-3">
                             <label>Teléfono (10 dígitos)</label>
-                            <input type="tel" id="perfil-telefono" maxlength="10" placeholder="10 dígitos">
+                            <input type="tel" id="perfil-telefono" maxlength="10" placeholder="Ej. 5512345678">
                         </div>
                         <div class="input-group-auth mt-3">
                             <label>Fecha de Nacimiento</label>
@@ -1063,11 +1063,11 @@
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
                                 <div class="input-group-auth">
                                     <label style="font-weight: 600; color: #1E293B;">Teléfono de Contacto</label>
-                                    <input type="tel" id="taquilla-pasajero-tel" maxlength="10" placeholder="10 dígitos (opcional)">
+                                    <input type="tel" id="taquilla-pasajero-tel" maxlength="10" placeholder="Ej. 5512345678 (opcional)">
                                 </div>
                                 <div class="input-group-auth">
                                     <label style="font-weight: 600; color: #1E293B;">Correo (Opcional)</label>
-                                    <input type="email" id="taquilla-pasajero-email" placeholder="Para envío digital">
+                                    <input type="email" id="taquilla-pasajero-email" placeholder="Ej. pasajero@correo.com">
                                 </div>
                             </div>
                         </div>
@@ -1325,23 +1325,23 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Nombre(s)</label>
-                        <input type="text" id="socio-nombre" required placeholder="Nombre(s) del socio" oninput="app.actualizarIdSocioAutomatico()">
+                        <input type="text" id="socio-nombre" required placeholder="Ej. Roberto" oninput="app.actualizarIdSocioAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Apellido Paterno</label>
-                        <input type="text" id="socio-apellidoP" placeholder="Apellido paterno" oninput="app.actualizarIdSocioAutomatico()">
+                        <input type="text" id="socio-apellidoP" placeholder="Ej. Sánchez" oninput="app.actualizarIdSocioAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Apellido Materno</label>
-                        <input type="text" id="socio-apellidoM" placeholder="Apellido materno">
+                        <input type="text" id="socio-apellidoM" placeholder="Ej. López">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Concesiones</label>
-                        <input type="number" id="socio-concesiones" required min="0" placeholder="Cantidad de concesiones">
+                        <input type="number" id="socio-concesiones" required min="0" placeholder="Ej. 3">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Participación (%)</label>
-                        <input type="number" id="socio-participacion" required min="0" max="100" step="0.1" placeholder="Porcentaje de participación">
+                        <input type="number" id="socio-participacion" required min="0" max="100" step="0.1" placeholder="Ej. 25.5">
                     </div>
                     <div style="display: flex; gap: 10px; margin-top: 24px;">
                         <button type="submit" class="btn-primary" style="flex: 1;">Guardar</button>
@@ -1363,11 +1363,11 @@
                     <input type="hidden" id="original-eco" value="">
                     <div class="input-group-auth">
                         <label>No. Eco</label>
-                        <input type="text" id="unidad-eco" required placeholder="ECO-103">
+                        <input type="text" id="unidad-eco" required placeholder="Ej. ECO-103">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Placa</label>
-                        <input type="text" id="unidad-placa" required placeholder="AAA-123">
+                        <input type="text" id="unidad-placa" required placeholder="Ej. AAA-123">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Capacidad</label>
@@ -1389,7 +1389,7 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Socio ID</label>
-                        <input type="number" id="unidad-socio-id" required placeholder="ID del Socio asignado">
+                        <input type="number" id="unidad-socio-id" required placeholder="Ej. 1">
                     </div>
                     <div style="display: flex; gap: 10px; margin-top: 24px;">
                         <button type="submit" class="btn-primary" style="flex: 1;">Guardar</button>
@@ -1488,16 +1488,16 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Correo Electrónico *</label>
-                        <input type="email" id="usuario-email" required placeholder="correo@halcon.com">
+                        <input type="email" id="usuario-email" required placeholder="Ej. laura@halcon.com">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Teléfono (10 dígitos)</label>
-                        <input type="tel" id="usuario-telefono" maxlength="10" placeholder="10 dígitos">
+                        <input type="tel" id="usuario-telefono" maxlength="10" placeholder="Ej. 5512345678">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Contraseña *</label>
                         <div class="password-wrapper">
-                            <input type="password" id="usuario-password" placeholder="Contraseña de acceso">
+                            <input type="password" id="usuario-password" placeholder="Ej. Halcon#2026">
                             <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('usuario-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                         </div>
                         <small id="usuario-pass-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: none;">Dejar vacío para conservar la contraseña actual.</small>
@@ -1533,15 +1533,15 @@
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Nombre(s)</label>
-                        <input type="text" id="conductor-nombre" required placeholder="Nombre(s) del conductor" oninput="app.actualizarIdConductorAutomatico()">
+                        <input type="text" id="conductor-nombre" required placeholder="Ej. Carlos" oninput="app.actualizarIdConductorAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Apellido Paterno</label>
-                        <input type="text" id="conductor-apellidoP" placeholder="Apellido paterno" oninput="app.actualizarIdConductorAutomatico()">
+                        <input type="text" id="conductor-apellidoP" placeholder="Ej. Ramírez" oninput="app.actualizarIdConductorAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Apellido Materno</label>
-                        <input type="text" id="conductor-apellidoM" placeholder="Apellido materno">
+                        <input type="text" id="conductor-apellidoM" placeholder="Ej. Torres">
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Licencia</label>
