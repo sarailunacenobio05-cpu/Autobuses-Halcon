@@ -1789,6 +1789,15 @@ class AppState {
           viajeCapacity = 40;
       }
 
+      // Limpiar cualquier asiento seleccionado que ahora figure como ocupado en BD
+      if (this.selectedSeats && this.selectedSeats.length > 0 && asientosOcupados.length > 0) {
+          const occSet = new Set(asientosOcupados.map(Number));
+          this.selectedSeats = this.selectedSeats.filter(s => !occSet.has(Number(s)));
+      }
+
+      // Limpiar el grid justo antes de renderizar (evita duplicados por llamadas async concurrentes)
+      grid.innerHTML = '';
+
       console.log(`[Seats Grid] Renderizando un total de ${viajeCapacity} asientos.`);
       const totalSeats = viajeCapacity;
      const totalRows = Math.ceil(totalSeats / 4);
@@ -1822,6 +1831,7 @@ class AppState {
              }
          }
      }
+     this.updateSeatSummary();
   }
 
  createSeatElement(number, asientosOcupados) {
@@ -1930,6 +1940,12 @@ class AppState {
     }
 
     // Viaje de solo ida tradicional
+    const prevViajeId = localStorage.getItem('viaje_id_respaldo');
+    if (idFinal && prevViajeId && String(prevViajeId) !== String(idFinal)) {
+        localStorage.removeItem('asiento_respaldo');
+        localStorage.removeItem('asientos_ida_respaldo');
+        this.selectedSeatsIda = [];
+    }
     this.tripDetails.time = hora;
     this.tripDetails.basePrice = precio || 450;
     this.tripDetails.viaje_id = idFinal ? parseInt(idFinal, 10) : null;
