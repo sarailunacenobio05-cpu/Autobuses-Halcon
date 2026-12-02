@@ -83,13 +83,16 @@
       const cont = $(inst.listId);
       if (!cont) return;
       cont.replaceChildren();
-      if (shared.ultimas.size === 0) {
-        cont.textContent = 'Aún no hay posiciones recibidas.';
+      const visibles = [...shared.ultimas.values()]
+        .filter((f) => !inst.seleccion || String(f.unidad_id) === inst.seleccion)
+        .sort((a, b) => a.unidad_id - b.unidad_id);
+      if (visibles.length === 0) {
+        cont.textContent = inst.seleccion
+          ? 'Tu autobús aún no transmite señal GPS en este momento.'
+          : 'Aún no hay posiciones recibidas.';
         return;
       }
-      [...shared.ultimas.values()]
-        .sort((a, b) => a.unidad_id - b.unidad_id)
-        .forEach((f) => {
+      visibles.forEach((f) => {
           const enLinea = minutosDesde(f.created_at) <= STALE_MIN;
           const fila = document.createElement('div');
           fila.style.cssText =
@@ -191,9 +194,12 @@
       }
     }
 
-    async function abrir() {
+    async function abrir(unidadId) {
       if (typeof L === 'undefined') { alert('No se pudo cargar el mapa (Leaflet).'); return; }
       if (!$(inst.mapId)) return;
+      if (unidadId !== undefined && unidadId !== null && unidadId !== '') {
+        inst.seleccion = String(unidadId);
+      }
       if (!inst.iniciado) {
         iniciarMapa();
         inst.iniciado = true;
@@ -203,7 +209,7 @@
         suscribirRealtime();
       } else {
         poblarSelect();
-        await cargarPosiciones(false);
+        await cargarPosiciones(true);
       }
       setTimeout(() => inst.map && inst.map.invalidateSize(), 60);
 
@@ -247,18 +253,18 @@
     statusId: 'monitoreo-pasajero-estado',
     listId: 'monitoreo-pasajero-lista',
     onUpdate: (inst) => {
-      const filas = [...shared.ultimas.values()];
-      if (!filas.length) return;
       window._pasajeroGpsActivo = true;
       const activa = inst.seleccion
         ? shared.ultimas.get(Number(inst.seleccion))
-        : filas.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-      if (!activa) return;
-      const unitEl = $('pasajero-unidad-nombre');
-      if (unitEl) unitEl.textContent = etiquetaUnidad(activa.unidad_id);
+        : [...shared.ultimas.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
       const velEl = $('pasajero-velocidad');
-      if (velEl) velEl.textContent = `${Number(activa.velocidad || 0).toFixed(0)} km/h`;
       const timerEl = $('monitoreo-timer-pasajero');
+      if (!activa) {
+        if (velEl) velEl.textContent = '—';
+        if (timerEl) timerEl.textContent = '· Sin señal GPS aún';
+        return;
+      }
+      if (velEl) velEl.textContent = `${Number(activa.velocidad || 0).toFixed(0)} km/h`;
       if (timerEl) timerEl.textContent = `· Señal ${textoHace(activa.created_at)}`;
     },
   });
@@ -460,7 +466,7 @@
 
   window.rastreo = {
     abrir: () => adminTracker.abrir(),
-    abrirPasajero: () => pasajeroTracker.abrir(),
+    abrirPasajero: (unidadId) => pasajeroTracker.abrir(unidadId),
     abrirFlota,
     enfocarFlota,
   };

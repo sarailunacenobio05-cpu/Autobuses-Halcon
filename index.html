@@ -1126,51 +1126,62 @@
                 <div id="monitoreo-pasajero-tab" class="monitoreo-tab-content">
                     <div class="monitoreo-subtitle">
                         <span>Seguimiento de tu autobús en ruta</span>
-                        <span class="monitoreo-actualizado" id="monitoreo-timer-pasajero">· Actualizado hace 0 s</span>
+                        <span class="monitoreo-actualizado" id="monitoreo-timer-pasajero">· Esperando datos del viaje</span>
                     </div>
 
-                    <div class="monitoreo-layout">
+                    <!-- Estado cuando el pasajero no tiene viajes activos -->
+                    <div id="monitoreo-pasajero-sin-viaje" style="display: none; background: white; border-radius: 12px; padding: 2.5rem 1.5rem; text-align: center; box-shadow: var(--shadow-sm); border: 1px solid var(--border, #e2e8f0);">
+                        <h3 style="margin: 0 0 8px; color: var(--primary);">No tienes viajes activos para rastrear</h3>
+                        <p style="margin: 0 0 18px; color: var(--text-gray); font-size: 14px;">Compra un boleto para visualizar la ubicación en tiempo real de tu autobús asignado.</p>
+                        <button class="btn-primary" onclick="app.navigate('home')">Buscar viajes</button>
+                    </div>
+
+                    <div id="monitoreo-pasajero-con-viaje" class="monitoreo-layout">
                         <!-- TARJETA DE VIAJE DEL PASAJERO -->
                         <div>
                             <div class="monitoreo-pasajero-card" style="max-width: 100%;">
+                                <div id="pasajero-boleto-selector-wrap" style="display: none; margin-bottom: 12px;">
+                                    <label for="pasajero-boleto-selector" style="display:block; font-size: 12px; color: var(--text-gray); margin-bottom: 4px;">Seleccionar viaje de tus boletos:</label>
+                                    <select id="pasajero-boleto-selector" style="width: 100%; padding: 7px 10px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; font-size: 13px;"></select>
+                                </div>
                                 <div class="pasajero-tracking-header">
                                     <div>
-                                        <h3 style="margin: 0 0 4px; color: var(--primary);">Tu próximo viaje</h3>
-                                        <p style="margin: 0; color: var(--text-gray); font-size: 14px;">Ruta Oaxaca → Ciudad de México</p>
+                                        <h3 id="pasajero-viaje-titulo" style="margin: 0 0 4px; color: var(--primary);">Tu próximo viaje</h3>
+                                        <p id="pasajero-viaje-ruta" style="margin: 0; color: var(--text-gray); font-size: 14px;">Cargando ruta...</p>
                                     </div>
-                                    <span class="badge available">● En camino</span>
+                                    <span id="pasajero-viaje-estado" class="badge available">● En camino</span>
                                 </div>
                                 <div class="pasajero-tracking-info">
                                     <div class="tracking-info-item">
                                         <span class="tracking-label">Unidad</span>
-                                        <span class="tracking-value" id="pasajero-unidad-nombre">HLCN-07</span>
+                                        <span class="tracking-value" id="pasajero-unidad-nombre">—</span>
                                     </div>
                                     <div class="tracking-info-item">
                                         <span class="tracking-label">Salida</span>
-                                        <span class="tracking-value">08:00 AM</span>
+                                        <span class="tracking-value" id="pasajero-salida">—</span>
                                     </div>
                                     <div class="tracking-info-item">
                                         <span class="tracking-label">Llegada est.</span>
-                                        <span class="tracking-value">02:30 PM</span>
+                                        <span class="tracking-value" id="pasajero-llegada">—</span>
                                     </div>
                                     <div class="tracking-info-item">
                                         <span class="tracking-label">Velocidad</span>
-                                        <span class="tracking-value" id="pasajero-velocidad">82 km/h</span>
+                                        <span class="tracking-value" id="pasajero-velocidad">—</span>
                                     </div>
                                 </div>
                                 <div class="tracking-progress-bar">
-                                    <div class="tracking-progress-fill" style="width: 60%;"></div>
+                                    <div id="pasajero-progreso-bar" class="tracking-progress-fill" style="width: 0%;"></div>
                                 </div>
-                                <p style="text-align: center; color: var(--text-gray); font-size: 13px; margin-top: 10px;">Progreso estimado: 60% del recorrido</p>
+                                <p id="pasajero-progreso-texto" style="text-align: center; color: var(--text-gray); font-size: 13px; margin-top: 10px;">Calculando progreso...</p>
                             </div>
                         </div>
 
-                        <!-- MAPA VISUAL DEL PASAJERO (GPS EN VIVO) -->
+                        <!-- MAPA VISUAL DEL PASAJERO (GPS EN VIVO DE SU UNIDAD) -->
                         <div class="monitoreo-mapa-section">
                             <div class="monitoreo-mapa-container" style="padding: 16px;">
                                 <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
-                                    <strong style="color: var(--primary); font-size: 15px;">Ubicación GPS en tiempo real</strong>
-                                    <select id="monitoreo-pasajero-unidad" style="padding:6px 10px; border:1px solid var(--border, #cbd5e1); border-radius:8px; font-size:13px;">
+                                    <strong style="color: var(--primary); font-size: 15px;">Ubicación GPS de tu autobús</strong>
+                                    <select id="monitoreo-pasajero-unidad" style="display: none; padding:6px 10px; border:1px solid var(--border, #cbd5e1); border-radius:8px; font-size:13px;">
                                         <option value="">Todas las unidades</option>
                                     </select>
                                 </div>

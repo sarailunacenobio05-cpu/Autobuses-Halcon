@@ -7792,15 +7792,17 @@ async handleConductorSubmit(e) {
         
         // Control de pestañas según rol:
         // 'Estado del dispositivo' solo está disponible para el administrador
+        // 'Seguimiento (Pasajero)' solo está disponible para el pasajero (requiere sus boletos)
         const dispTabBtn = document.getElementById('monitoreo-dispositivo-tab-btn');
         if (dispTabBtn) {
             dispTabBtn.style.display = this.isAdmin ? 'inline-block' : 'none';
         }
 
-        // Si es admin, puede ver la pestaña de flota completa por defecto;
-        // Si es usuario/pasajero, inicia en la pestaña de seguimiento con mapa de su autobús
         const adminTabBtn = document.getElementById('monitoreo-admin-tab-btn');
         const pasajeroTabBtn = document.getElementById('monitoreo-pasajero-tab-btn');
+        if (pasajeroTabBtn) {
+            pasajeroTabBtn.style.display = this.isAdmin ? 'none' : 'inline-block';
+        }
 
         if (this.isAdmin) {
             this.switchMonitoreoTab('admin-tab', adminTabBtn);
@@ -7828,8 +7830,146 @@ async handleConductorSubmit(e) {
         if (tabName === 'admin-tab' && window.rastreo && typeof window.rastreo.abrirFlota === 'function') {
             window.rastreo.abrirFlota();
         }
-        if (tabName === 'pasajero-tab' && window.rastreo && typeof window.rastreo.abrirPasajero === 'function') {
-            window.rastreo.abrirPasajero();
+        if (tabName === 'pasajero-tab') {
+            this.cargarSeguimientoPasajero();
+        }
+    }
+
+    async cargarSeguimientoPasajero() {
+        const sinViajeEl = document.getElementById('monitoreo-pasajero-sin-viaje');
+        const conViajeEl = document.getElementById('monitoreo-pasajero-con-viaje');
+        const timerEl = document.getElementById('monitoreo-timer-pasajero');
+        const userId = localStorage.getItem('usuario_id_activo');
+
+        if (!userId || this.isAdmin) {
+            if (sinViajeEl) sinViajeEl.style.display = 'block';
+            if (conViajeEl) conViajeEl.style.display = 'none';
+            if (timerEl) timerEl.textContent = '· Sin viajes activos';
+            return;
+        }
+
+        const { data, error } = await supabaseClient
+            .from('boletos')
+            .select(`
+                id,
+                asiento,
+                estado,
+                viajes (
+                    id,
+                    fecha_salida,
+                    hora_salida,
+                    hora_llegada,
+                    unidad_id,
+                    rutas (origen, destino),
+                    unidades (id, numero_eco, placa)
+                )
+            `)
+            .eq('usuario_id', parseInt(userId, 10))
+            .in('estado', ['Pagado', 'Pendiente', 'Reservado']);
+
+        if (error) {
+            console.error('Error cargando boletos para seguimiento:', error);
+            if (sinViajeEl) sinViajeEl.style.display = 'block';
+            if (conViajeEl) conViajeEl.style.display = 'none';
+            return;
+        }
+
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        const formattedToday = `${yyyy}-${mm}-${dd}`;
+
+        const validos = (data || [])
+            .filter(b => b.viajes && b.viajes.fecha_salida >= formattedToday)
+            .sort((a, b) => {
+                const fa = `${a.viajes.fecha_salida} ${a.viajes.hora_salida || '00:00'}`;
+                const fb = `${b.viajes.fecha_salida} ${b.viajes.hora_salida || '00:00'}`;
+                return fa.localeCompare(fb);
+            });
+
+        if (validos.length === 0) {
+            if (sinViajeEl) sinViajeEl.style.display = 'block';
+            if (conViajeEl) conViajeEl.style.display = 'none';
+            if (timerEl) timerEl.textContent = '· Sin viajes próximos';
+            return;
+        }
+
+        if (sinViajeEl) sinViajeEl.style.display = 'none';
+        if (conViajeEl) conViajeEl.style.display = 'grid';
+
+        const selectorWrap = document.getElementById('pasajero-boleto-selector-wrap');
+        const selector = document.getElementById('pasajero-boleto-selector');
+        if (selectorWrap && selector) {
+            if (validos.length > 1) {
+                selectorWrap.style.display = 'block';
+                selector.innerHTML = validos.map((b, idx) => {
+                    const r = b.viajes.rutas || {};
+                    return `<option value="${idx}">${r.origen || 'Origen'} → ${r.destino || 'Destino'} (${b.viajes.fecha_salida} · Asiento #${b.asiento})</option>`;
+                }).join('');
+                selector.onchange = () => {
+                    const chosen = validos[parseInt(selector.value, 10)] || validos[0];
+                    this.mostrarBoletoEnSeguimiento(chosen);
+                };
+            } else {
+                selectorWrap.style.display = 'none';
+            }
+        }
+
+        this.mostrarBoletoEnSeguimiento(validos[0]);
+    }
+
+    mostrarBoletoEnSeguimiento(boleto) {
+        const v = boleto.viajes || {};
+        const r = v.rutas || {};
+        const u = v.unidades || {};
+
+        const tituloEl = document.getElementById('pasajero-viaje-titulo');
+        const rutaEl = document.getElementById('pasajero-viaje-ruta');
+        const estadoEl = document.getElementById('pasajero-viaje-estado');
+        const unidadEl = document.getElementById('pasajero-unidad-nombre');
+        const salidaEl = document.getElementById('pasajero-salida');
+        const llegadaEl = document.getElementById('pasajero-llegada');
+        const barEl = document.getElementById('pasajero-progreso-bar');
+        const textoEl = document.getElementById('pasajero-progreso-texto');
+
+        if (rutaEl) rutaEl.textContent = `Ruta ${r.origen || 'Origen'} → ${r.destino || 'Destino'} · ${v.fecha_salida || ''}`;
+        if (unidadEl) {
+            unidadEl.textContent = u.numero_eco
+                ? `${u.numero_eco}${u.placa ? ' · ' + u.placa : ''}`
+                : (v.unidad_id ? `Unidad #${v.unidad_id}` : 'Por asignar');
+        }
+        if (salidaEl) salidaEl.textContent = this.formatearHora12 ? this.formatearHora12(v.hora_salida) : (v.hora_salida || '—');
+        if (llegadaEl) llegadaEl.textContent = this.formatearHora12 ? this.formatearHora12(v.hora_llegada) : (v.hora_llegada || '—');
+
+        // Calcular progreso estimado según hora actual vs salida/llegada
+        let pct = 0;
+        let estadoTxt = '● Próximo';
+        let tituloTxt = 'Tu próximo viaje';
+        if (v.fecha_salida && v.hora_salida && v.hora_llegada) {
+            const start = new Date(`${v.fecha_salida}T${v.hora_salida}`);
+            let end = new Date(`${v.fecha_salida}T${v.hora_llegada}`);
+            if (end <= start) end = new Date(end.getTime() + 86400000);
+            const now = new Date();
+            if (now >= end) {
+                pct = 100;
+                estadoTxt = '● Finalizado';
+                tituloTxt = 'Viaje completado';
+            } else if (now > start) {
+                pct = Math.max(5, Math.min(95, Math.round(((now - start) / (end - start)) * 100)));
+                estadoTxt = '● En camino';
+                tituloTxt = 'Tu viaje en curso';
+            }
+        }
+        if (tituloEl) tituloEl.textContent = tituloTxt;
+        if (estadoEl) estadoEl.textContent = estadoTxt;
+        if (barEl) barEl.style.width = `${pct}%`;
+        if (textoEl) textoEl.textContent = pct === 0
+            ? 'Tu autobús aún no ha iniciado el recorrido'
+            : `Progreso estimado: ${pct}% del recorrido`;
+
+        if (window.rastreo && typeof window.rastreo.abrirPasajero === 'function') {
+            window.rastreo.abrirPasajero(v.unidad_id);
         }
     }
 
