@@ -56,9 +56,9 @@
             </div>
             
             <nav class="nav-links">
-                <a href="#" class="nav-link" onclick="app.navigate('autobuses')"><span class="icon">🚌</span> Autobuses</a>
-                <a href="#" class="nav-link" onclick="app.navigate('rutas')"><span class="icon">📍</span> Rutas</a>
-                <a href="#" class="nav-link" onclick="app.navigate('destinos')"><span class="icon">🧳</span> Destinos</a>
+                <a href="#" class="nav-link" onclick="app.navigate('autobuses')">Autobuses</a>
+                <a href="#" class="nav-link" onclick="app.navigate('rutas')">Rutas</a>
+                <a href="#" class="nav-link" onclick="app.navigate('destinos')">Destinos</a>
             </nav>
 
             <div class="nav-actions">
@@ -103,14 +103,14 @@
                     
                     <div class="ratings">
                         <div class="rating-item">
-                            <span class="icon apple-icon">🍏</span>
+                            <span class="icon apple-icon"></span>
                             <div class="rating-text">
                                 <span class="stars">⭐ 4.8 <span class="store">en App Store</span></span>
                                 <span class="reviews">2.4 k reseñas</span>
                             </div>
                         </div>
                         <div class="rating-item">
-                            <span class="icon play-icon">▶️</span>
+                            <span class="icon play-icon">▶</span>
                             <div class="rating-text">
                                 <span class="stars">⭐ 4.7 <span class="store">en Play Store</span></span>
                                 <span class="reviews">1.4 k reseñas</span>
@@ -161,21 +161,21 @@
 
             <div class="benefits-section">
                 <div class="benefit-card">
-                    <div class="benefit-icon blue-bg">🛡️</div>
+                    <div class="benefit-icon blue-bg"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
                     <div class="benefit-content">
                         <h3>Viajes 100% Seguros</h3>
                         <p>Reserva con confianza. Todas nuestras unidades monitoreadas por GPS y con seguro de viajero incluido para todos nuestros destinos.</p>
                     </div>
                 </div>
                 <div class="benefit-card">
-                    <div class="benefit-icon green-bg">🎧</div>
+                    <div class="benefit-icon green-bg"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div>
                     <div class="benefit-content">
                         <h3>Atención Continua</h3>
                         <p>Disfruta de nuestro servicio de atención al cliente disponible las 24 horas del día en taquilla y redes sociales para asistirte.</p>
                     </div>
                 </div>
                 <div class="benefit-card">
-                    <div class="benefit-icon light-blue-bg">📅</div>
+                    <div class="benefit-icon light-blue-bg"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
                     <div class="benefit-content">
                         <h3>Flexibilidad en tu Boleto</h3>
                         <p>Cancela o cambia de horario tu viaje fácilmente desde nuestro portal web. Mostramos la disponibilidad en tiempo real.</p>
@@ -209,7 +209,7 @@
                                 <td><strong>08:00 AM</strong></td>
                                 <td class="text-gray">02:30 PM</td>
                                 <td><strong>División México</strong></td>
-                                <td><span class="badge available">🛋️ Disponible</span></td>
+                                <td><span class="badge available">Disponible</span></td>
                                 <td><strong class="price-display" data-base-price="480">$480.00</strong></td>
                                 <td><button class="btn-secondary" onclick="app.navigate('seats', { time: '08:00 AM', price: 480 })">Seleccionar</button></td>
                             </tr>
@@ -217,7 +217,7 @@
                                 <td><strong>10:30 AM</strong></td>
                                 <td class="text-gray">05:00 PM</td>
                                 <td><strong>Local</strong></td>
-                                <td><span class="badge available">🛋️ Disponible</span></td>
+                                <td><span class="badge available">Disponible</span></td>
                                 <td><strong class="price-display" data-base-price="40">$40.00</strong></td>
                                 <td><button class="btn-secondary" onclick="app.navigate('seats', { time: '10:30 AM', price: 40 })">Seleccionar</button></td>
                             </tr>
@@ -225,7 +225,7 @@
                                 <td class="text-gray"><strong>12:00 PM</strong></td>
                                 <td class="text-gray">02:30 PM</td>
                                 <td class="text-gray"><strong>División México</strong></td>
-                                <td><span class="badge sold-out">🚫 Agotado</span></td>
+                                <td><span class="badge sold-out">Agotado</span></td>
                                 <td class="text-gray"><strong class="price-display" data-base-price="480">$480.00</strong></td>
                                 <td><button class="btn-disabled" disabled>No Disponible</button></td>
                             </tr>
@@ -248,7 +248,7 @@
                 
                 <div class="seats-container">
                     <div class="bus-layout-wrapper">
-                        <div class="bus-scroll-hint">Desliza horizontalmente para ver todos los asientos ➔</div>
+                        <div class="bus-scroll-hint">Desliza horizontalmente para ver todos los asientos </div>
                         <div class="bus-layout horizontal">
                             <div class="bus-front-cap" title="Frente del autobús / Cabina del conductor">
                                 <div class="driver-cabin">
@@ -332,12 +332,12 @@
                                     <span class="radio-custom"></span>
                                     <strong>Tarjeta Bancaria</strong>
                                 </label>
-                                <div class="card-icons">💳</div>
+                                <div class="card-icons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></div>
                             </div>
                             
                             <div class="card-form" id="card-payment-form">
                                 <div class="input-group">
-                                    <span class="input-icon">💳</span>
+                                    <span class="input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg></span>
                                     <input type="text" id="card-number" maxlength="19" inputmode="numeric" autocomplete="cc-number" placeholder="Ej. 4532 0192 8374 9182">
                                 </div>
                                 <div class="row">
@@ -358,7 +358,7 @@
                                     <span class="radio-custom"></span>
                                     <strong>Pago en Efectivo (Taquilla)</strong>
                                 </label>
-                                <div class="card-icons">💵</div>
+                                <div class="card-icons"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg></div>
                             </div>
                         </div>
                     </div>
@@ -371,11 +371,11 @@
                         
                         <div class="summary-details" id="checkout-summary-details">
                             <div class="detail-row">
-                                <span class="detail-label">📍 Ruta:</span>
-                                <span class="detail-value" id="checkout-ruta">Oaxaca ➔ CDMX</span>
+                                <span class="detail-label">Ruta:</span>
+                                <span class="detail-value" id="checkout-ruta">Oaxaca CDMX</span>
                             </div>
                             <div class="detail-row">
-                                <span class="detail-label">💺 Asiento:</span>
+                                <span class="detail-label">Asiento:</span>
                                 <span class="detail-value highlight-bg">#<span id="checkout-seat">15</span></span>
                             </div>
                         </div>
@@ -387,14 +387,14 @@
 
                         <!-- Política de Cancelación previa al pago -->
                         <div class="checkout-cancellation-policy">
-                            <span class="policy-icon">⏱️</span>
+                            <span class="policy-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
                             <div class="policy-text">
                                 <strong>Política de cancelación:</strong> En caso de requerir una cancelación, la solicitud debe realizarse con un <strong>mínimo de 2 horas de anticipación</strong> a la hora de salida programada del autobús.
                             </div>
                         </div>
                         
                         <button class="btn-primary full-width" id="btn-confirm-payment" onclick="app.confirmarPago()">
-                            🔒 Confirmar y Pagar
+                            Confirmar y Pagar
                         </button>
                     </div>
                 </div>
@@ -409,7 +409,7 @@
                 <div id="tickets-confirmation-wrapper" class="tickets-confirmation-wrapper">
                     <!-- Banner de Estado de Pago / Reservación -->
                     <div class="confirmation-status-banner">
-                        <div class="success-icon">✓</div>
+                        <div class="success-icon"></div>
                         <div class="status-texts">
                             <h2 class="success-title">¡Pago Exitoso!</h2>
                             <p class="success-subtitle">Tu viaje ha sido confirmado y tus boletos han sido generados.</p>
@@ -418,7 +418,7 @@
 
                     <!-- Política de Cancelación en el Resumen de Boletos -->
                     <div class="ticket-cancellation-banner">
-                        <div class="cancellation-icon">⏱️</div>
+                        <div class="cancellation-icon"></div>
                         <div class="cancellation-info">
                             <strong>Política de cancelación:</strong> Cualquier solicitud de cancelación debe realizarse con un <strong>mínimo de 2 horas de anticipación</strong> a la hora de salida del autobús.
                         </div>
@@ -431,8 +431,8 @@
                 </div>
 
                 <div class="confirmation-actions-container">
-                    <button class="btn-secondary" onclick="app.downloadPDF()">📄 Descargar Boletos (PDF)</button>
-                    <button class="btn-outline" onclick="app.sendEmail()">✉️ Enviar al correo</button>
+                    <button class="btn-secondary" onclick="app.downloadPDF()">Descargar Boletos (PDF)</button>
+                    <button class="btn-outline" onclick="app.sendEmail()">Enviar al correo</button>
                     <button class="btn-link" onclick="app.navigate('home')">Volver al inicio</button>
                 </div>
             </div>
@@ -447,12 +447,12 @@
                 </div>
                 <div class="grid-cards">
                     <div class="fleet-card">
-                        <div class="fleet-img exec-bg">🚌 División México</div>
+                        <div class="fleet-img exec-bg">División México</div>
                         <h3>Servicio División México</h3>
                         <p>Asientos reclinables de lujo, pantallas individuales y refrigerio incluido para viajes de larga distancia.</p>
                     </div>
                     <div class="fleet-card">
-                        <div class="fleet-img econ-bg">🚐 Local</div>
+                        <div class="fleet-img econ-bg">Local</div>
                         <h3>Servicio Local</h3>
                         <p>Conexiones rápidas locales, asientos cómodos, aire acondicionado y la mejor tarifa para tu viaje.</p>
                     </div>
@@ -468,10 +468,10 @@
                     <h2 class="view-title" style="margin: 0;">Rutas Populares</h2>
                 </div>
                 <ul class="route-list">
-                    <li>📍 Oaxaca ➔ Ciudad de México</li>
-                    <li>📍 Ciudad de México ➔ Oaxaca</li>
-                    <li>📍 San Pablo Huixtepec ➔ Oaxaca</li>
-                    <li>📍 Oaxaca ➔ San Pablo Huixtepec</li>
+                    <li>Oaxaca Ciudad de México</li>
+                    <li>Ciudad de México Oaxaca</li>
+                    <li>San Pablo Huixtepec Oaxaca</li>
+                    <li>Oaxaca San Pablo Huixtepec</li>
                 </ul>
             </div>
         </div>
@@ -549,7 +549,7 @@
                 </div>
 
                 <div class="cancel-policy-banner" style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #1E40AF; font-size: 13.5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
-                    <span style="font-size: 1.3rem;">ℹ️</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                     <div>
                         <strong>Política de Cancelación:</strong> Las cancelaciones de boletos deben realizarse con un <strong>mínimo de 2 horas de anticipación</strong> a la salida del autobús. Pasado ese tiempo, el botón de cancelación quedará inhabilitado.
                     </div>
@@ -739,13 +739,13 @@
                                 <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('perfil-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                             </div>
                         </div>
-                        <button type="submit" class="btn-primary full-width mt-4">💾 Guardar Cambios</button>
+                        <button type="submit" class="btn-primary full-width mt-4">Guardar Cambios</button>
                     </form>
 
                     <div style="margin-top: 28px; padding-top: 20px; border-top: 1px dashed #CBD5E1;">
                         <h4 style="color: #B91C1C; margin-bottom: 6px; font-size: 1rem;">Zona de Privacidad</h4>
                         <p class="text-gray" style="font-size: 0.85rem; margin-bottom: 12px;">Si ya no deseas utilizar la plataforma, puedes desactivar y eliminar el acceso a tu cuenta.</p>
-                        <button type="button" class="btn-secondary full-width" style="background-color: #EF4444; color: white; border: none;" onclick="app.eliminarMiCuenta()">🗑️ Desactivar / Eliminar mi Cuenta</button>
+                        <button type="button" class="btn-secondary full-width" style="background-color: #EF4444; color: white; border: none;" onclick="app.eliminarMiCuenta()">Desactivar / Eliminar mi Cuenta</button>
                     </div>
                 </div>
             </div>
@@ -1000,10 +1000,10 @@
                     </div>
                     <div style="display: flex; gap: 10px;">
                         <button id="btn-tab-taquilla-venta" class="taquilla-tab-btn active" onclick="app.switchTaquillaTab('venta')">
-                            🎟️ Venta en Ventanilla
+                            Venta en Ventanilla
                         </button>
                         <button id="btn-tab-taquilla-pendientes" class="taquilla-tab-btn" onclick="app.switchTaquillaTab('pendientes')">
-                            📋 Boletos Pendientes de Cobro (<span id="cajero-pendientes-count">0</span>)
+                            Boletos Pendientes de Cobro (<span id="cajero-pendientes-count">0</span>)
                         </button>
                     </div>
                 </div>
@@ -1014,7 +1014,7 @@
                         <!-- Formulario de Selección y Pasajero -->
                         <div class="taquilla-card">
                             <h3 style="margin-top: 0; margin-bottom: 1.25rem; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 8px;">
-                                <span>🚌</span> Paso 1: Seleccionar Viaje y Asiento
+                                <span></span> Paso 1: Seleccionar Viaje y Asiento
                             </h3>
                             
                             <div class="input-group-auth" style="margin-bottom: 16px;">
@@ -1041,7 +1041,7 @@
                             </div>
 
                             <h3 style="margin-top: 1.5rem; margin-bottom: 1.25rem; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 8px;">
-                                <span>👤</span> Paso 2: Datos del Pasajero
+                                <span></span> Paso 2: Datos del Pasajero
                             </h3>
 
                             <div class="input-group-auth" style="margin-bottom: 14px;">
@@ -1075,7 +1075,7 @@
                         <!-- Card de Resumen Financiero y Botón de Cobro -->
                         <div class="taquilla-card" style="border: 2px solid var(--border);">
                             <h3 style="margin-top: 0; margin-bottom: 1rem; color: var(--primary); font-weight: 700; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
-                                🧾 Resumen de Venta
+                                Resumen de Venta
                             </h3>
 
                             <div style="background: #F8FAFC; border-radius: 8px; padding: 14px; margin-bottom: 16px;">
@@ -1117,7 +1117,7 @@
                             </div>
 
                             <button type="button" class="btn-primary" style="width: 100%; padding: 14px; font-size: 16px; font-weight: 700; background: #10B981; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="app.iniciarCobroVentaDirecta()">
-                                💵 Cobrar en Ventanilla
+                                Cobrar en Ventanilla
                             </button>
                         </div>
                     </div>
@@ -1155,7 +1155,7 @@
             <div class="admin-modal-content" style="max-width: 480px; padding: 24px;">
                 <div class="admin-modal-header" style="border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px;">
                     <h3 style="margin: 0; color: var(--primary); font-weight: 700; display: flex; align-items: center; gap: 8px;">
-                        <span>💵</span> Cobro en Efectivo - Ventanilla
+                        <span></span> Cobro en Efectivo - Ventanilla
                     </h3>
                     <span class="admin-modal-close" onclick="app.cerrarModalCobro()">&times;</span>
                 </div>
@@ -1203,7 +1203,7 @@
                 <!-- Botones de Acción -->
                 <div style="display: flex; gap: 10px;">
                     <button type="button" id="btn-confirmar-cobro" class="btn-primary" style="flex: 1.5; padding: 12px; font-size: 15px; font-weight: 700; background: #10B981; border-radius: 8px; opacity: 0.5; cursor: not-allowed;" disabled onclick="app.confirmarCobroTaquilla()">
-                        ✅ Aceptar y Emitir Comprobante
+                        Aceptar y Emitir Comprobante
                     </button>
                     <button type="button" class="btn-back" style="flex: 1; padding: 12px;" onclick="app.cerrarModalCobro()">
                         Cancelar
@@ -1287,7 +1287,7 @@
                     <div class="ticket-comprobante-divider"></div>
 
                     <div style="font-size: 11px; color: #64748B; text-align: center; line-height: 1.4;">
-                        ⏱️ <strong>Política de cancelación:</strong> Toda cancelación o reembolso debe tramitarse en taquilla con un mínimo de <strong>2 horas de anticipación</strong> a la salida del autobús presentado este comprobante.
+                        <strong>Política de cancelación:</strong> Toda cancelación o reembolso debe tramitarse en taquilla con un mínimo de <strong>2 horas de anticipación</strong> a la salida del autobús presentado este comprobante.
                     </div>
                     <div style="text-align: center; margin-top: 10px; font-family: monospace; letter-spacing: 4px; color: #94A3B8; font-size: 14px;">
                         ||||| |||| |||||| ||||| |||||||
@@ -1297,10 +1297,10 @@
                 <!-- Botones de Acción -->
                 <div style="display: flex; gap: 10px; margin-top: 20px;">
                     <button type="button" class="btn-primary" style="flex: 1; padding: 12px; font-weight: 700; background: #2B3B70; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.imprimirComprobanteTaquilla()">
-                        🖨️ Imprimir
+                        Imprimir
                     </button>
                     <button type="button" class="btn-secondary" style="flex: 1; padding: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.descargarComprobanteTaquillaPDF()">
-                        📄 Descargar PDF
+                        Descargar PDF
                     </button>
                     <button type="button" class="btn-back" style="flex: 1; padding: 12px;" onclick="app.cerrarModalComprobante()">
                         Nueva Venta
@@ -1321,7 +1321,7 @@
                     <div class="input-group-auth">
                         <label>ID Socio</label>
                         <input type="text" id="socio-id" placeholder="Automático" readonly style="background-color: #F8FAFC; font-weight: 700; color: #2B3B70;">
-                        <small id="socio-id-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: block;">🔒 Generado automáticamente</small>
+                        <small id="socio-id-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: block;">Generado automáticamente</small>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Nombre(s)</label>
@@ -1529,7 +1529,7 @@
                     <div class="input-group-auth">
                         <label>ID Conductor</label>
                         <input type="text" id="conductor-id" placeholder="Automático" readonly style="background-color: #F8FAFC; font-weight: 700; color: #2B3B70;">
-                        <small id="conductor-id-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: block;">🔒 Generado automáticamente</small>
+                        <small id="conductor-id-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: block;">Generado automáticamente</small>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Nombre(s)</label>

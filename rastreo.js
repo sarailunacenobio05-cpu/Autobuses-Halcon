@@ -85,7 +85,9 @@
           'display:flex;justify-content:space-between;gap:12px;padding:8px 4px;' +
           'border-bottom:1px solid var(--border, #e5e7eb);cursor:pointer;font-size:14px;';
         const izq = document.createElement('span');
-        izq.textContent = (enLinea ? '🟢 ' : '⚪ ') + etiquetaUnidad(f.unidad_id);
+        const dot = document.createElement('span');
+        dot.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${enLinea ? '#10B981' : '#9CA3AF'};`;
+        izq.append(dot, document.createTextNode(etiquetaUnidad(f.unidad_id)));
         const der = document.createElement('span');
         der.style.color = 'var(--gray-dark, #6b7280)';
         der.textContent = `${Number(f.velocidad || 0).toFixed(0)} km/h · ${textoHace(f.created_at)}`;
