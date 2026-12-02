@@ -7825,6 +7825,9 @@ async handleConductorSubmit(e) {
         if (target) {
             target.classList.add('active');
         }
+        if (tabName === 'pasajero-tab' && window.rastreo && typeof window.rastreo.abrirPasajero === 'function') {
+            window.rastreo.abrirPasajero();
+        }
     }
 
     renderMonitoreoTable() {
@@ -7940,7 +7943,7 @@ async handleConductorSubmit(e) {
                 timerEl.textContent = `· Actualizado hace ${segundos} s`;
             }
             const timerPasajero = document.getElementById('monitoreo-timer-pasajero');
-            if (timerPasajero) {
+            if (timerPasajero && !window._pasajeroGpsActivo) {
                 timerPasajero.textContent = `· Actualizado hace ${segundos} s`;
             }
 
@@ -7948,7 +7951,7 @@ async handleConductorSubmit(e) {
             if (segundos >= 15) {
                 segundos = 0;
                 if (timerEl) timerEl.textContent = `· Actualizado hace 0 s`;
-                if (timerPasajero) timerPasajero.textContent = `· Actualizado hace 0 s`;
+                if (timerPasajero && !window._pasajeroGpsActivo) timerPasajero.textContent = `· Actualizado hace 0 s`;
                 this.actualizarTelemetriaGPS();
             }
         }, 1000);
@@ -7962,7 +7965,7 @@ async handleConductorSubmit(e) {
             velEl.textContent = `${randomVel} km/h`;
         }
         const pasVelEl = document.getElementById('pasajero-velocidad');
-        if (pasVelEl) {
+        if (pasVelEl && !window._pasajeroGpsActivo) {
             pasVelEl.textContent = `${randomVel} km/h`;
         }
     }
