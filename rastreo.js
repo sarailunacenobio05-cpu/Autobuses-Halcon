@@ -263,6 +263,183 @@
     },
   });
 
+  const RUTA_LOCAL_COORDS = [
+    [17.0604, -96.7253], // Oaxaca, Oax.
+    [16.9502, -96.7315], // San Bartolo Coyotepec / Zaachila
+    [16.8675, -96.7836], // Zimatlán de Álvarez
+    [16.8214, -96.7797], // San Pablo Huixtepec
+  ];
+
+  const UNIDADES_SIMULADAS = [
+    {
+      mapKey: 'sim-HLCN-07',
+      unidad: 'HLCN-07',
+      estado: 'En camino',
+      velocidad: '68 km/h',
+      lat: 16.9502,
+      lng: -96.7315,
+      color: '#28C76F',
+    },
+    {
+      mapKey: 'sim-HLCN-03',
+      unidad: 'HLCN-03',
+      estado: 'En terminal Oaxaca',
+      velocidad: '0 km/h',
+      lat: 17.0604,
+      lng: -96.7253,
+      color: '#2B3B70',
+    },
+    {
+      mapKey: 'sim-HLCN-11',
+      unidad: 'HLCN-11',
+      estado: 'Retraso 15 min',
+      velocidad: '42 km/h',
+      lat: 16.8675,
+      lng: -96.7836,
+      color: '#F59E0B',
+    },
+  ];
+
+  const flota = {
+    map: null,
+    markers: new Map(),
+    iniciado: false,
+    timer: null,
+  };
+
+  function popupSimple(titulo, linea1, linea2) {
+    const div = document.createElement('div');
+    const b = document.createElement('strong');
+    b.textContent = titulo;
+    div.appendChild(b);
+    div.appendChild(document.createElement('br'));
+    div.appendChild(document.createTextNode(linea1));
+    if (linea2) {
+      div.appendChild(document.createElement('br'));
+      div.appendChild(document.createTextNode(linea2));
+    }
+    return div;
+  }
+
+  function actualizarMarcadoresFlota(ajustarVista) {
+    if (!flota.map) return;
+
+    // 1. Marcadores simulados de ruta local Oaxaca -> San Pablo Huixtepec
+    UNIDADES_SIMULADAS.forEach((u) => {
+      if (!flota.markers.has(u.mapKey)) {
+        const m = L.circleMarker([u.lat, u.lng], {
+          radius: 9,
+          weight: 2.5,
+          color: '#ffffff',
+          fillColor: u.color,
+          fillOpacity: 0.95,
+        }).addTo(flota.map);
+        m.bindPopup(popupSimple(`${u.unidad} (Simulada)`, `Estado: ${u.estado}`, `Velocidad: ${u.velocidad}`));
+        flota.markers.set(u.mapKey, m);
+      }
+    });
+
+    // 2. Marcadores reales desde Supabase ubicaciones
+    const reales = [];
+    shared.ultimas.forEach((f) => {
+      const key = `real-${f.unidad_id}`;
+      const enLinea = minutosDesde(f.created_at) <= STALE_MIN;
+      const color = enLinea ? '#28C76F' : '#6B7280';
+      let m = flota.markers.get(key);
+      if (!m) {
+        m = L.circleMarker([f.lat, f.lng], {
+          radius: 11,
+          weight: 3,
+          color: '#ffffff',
+          fillColor: color,
+          fillOpacity: 1,
+        }).addTo(flota.map);
+        flota.markers.set(key, m);
+      } else {
+        m.setLatLng([f.lat, f.lng]);
+        m.setStyle({ fillColor: color });
+      }
+      m.bindPopup(popupDe(f));
+      reales.push({
+        mapKey: key,
+        unidad: etiquetaUnidad(f.unidad_id),
+        velocidad: `${Number(f.velocidad || 0).toFixed(0)} km/h`,
+        enLinea,
+        senalTexto: textoHace(f.created_at),
+      });
+    });
+
+    const badge = $('monitoreo-admin-gps-badge');
+    if (badge) {
+      badge.textContent = reales.length
+        ? `${reales.length} unidad(es) GPS real · ${UNIDADES_SIMULADAS.length} simuladas`
+        : 'Mostrando ruta local (esperando señal GPS real)';
+    }
+
+    if (window.app && typeof window.app.renderMonitoreoTable === 'function') {
+      window.app.renderMonitoreoTable(reales);
+    }
+
+    if (ajustarVista && flota.markers.size) {
+      const grupo = L.featureGroup([...flota.markers.values()]);
+      flota.map.fitBounds(grupo.getBounds().pad(0.25), { maxZoom: 14 });
+    }
+  }
+
+  async function cargarFlota(ajustarVista) {
+    await cargarUnidades();
+    const { data, error } = await supabaseClient
+      .from('ubicaciones')
+      .select('unidad_id, lat, lng, velocidad, created_at')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (!error && data) {
+      shared.ultimas.clear();
+      data.forEach((f) => { if (!shared.ultimas.has(f.unidad_id)) shared.ultimas.set(f.unidad_id, f); });
+    }
+    actualizarMarcadoresFlota(ajustarVista);
+  }
+
+  async function abrirFlota() {
+    if (typeof L === 'undefined') return;
+    if (!$('monitoreo-admin-mapa')) return;
+    if (!flota.iniciado) {
+      flota.map = L.map('monitoreo-admin-mapa').setView([16.94, -96.75], 11);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(flota.map);
+
+      // Línea de ruta local Oaxaca -> San Pablo Huixtepec
+      L.polyline(RUTA_LOCAL_COORDS, { color: '#2B3B70', weight: 4, opacity: 0.75, dashArray: '8, 6' }).addTo(flota.map);
+      L.circleMarker(RUTA_LOCAL_COORDS[0], { radius: 6, color: '#2B3B70', fillColor: '#2B3B70', fillOpacity: 1 })
+        .addTo(flota.map).bindTooltip('Oaxaca, Oax.', { direction: 'top' });
+      L.circleMarker(RUTA_LOCAL_COORDS[RUTA_LOCAL_COORDS.length - 1], { radius: 6, color: '#2B3B70', fillColor: '#2B3B70', fillOpacity: 1 })
+        .addTo(flota.map).bindTooltip('San Pablo Huixtepec', { direction: 'bottom' });
+
+      flota.iniciado = true;
+      await cargarFlota(true);
+      suscribirRealtime();
+    } else {
+      await cargarFlota(false);
+    }
+    setTimeout(() => flota.map && flota.map.invalidateSize(), 60);
+
+    if (!flota.timer) {
+      flota.timer = setInterval(() => {
+        const el = $('monitoreo-admin-mapa');
+        if (el && el.offsetParent !== null) cargarFlota(false);
+      }, POLL_MS);
+    }
+  }
+
+  function enfocarFlota(mapKey) {
+    if (!flota.map) return;
+    const m = flota.markers.get(mapKey);
+    if (m) {
+      flota.map.setView(m.getLatLng(), 14, { animate: true });
+      m.openPopup();
+    }
+  }
+
   function suscribirRealtime() {
     if (shared.channel) return;
     shared.channel = supabaseClient
@@ -276,6 +453,7 @@
           if (!previa || new Date(f.created_at) >= new Date(previa.created_at)) shared.ultimas.set(f.unidad_id, f);
           adminTracker.onRealtimeInsert(f);
           pasajeroTracker.onRealtimeInsert(f);
+          if (flota.iniciado) actualizarMarcadoresFlota(false);
         })
       .subscribe();
   }
@@ -283,5 +461,7 @@
   window.rastreo = {
     abrir: () => adminTracker.abrir(),
     abrirPasajero: () => pasajeroTracker.abrir(),
+    abrirFlota,
+    enfocarFlota,
   };
 })();

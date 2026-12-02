@@ -7825,49 +7825,61 @@ async handleConductorSubmit(e) {
         if (target) {
             target.classList.add('active');
         }
+        if (tabName === 'admin-tab' && window.rastreo && typeof window.rastreo.abrirFlota === 'function') {
+            window.rastreo.abrirFlota();
+        }
         if (tabName === 'pasajero-tab' && window.rastreo && typeof window.rastreo.abrirPasajero === 'function') {
             window.rastreo.abrirPasajero();
         }
     }
 
-    renderMonitoreoTable() {
+    renderMonitoreoTable(unidadesReales = []) {
         const tbody = document.getElementById('monitoreo-table-body');
         if (!tbody) return;
 
-        // Datos basados exactamente en la interfaz de referencia (imagen)
-        const unidades = [
+        const filasReales = (unidadesReales || []).map(u => ({
+            salida: 'En vivo',
+            unidad: u.unidad,
+            conductor: 'GPS Real',
+            estado: u.enLinea ? 'En camino (GPS)' : `Sin señal (${u.senalTexto})`,
+            estadoClass: u.enLinea ? 'badge-en-camino' : 'badge-cancelado',
+            velocidad: u.velocidad,
+            tieneUbicacion: true,
+            mapKey: u.mapKey,
+            esReal: true
+        }));
+
+        // Unidades simuladas en ruta local Oaxaca -> San Pablo Huixtepec
+        const simuladas = [
             {
                 salida: '08:00 AM',
                 unidad: 'HLCN-07',
                 conductor: 'J. Cruz',
-                estado: 'En camino',
+                estado: 'En camino (Sim.)',
                 estadoClass: 'badge-en-camino',
-                velocidad: '82 km/h',
+                velocidad: '68 km/h',
                 tieneUbicacion: true,
-                posX: 220,
-                posY: 190
+                mapKey: 'sim-HLCN-07'
             },
             {
                 salida: '10:30 AM',
                 unidad: 'HLCN-03',
                 conductor: 'L. García',
-                estado: 'En terminal',
+                estado: 'En terminal (Sim.)',
                 estadoClass: 'badge-en-terminal',
                 velocidad: '0 km/h',
                 tieneUbicacion: true,
-                posX: 65,
-                posY: 275
+                mapKey: 'sim-HLCN-03'
             },
             {
                 salida: '12:00 PM',
                 unidad: 'HLCN-11',
                 conductor: 'M. Sánchez',
-                estado: 'Retraso 25 min',
+                estado: 'Retraso 15 min (Sim.)',
                 estadoClass: 'badge-retraso',
-                velocidad: '54 km/h',
+                velocidad: '42 km/h',
                 tieneUbicacion: true,
-                posX: 300,
-                posY: 120
+                mapKey: 'sim-HLCN-11'
             },
             {
                 salida: '02:00 PM',
@@ -7877,10 +7889,11 @@ async handleConductorSubmit(e) {
                 estadoClass: 'badge-cancelado',
                 velocidad: '—',
                 tieneUbicacion: false,
-                posX: null,
-                posY: null
+                mapKey: null
             }
         ];
+
+        const unidades = [...filasReales, ...simuladas];
 
         tbody.innerHTML = unidades.map(u => `
             <tr>
@@ -7891,7 +7904,7 @@ async handleConductorSubmit(e) {
                 <td>${u.velocidad}</td>
                 <td>
                     ${u.tieneUbicacion 
-                        ? `<button class="btn-ver-mapa" onclick="app.enfocarUnidadEnMapa('${u.unidad}', ${u.posX}, ${u.posY})">Ver mapa</button>` 
+                        ? `<button class="btn-ver-mapa" onclick="window.rastreo && window.rastreo.enfocarFlota('${u.mapKey}')">Ver mapa</button>` 
                         : `<button class="btn-sin-ubicacion" disabled>Sin ubicación</button>`}
                 </td>
             </tr>
@@ -7958,10 +7971,11 @@ async handleConductorSubmit(e) {
     }
 
     actualizarTelemetriaGPS() {
-        // Simular pequeñas variaciones de velocidad recibidas del GPS
-        const randomVel = Math.floor(78 + Math.random() * 10);
+        // Simular pequeñas variaciones de velocidad únicamente si no hay filas reales GPS
+        const randomVel = Math.floor(62 + Math.random() * 10);
+        const firstRowConductor = document.querySelector('#monitoreo-table-body tr:first-child td:nth-child(3)');
         const velEl = document.querySelector('#monitoreo-table-body tr:first-child td:nth-child(5)');
-        if (velEl) {
+        if (velEl && firstRowConductor && firstRowConductor.textContent !== 'GPS Real') {
             velEl.textContent = `${randomVel} km/h`;
         }
         const pasVelEl = document.getElementById('pasajero-velocidad');

@@ -1077,7 +1077,7 @@
                 <!-- ADMIN MONITOREO TAB -->
                 <div id="monitoreo-admin-tab" class="monitoreo-tab-content active">
                     <div class="monitoreo-subtitle">
-                        <span id="monitoreo-ruta-label">Ruta Oaxaca → Ciudad de México</span>
+                        <span id="monitoreo-ruta-label">Ruta Oaxaca → San Pablo Huixtepec</span>
                         <span class="monitoreo-actualizado" id="monitoreo-timer">· Actualizado hace 0 s</span>
                     </div>
 
@@ -1103,40 +1103,18 @@
                             </div>
                         </div>
 
-                        <!-- MAPA VISUAL -->
+                        <!-- MAPA VISUAL REAL (OAXACA -> SAN PABLO HUIXTEPEC) -->
                         <div class="monitoreo-mapa-section">
-                            <div class="monitoreo-mapa-container">
-                                <svg viewBox="0 0 400 350" class="monitoreo-mapa-svg">
-                                    <!-- Ruta punteada de fondo -->
-                                    <path d="M60 280 Q120 240 180 210 Q240 180 280 140 Q320 100 360 60" 
-                                          stroke="#CBD5E1" stroke-width="3" fill="none" stroke-dasharray="8,6"/>
-                                    <!-- Ruta principal -->
-                                    <path d="M60 280 Q120 240 180 210 Q240 180 280 140 Q320 100 360 60" 
-                                          stroke="#2B3B70" stroke-width="4" fill="none" id="monitoreo-ruta-path"/>
-                                    
-                                    <!-- Puntos de las unidades (se actualizan dinámicamente) -->
-                                    <g id="monitoreo-bus-markers">
-                                        <!-- Bus HLCN-07: En camino (~60% del recorrido) -->
-                                        <circle cx="220" cy="190" r="18" fill="#2B3B70" class="bus-marker-circle"/>
-                                        <text x="220" y="195" text-anchor="middle" fill="white" font-size="11" font-weight="700">07</text>
-                                        
-                                        <!-- Bus HLCN-11: Retraso (~75% del recorrido) -->
-                                        <circle cx="300" cy="120" r="18" fill="#F59E0B" class="bus-marker-circle"/>
-                                        <text x="300" y="125" text-anchor="middle" fill="white" font-size="11" font-weight="700">11</text>
-                                    </g>
-                                    
-                                    <!-- Etiquetas de ciudades -->
-                                    <text x="60" y="310" text-anchor="middle" fill="#2B3B70" font-size="14" font-weight="700">Oaxaca</text>
-                                    <text x="370" y="40" text-anchor="end" fill="#2B3B70" font-size="14" font-weight="700">CDMX</text>
-                                    
-                                    <!-- Punto de destino -->
-                                    <circle cx="370" cy="50" r="6" fill="#2B3B70"/>
-                                    <!-- Punto de origen -->
-                                    <circle cx="55" cy="285" r="6" fill="#2B3B70"/>
-                                </svg>
+                            <div class="monitoreo-mapa-container" style="padding: 16px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                                    <strong style="color: var(--primary); font-size: 14px;">Mapa en vivo: Oaxaca → San Pablo Huixtepec</strong>
+                                    <span id="monitoreo-admin-gps-badge" style="font-size: 12px; color: var(--text-gray, #64748b);">Conectando GPS...</span>
+                                </div>
+                                <div id="monitoreo-admin-mapa" style="height: 360px; width: 100%; border-radius: 12px; border: 1px solid var(--border, #e2e8f0); z-index: 0;"></div>
                                 <!-- Leyenda -->
-                                <div class="monitoreo-mapa-leyenda">
-                                    <span class="leyenda-item"><span class="leyenda-dot" style="background:#28C76F;"></span> En camino</span>
+                                <div class="monitoreo-mapa-leyenda" style="margin-top: 10px;">
+                                    <span class="leyenda-item"><span class="leyenda-dot" style="background:#28C76F;"></span> En camino / GPS en vivo</span>
+                                    <span class="leyenda-item"><span class="leyenda-dot" style="background:#2B3B70;"></span> En terminal</span>
                                     <span class="leyenda-item"><span class="leyenda-dot" style="background:#F59E0B;"></span> Retraso</span>
                                 </div>
                             </div>
