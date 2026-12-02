@@ -6144,23 +6144,35 @@ async handleConductorSubmit(e) {
         }
 
         // ── 2. Ask for destination email ─────────────────────────────────────
-        const promptMsg = en
-            ? 'Enter the email address to send your ticket PDF:'
-            : 'Ingresa el correo electrónico al que enviaremos el PDF del boleto:';
-        const emailTarget = prompt(promptMsg, defaultEmail);
-        if (emailTarget === null) return;
+        const { value: emailTarget, isConfirmed } = await Swal.fire({
+            title: en ? 'Send Ticket by Email' : 'Enviar Boleto por Correo',
+            text: en
+                ? 'Enter the email address to send your ticket PDF:'
+                : 'Ingresa el correo electrónico al que enviaremos el PDF del boleto:',
+            input: 'email',
+            inputValue: defaultEmail,
+            inputPlaceholder: en ? 'e.g. name@example.com' : 'Ej. correo@ejemplo.com',
+            showCancelButton: true,
+            confirmButtonText: en ? 'Send' : 'Enviar',
+            cancelButtonText: en ? 'Cancel' : 'Cancelar',
+            confirmButtonColor: '#2B3B70',
+            cancelButtonColor: '#64748B',
+            inputValidator: (value) => {
+                const v = (value || '').trim();
+                if (!v || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+                    return en ? 'Please enter a valid email address.' : 'Ingresa un correo electrónico válido.';
+                }
+                return null;
+            }
+        });
+        if (!isConfirmed || !emailTarget) return;
 
         const emailClean = emailTarget.trim().toLowerCase();
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailClean || !emailRegex.test(emailClean)) {
-            alert(en ? 'Invalid email address.' : 'Correo electrónico inválido.');
-            return;
-        }
 
         // ── 3. Find ticket element & collect data ────────────────────────────
         const ticketElement = document.getElementById('tickets-confirmation-wrapper') || document.querySelector('.ticket-container');
         if (!ticketElement) {
-            alert(en ? 'Error: ticket not found on page.' : 'Error: no se encontró el boleto en pantalla.');
+            Swal.fire({ icon: 'error', title: 'Error', text: en ? 'Error: ticket not found on page.' : 'Error: no se encontró el boleto en pantalla.', confirmButtonColor: '#2B3B70' });
             return;
         }
 
@@ -6197,7 +6209,7 @@ async handleConductorSubmit(e) {
 
         // ── 4. Generate PDF as base64 ────────────────────────────────────────
         if (typeof html2pdf === 'undefined') {
-            alert(en ? 'PDF library not loaded.' : 'Librería de PDF no disponible.');
+            Swal.fire({ icon: 'error', title: 'Error', text: en ? 'PDF library not loaded.' : 'Librería de PDF no disponible.', confirmButtonColor: '#2B3B70' });
             if (actions) actions.style.display = 'block';
             return;
         }
