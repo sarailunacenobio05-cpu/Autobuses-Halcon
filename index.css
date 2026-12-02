@@ -2692,3 +2692,125 @@ input[type="radio"]:checked + .radio-custom::after {
         margin: 0 !important;
     }
 }
+
+/* ========================================================
+   MEJORAS GENERALES RESPONSIVE PARA TELÉFONOS
+   ======================================================== */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.view {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+@media (max-width: 768px) {
+    .container {
+        padding-left: 14px;
+        padding-right: 14px;
+        box-sizing: border-box;
+    }
+
+    .search-widget-wrapper {
+        margin: 16px auto 32px;
+        padding: 0 12px;
+        box-sizing: border-box;
+    }
+
+    .trip-type-selector {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .view-header {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 10px;
+    }
+
+    .results-table-container,
+    .admin-table-container,
+    .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .admin-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .admin-tab-btn,
+    .monitoreo-tab {
+        flex: 1 1 auto;
+        text-align: center;
+        font-size: 13px;
+        padding: 8px 10px;
+    }
+
+    #monitoreo-admin-mapa,
+    #monitoreo-pasajero-mapa,
+    #rastreo-mapa {
+        height: 270px !important;
+    }
+
+    .cobertura-zonas {
+        grid-template-columns: 1fr !important;
+    }
+
+    .auth-container,
+    .login-box {
+        width: 100%;
+        max-width: 100%;
+        padding: 20px 16px;
+        box-sizing: border-box;
+    }
+
+    .form-row,
+    .modal-form-grid {
+        grid-template-columns: 1fr !important;
+        flex-direction: column;
+    }
+
+    .payment-methods,
+    .trip-summary {
+        padding: 18px 14px;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="tel"],
+    input[type="number"],
+    input[type="date"],
+    input[type="time"],
+    select,
+    textarea {
+        font-size: 16px;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+}
+
+@media (max-width: 480px) {
+    .seat {
+        width: 36px;
+        height: 36px;
+        font-size: 12px;
+    }
+
+    .pasajero-tracking-info {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .monitoreo-mapa-leyenda {
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: flex-start;
+    }
+}
