@@ -5721,10 +5721,20 @@ procesarYRenderizarViajes(data) {
         toolbar.className = 'admin-table-toolbar';
         toolbar.setAttribute('data-for', idTbody);
 
+        const placeholders = {
+            'socios-table-body': 'Buscar socio por ID o nombre...',
+            'unidades-table-body': 'Buscar unidad por No. Eco, placa, servicio o socio...',
+            'conductores-table-body': 'Buscar conductor por ID, nombre o licencia...',
+            'viajes-table-body': 'Buscar viaje por ruta, fecha, servicio o estado...',
+            'usuarios-table-body': 'Buscar usuario por nombre, correo o rol...',
+            'quejas-table-body': 'Buscar reporte por usuario, tipo o estado...',
+            'cancelaciones-table-body': 'Buscar cancelación por boleto, pasajero o ruta...'
+        };
+
         const searchInput = document.createElement('input');
         searchInput.type = 'search';
         searchInput.className = 'admin-table-search';
-        searchInput.placeholder = 'Buscar por nombre, ID, placa, licencia...';
+        searchInput.placeholder = placeholders[idTbody] || 'Buscar en esta tabla...';
         searchInput.addEventListener('input', (e) => {
             state.query = e.target.value;
             state.page = 1;
