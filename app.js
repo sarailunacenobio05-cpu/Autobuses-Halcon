@@ -2681,7 +2681,7 @@ class AppState {
                 notice = document.createElement('div');
                 notice.id = 'discount-payment-notice';
                 notice.style.color = '#ef4444';
-                notice.style.fontSize = '12px';
+                notice.style.fontSize = '13.5px';
                 notice.style.marginTop = '8px';
                 notice.style.fontWeight = '600';
                 notice.textContent = en 
@@ -3874,8 +3874,8 @@ procesarYRenderizarViajes(data) {
         }
         document.querySelectorAll('#trips-view thead th').forEach((th, idx) => {
             const headers = lang === 'en'
-                ? ['Route', 'Passenger', 'Date', 'Seat(s)', 'Status', 'Action']
-                : ['Ruta', 'Pasajero', 'Fecha', 'Asiento(s)', 'Estado', 'Acción'];
+                ? ['Route', 'Passenger', 'Date', 'Seat(s)', 'Status', 'Actions']
+                : ['Ruta', 'Pasajero', 'Fecha', 'Asiento(s)', 'Estado', 'Acciones'];
             if (headers[idx] !== undefined) th.textContent = headers[idx];
         });
 
@@ -5239,6 +5239,7 @@ procesarYRenderizarViajes(data) {
             `;
             tbody.appendChild(tr);
         });
+        this.applyAdminTableControls('quejas-table-body');
     }
 
     renderTablaCancelaciones(cancelaciones) {
@@ -5278,6 +5279,7 @@ procesarYRenderizarViajes(data) {
             `;
             tbody.appendChild(tr);
         });
+        this.applyAdminTableControls('cancelaciones-table-body');
     }
 
 
@@ -5613,6 +5615,7 @@ procesarYRenderizarViajes(data) {
             `;
             tbody.appendChild(tr);
         });
+        this.applyAdminTableControls('viajes-table-body');
     }
 
 
@@ -5695,6 +5698,130 @@ procesarYRenderizarViajes(data) {
         tr.innerHTML = htmlContenido;
         tbody.appendChild(tr);
     });
+    this.applyAdminTableControls(idTbody);
+ }
+
+ applyAdminTableControls(idTbody) {
+    const tbody = document.getElementById(idTbody);
+    if (!tbody) return;
+    const container = tbody.closest('.results-table-container');
+    if (!container || !container.parentElement) return;
+
+    if (!this._adminTableState) this._adminTableState = {};
+    if (!this._adminTableState[idTbody]) {
+        this._adminTableState[idTbody] = { page: 1, query: '', pageSize: 8 };
+    }
+    const state = this._adminTableState[idTbody];
+    const normalize = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    // Crear barra de búsqueda una sola vez encima de la tabla
+    let toolbar = container.parentElement.querySelector(`.admin-table-toolbar[data-for="${idTbody}"]`);
+    if (!toolbar) {
+        toolbar = document.createElement('div');
+        toolbar.className = 'admin-table-toolbar';
+        toolbar.setAttribute('data-for', idTbody);
+
+        const searchInput = document.createElement('input');
+        searchInput.type = 'search';
+        searchInput.className = 'admin-table-search';
+        searchInput.placeholder = 'Buscar por nombre, ID, placa, licencia...';
+        searchInput.addEventListener('input', (e) => {
+            state.query = e.target.value;
+            state.page = 1;
+            this.applyAdminTableControls(idTbody);
+        });
+
+        const countSpan = document.createElement('span');
+        countSpan.className = 'admin-table-count';
+
+        toolbar.append(searchInput, countSpan);
+        container.parentElement.insertBefore(toolbar, container);
+    }
+
+    // Crear barra de paginación una sola vez debajo de la tabla
+    let pagination = container.parentElement.querySelector(`.admin-table-pagination[data-for="${idTbody}"]`);
+    if (!pagination) {
+        pagination = document.createElement('div');
+        pagination.className = 'admin-table-pagination';
+        pagination.setAttribute('data-for', idTbody);
+        container.insertAdjacentElement('afterend', pagination);
+    }
+
+    const allRows = Array.from(tbody.querySelectorAll('tr'));
+    const dataRows = allRows.filter(tr => !tr.querySelector('td[colspan]'));
+    const emptyRows = allRows.filter(tr => tr.querySelector('td[colspan]'));
+
+    // Si solo hay fila vacía de "No hay registros", ocultar paginación
+    if (dataRows.length === 0) {
+        emptyRows.forEach(tr => { tr.style.display = ''; });
+        const countEl = toolbar.querySelector('.admin-table-count');
+        if (countEl) countEl.textContent = '0 registros';
+        pagination.innerHTML = '';
+        pagination.style.display = 'none';
+        return;
+    }
+    emptyRows.forEach(tr => { tr.style.display = 'none'; });
+
+    const q = normalize(state.query.trim());
+    const matched = dataRows.filter(tr => !q || normalize(tr.textContent).includes(q));
+
+    const totalPages = Math.max(1, Math.ceil(matched.length / state.pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    const startIdx = (state.page - 1) * state.pageSize;
+    const endIdx = startIdx + state.pageSize;
+
+    dataRows.forEach(tr => { tr.style.display = 'none'; });
+    matched.slice(startIdx, endIdx).forEach(tr => { tr.style.display = ''; });
+
+    // Fila temporal si la búsqueda no tuvo coincidencias
+    let noMatchRow = tbody.querySelector('tr.admin-no-match-row');
+    if (matched.length === 0) {
+        if (!noMatchRow) {
+            const colCount = container.querySelectorAll('thead th').length || 6;
+            noMatchRow = document.createElement('tr');
+            noMatchRow.className = 'admin-no-match-row';
+            noMatchRow.innerHTML = `<td colspan="${colCount}" style="text-align:center; color: var(--gray-dark); padding: 1.5rem;">No se encontraron coincidencias para "${state.query}".</td>`;
+            tbody.appendChild(noMatchRow);
+        }
+    } else if (noMatchRow) {
+        noMatchRow.remove();
+    }
+
+    const countEl = toolbar.querySelector('.admin-table-count');
+    if (countEl) {
+        countEl.textContent = q
+            ? `${matched.length} de ${dataRows.length} registros`
+            : `${dataRows.length} registros`;
+    }
+
+    if (matched.length <= state.pageSize) {
+        pagination.style.display = 'none';
+        pagination.innerHTML = '';
+        return;
+    }
+
+    pagination.style.display = 'flex';
+    pagination.innerHTML = '';
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'admin-page-btn';
+    prevBtn.textContent = '← Anterior';
+    prevBtn.disabled = state.page <= 1;
+    prevBtn.onclick = () => { state.page--; this.applyAdminTableControls(idTbody); };
+
+    const infoSpan = document.createElement('span');
+    infoSpan.className = 'admin-page-info';
+    infoSpan.textContent = `Página ${state.page} de ${totalPages}`;
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'admin-page-btn';
+    nextBtn.textContent = 'Siguiente →';
+    nextBtn.disabled = state.page >= totalPages;
+    nextBtn.onclick = () => { state.page++; this.applyAdminTableControls(idTbody); };
+
+    pagination.append(prevBtn, infoSpan, nextBtn);
  }
 
  verificarLicenciasPorVencer(conductores) {
@@ -8559,6 +8686,7 @@ async handleConductorSubmit(e) {
             `;
             tbody.appendChild(tr);
         });
+        this.applyAdminTableControls('usuarios-table-body');
     }
 
     async openUsuarioModal(mode, id = null) {

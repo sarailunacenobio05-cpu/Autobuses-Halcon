@@ -201,7 +201,7 @@
                                 <th>Tipo de Servicio</th>
                                 <th>Estado</th>
                                 <th id="th-price">Precio (MXN)</th>
-                                <th>Acción</th>
+                                <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="results-table-body">
@@ -522,7 +522,7 @@
                     </div>
                     
                     <div class="input-group-auth mt-3">
-                        <label>Descripción del incidente</label>
+                        <label>Descripción del incidente *</label>
                         <textarea id="queja-descripcion" placeholder="Ej. El aire acondicionado no funcionaba en el asiento 12..." style="width: 100%; padding: 0.8rem; border: 1px solid var(--gray-medium); border-radius: 8px; font-family: inherit; min-height: 100px; resize: vertical;"></textarea>
                     </div>
                     
@@ -548,7 +548,7 @@
                     <h2 class="view-title" style="margin: 0;">Mis Viajes</h2>
                 </div>
 
-                <div class="cancel-policy-banner" style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #1E40AF; font-size: 13.5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                <div class="cancel-policy-banner" style="background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #1E40AF; font-size: 15.5px; line-height: 1.55; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                     <div>
                         <strong>Política de Cancelación:</strong> Las cancelaciones de boletos deben realizarse con un <strong>mínimo de 2 horas de anticipación</strong> a la salida del autobús. Pasado ese tiempo, el botón de cancelación quedará inhabilitado.
@@ -571,7 +571,7 @@
                                     <th>Fecha</th>
                                     <th>Asiento(s)</th>
                                     <th>Estado</th>
-                                    <th>Acción</th>
+                                    <th>Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="trips-activos-body">
@@ -592,7 +592,7 @@
                                     <th>Fecha</th>
                                     <th>Asiento(s)</th>
                                     <th>Estado</th>
-                                    <th>Acción</th>
+                                    <th>Acciones</th>
                                 </tr>
                             </thead>
                             <tbody id="trips-pasados-body">
@@ -618,11 +618,11 @@
                 <!-- Formulario Iniciar Sesión -->
                 <div class="login-box" id="login-form">
                     <div class="input-group-auth">
-                        <label>Correo Electrónico</label>
+                        <label>Correo Electrónico *</label>
                         <input type="email" id="login-email" placeholder="Ej. correo@ejemplo.com">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Contraseña</label>
+                        <label>Contraseña *</label>
                         <div class="password-wrapper">
                             <input type="password" id="login-password" placeholder="••••••••">
                             <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('login-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -640,18 +640,18 @@
                     <p class="text-gray mb-3" style="font-size: 0.88rem;">Ingresa tu correo registrado para recibir un código temporal y restablecer tu contraseña.</p>
                     <div id="recover-step-1">
                         <div class="input-group-auth">
-                            <label>Correo Electrónico Registrado</label>
+                            <label>Correo Electrónico Registrado *</label>
                             <input type="email" id="recover-email" placeholder="Ej. correo@ejemplo.com">
                         </div>
                         <button class="btn-primary full-width mt-4" onclick="app.enviarCodigoRecuperacion()">Enviar código de recuperación</button>
                     </div>
                     <div id="recover-step-2" style="display: none;">
                         <div class="input-group-auth">
-                            <label>Código de Verificación (6 dígitos)</label>
+                            <label>Código de Verificación (6 dígitos) *</label>
                             <input type="text" id="recover-code" maxlength="6" placeholder="Ej. 482910">
                         </div>
                         <div class="input-group-auth mt-3">
-                            <label>Nueva Contraseña</label>
+                            <label>Nueva Contraseña *</label>
                             <div class="password-wrapper">
                                 <input type="password" id="recover-new-password" placeholder="Mín. 8 caracteres, mayús., minús., número y símbolo">
                                 <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-new-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -659,7 +659,7 @@
                             <small style="display:block; margin-top:4px; color:#64748b; font-size:0.78rem;">Mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo.</small>
                         </div>
                         <div class="input-group-auth mt-3">
-                            <label>Confirmar Nueva Contraseña</label>
+                            <label>Confirmar Nueva Contraseña *</label>
                             <div class="password-wrapper">
                                 <input type="password" id="recover-confirm-password" placeholder="Repite tu contraseña">
                                 <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-confirm-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -675,11 +675,11 @@
                 <!-- Formulario Registro de Usuario -->
                 <div class="login-box" id="register-form" style="display: none;">
                     <div class="input-group-auth">
-                        <label>Nombre Completo</label>
+                        <label>Nombre Completo *</label>
                         <input type="text" id="reg-name" placeholder="Ej. Juan Pérez">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Correo Electrónico</label>
+                        <label>Correo Electrónico *</label>
                         <input type="email" id="reg-email" placeholder="Ej. correo@ejemplo.com">
                     </div>
                     <div class="input-group-auth mt-3">
@@ -687,11 +687,11 @@
                         <input type="tel" id="reg-phone" placeholder="Ej. 5512345678">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Fecha de Nacimiento</label>
+                        <label>Fecha de Nacimiento *</label>
                         <input type="date" id="reg-birthdate" min="1901-01-01">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Contraseña</label>
+                        <label>Contraseña *</label>
                         <div class="password-wrapper">
                             <input type="password" id="reg-password" placeholder="Crea una contraseña segura">
                             <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('reg-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -729,7 +729,7 @@
                             <input type="tel" id="perfil-telefono" maxlength="10" placeholder="Ej. 5512345678">
                         </div>
                         <div class="input-group-auth mt-3">
-                            <label>Fecha de Nacimiento</label>
+                            <label>Fecha de Nacimiento *</label>
                             <input type="date" id="perfil-fecha-nacimiento" min="1901-01-01">
                         </div>
                         <div class="input-group-auth mt-3">
@@ -1324,7 +1324,7 @@
                         <small id="socio-id-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: block;">Generado automáticamente</small>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Nombre(s)</label>
+                        <label>Nombre(s) *</label>
                         <input type="text" id="socio-nombre" required placeholder="Ej. Roberto" oninput="app.actualizarIdSocioAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
@@ -1336,11 +1336,11 @@
                         <input type="text" id="socio-apellidoM" placeholder="Ej. López">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Concesiones</label>
+                        <label>Concesiones *</label>
                         <input type="number" id="socio-concesiones" required min="0" placeholder="Ej. 3">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Participación (%)</label>
+                        <label>Participación (%) *</label>
                         <input type="number" id="socio-participacion" required min="0" max="100" step="0.1" placeholder="Ej. 25.5">
                     </div>
                     <div style="display: flex; gap: 10px; margin-top: 24px;">
@@ -1362,33 +1362,33 @@
                     <input type="hidden" id="unidad-mode" value="add">
                     <input type="hidden" id="original-eco" value="">
                     <div class="input-group-auth">
-                        <label>No. Eco</label>
+                        <label>No. Eco *</label>
                         <input type="text" id="unidad-eco" required placeholder="Ej. ECO-103">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Placa</label>
+                        <label>Placa *</label>
                         <input type="text" id="unidad-placa" required placeholder="Ej. AAA-123">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Capacidad</label>
+                        <label>Capacidad *</label>
                         <input type="number" id="unidad-capacidad" required min="1" placeholder="Ej. 40">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Servicio</label>
+                        <label>Servicio *</label>
                         <select id="unidad-servicio" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="Local">Local</option>
                             <option value="División México">División México</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Estado</label>
+                        <label>Estado *</label>
                         <select id="unidad-estado" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="Activo">Activo</option>
                             <option value="En Mantenimiento">En Mantenimiento</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Socio ID</label>
+                        <label>Socio ID *</label>
                         <input type="number" id="unidad-socio-id" required placeholder="Ej. 1">
                     </div>
                     <div style="display: flex; gap: 10px; margin-top: 24px;">
@@ -1410,50 +1410,50 @@
                     <input type="hidden" id="viaje-mode" value="add">
                     <input type="hidden" id="viaje-id" value="">
                     <div class="input-group-auth">
-                        <label>Ruta</label>
+                        <label>Ruta *</label>
                         <select id="viaje-ruta-id" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="" disabled selected>Selecciona una ruta</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Unidad (Autobús)</label>
+                        <label>Unidad (Autobús) *</label>
                         <select id="viaje-unidad-id" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="" disabled selected>Selecciona una unidad</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Conductor</label>
+                        <label>Conductor *</label>
                         <select id="viaje-conductor-id" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="" disabled selected>Selecciona un conductor</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Fecha de Salida</label>
+                        <label>Fecha de Salida *</label>
                         <input type="date" id="viaje-fecha" required>
                     </div>
                     <div style="display: flex; gap: 10px;" class="mt-3">
                         <div class="input-group-auth" style="flex: 1;">
-                            <label>Hora de Salida</label>
+                            <label>Hora de Salida *</label>
                             <input type="time" id="viaje-hora-salida" required>
                         </div>
                         <div class="input-group-auth" style="flex: 1;">
-                            <label>Hora de Llegada</label>
+                            <label>Hora de Llegada *</label>
                             <input type="time" id="viaje-hora-llegada" required>
                         </div>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Tipo de Servicio</label>
+                        <label>Tipo de Servicio *</label>
                         <select id="viaje-servicio" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;" onchange="app.onViajeServicioChange(this.value)">
                             <option value="Local">Local</option>
                             <option value="División México">División México</option>
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Precio ($)</label>
+                        <label>Precio ($) *</label>
                         <input type="number" id="viaje-precio" required min="0" step="0.01" placeholder="Ej. 450.00">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Estado</label>
+                        <label>Estado *</label>
                         <select id="viaje-estado" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="Disponible">Disponible</option>
                             <option value="Completo">Completo</option>
@@ -1461,7 +1461,7 @@
                         </select>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Capacidad (asientos)</label>
+                        <label>Capacidad (asientos) *</label>
                         <input type="number" id="viaje-capacidad" required min="1" placeholder="Ej. 40" value="40">
                     </div>
                     <div style="display: flex; gap: 10px; margin-top: 24px;">
@@ -1532,7 +1532,7 @@
                         <small id="conductor-id-help" style="color: #64748B; font-size: 11px; margin-top: 4px; display: block;">Generado automáticamente</small>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Nombre(s)</label>
+                        <label>Nombre(s) *</label>
                         <input type="text" id="conductor-nombre" required placeholder="Ej. Carlos" oninput="app.actualizarIdConductorAutomatico()">
                     </div>
                     <div class="input-group-auth mt-3">
@@ -1544,15 +1544,15 @@
                         <input type="text" id="conductor-apellidoM" placeholder="Ej. Torres">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Licencia</label>
+                        <label>Licencia *</label>
                         <input type="text" id="conductor-licencia" required placeholder="Ej. LIC-12345">
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Vencimiento de Licencia</label>
+                        <label>Vencimiento de Licencia *</label>
                         <input type="date" id="conductor-vencimiento" required>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Estado</label>
+                        <label>Estado *</label>
                         <select id="conductor-estado" required style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; width: 100%; outline: none; font-size: 14px; color: var(--text-main); font-weight: 600;">
                             <option value="Activo">Activo</option>
                             <option value="Inactivo">Inactivo</option>

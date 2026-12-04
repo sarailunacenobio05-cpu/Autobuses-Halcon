@@ -974,13 +974,13 @@ input[type="radio"]:checked + .radio-custom::after {
 }
 
 .checkout-cancellation-policy .policy-icon {
-    font-size: 18px;
-    line-height: 1;
+    font-size: 20px;
+    line-height: 1.2;
 }
 
 .checkout-cancellation-policy .policy-text {
-    font-size: 12px;
-    line-height: 1.45;
+    font-size: 14.5px;
+    line-height: 1.55;
     color: #1e3a8a;
 }
 
@@ -2580,22 +2580,22 @@ input[type="radio"]:checked + .radio-custom::after {
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    padding: 12px 16px;
+    padding: 14px 18px;
     border-radius: 8px;
     background: #EFF6FF;
     border: 1px solid #BFDBFE;
     color: #1E40AF;
-    font-size: 13.5px;
-    line-height: 1.45;
+    font-size: 15.5px;
+    line-height: 1.55;
     box-sizing: border-box;
 }
 
 @media (max-width: 768px) {
     /* Banner de cancelación adaptable */
     .cancel-policy-banner {
-        padding: 12px 14px;
-        font-size: 13px;
-        line-height: 1.4;
+        padding: 14px 16px;
+        font-size: 14.5px;
+        line-height: 1.5;
     }
 
     /* Modal de Cobro y Modales Admin en móvil */
@@ -2676,8 +2676,8 @@ input[type="radio"]:checked + .radio-custom::after {
     .cancel-policy-banner {
         flex-direction: column;
         gap: 8px;
-        font-size: 12px;
-        padding: 10px;
+        font-size: 14px;
+        padding: 12px 14px;
     }
     .cancel-policy-banner span {
         font-size: 1.1rem !important;
@@ -2813,4 +2813,79 @@ html, body {
         gap: 10px;
         justify-content: flex-start;
     }
+}
+
+/* ========================================================
+   BÚSQUEDA Y PAGINACIÓN EN TABLAS DE ADMINISTRACIÓN
+   ======================================================== */
+.admin-table-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.admin-table-search {
+    flex: 1;
+    min-width: 220px;
+    max-width: 380px;
+    padding: 9px 14px;
+    border: 1px solid var(--border, #cbd5e1);
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--text-main, #1e293b);
+    background: #ffffff;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.admin-table-search:focus {
+    border-color: var(--primary, #2B3B70);
+    box-shadow: 0 0 0 3px rgba(43, 59, 112, 0.1);
+}
+
+.admin-table-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-gray, #64748b);
+}
+
+.admin-table-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin-top: 14px;
+    padding: 6px 0;
+}
+
+.admin-page-btn {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border, #cbd5e1);
+    background: #ffffff;
+    color: var(--primary, #2B3B70);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.admin-page-btn:hover:not(:disabled) {
+    background: var(--primary, #2B3B70);
+    color: #ffffff;
+    border-color: var(--primary, #2B3B70);
+}
+
+.admin-page-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.admin-page-info {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-gray, #475569);
 }
