@@ -607,16 +607,51 @@ class AppState {
      const password = passwordInput ? passwordInput.value : '';
  
      const adminEmails = ['admin@halcon.com', 'gerencia@halcon.com', 'sistemas@halcon.com', 'director@halcon.com'];
- 
+     const en = this.currentLang === 'en';
+
      if (email === '' || password === '') {
          Swal.fire({
              icon: 'warning',
-             title: this.currentLang === 'en' ? 'Required Fields' : 'Campos requeridos',
-             text: this.currentLang === 'en' ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.',
+             title: en ? 'Required Fields' : 'Campos requeridos',
+             text: en ? 'Please enter your email and password.' : 'Por favor ingrese su correo electrónico y contraseña.',
              confirmButtonColor: '#2B3B70',
              confirmButtonText: 'Aceptar'
          });
          return;
+     }
+
+     // Control de bloqueo temporal tras 3 intentos fallidos por correo
+     const LOCK_STORAGE_KEY = 'login_intentos_bloqueo';
+     const MAX_INTENTOS = 3;
+     const LOCK_MS = 5 * 60 * 1000; // 5 minutos
+     let lockMap = {};
+     try {
+         lockMap = JSON.parse(localStorage.getItem(LOCK_STORAGE_KEY) || '{}');
+     } catch (e) {
+         lockMap = {};
+     }
+     const entry = lockMap[email] || { count: 0, lockedUntil: 0 };
+     if (entry.lockedUntil && Date.now() < entry.lockedUntil) {
+         const segs = Math.ceil((entry.lockedUntil - Date.now()) / 1000);
+         const mins = Math.floor(segs / 60);
+         const remSegs = segs % 60;
+         const tiempoTxt = mins > 0 ? `${mins} min ${remSegs} s` : `${remSegs} s`;
+         Swal.fire({
+             icon: 'error',
+             title: en ? 'Account Temporarily Locked' : 'Cuenta Bloqueada Temporalmente',
+             text: en
+                 ? `Too many failed login attempts. Please try again in ${tiempoTxt}.`
+                 : `Has superado los ${MAX_INTENTOS} intentos fallidos. Intenta nuevamente en ${tiempoTxt}.`,
+             confirmButtonColor: '#2B3B70',
+             confirmButtonText: 'Aceptar'
+         });
+         return;
+     }
+     if (entry.lockedUntil && Date.now() >= entry.lockedUntil) {
+         entry.count = 0;
+         entry.lockedUntil = 0;
+         delete lockMap[email];
+         localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(lockMap));
      }
  
      // Caso A: Es un Administrador estático
@@ -667,14 +702,42 @@ class AppState {
          console.log("Diagnóstico - Datos:", data, "Error:", error);
  
          if (error || !data || data.length === 0) {
-             Swal.fire({
-                 icon: 'error',
-                 title: this.currentLang === 'en' ? 'Access Denied' : 'Acceso Denegado',
-                 text: this.currentLang === 'en' ? 'Invalid credentials.' : 'Correo o contraseña incorrectos.',
-                 confirmButtonColor: '#2B3B70',
-                 confirmButtonText: 'Aceptar'
-             });
+             entry.count = (entry.count || 0) + 1;
+             if (entry.count >= MAX_INTENTOS) {
+                 entry.lockedUntil = Date.now() + LOCK_MS;
+                 entry.count = 0;
+                 lockMap[email] = entry;
+                 localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(lockMap));
+                 await this.registrarBitacora('BLOQUEO_LOGIN', 'usuarios', `Cuenta bloqueada 5 min tras ${MAX_INTENTOS} intentos fallidos: ${email}`);
+                 Swal.fire({
+                     icon: 'error',
+                     title: en ? 'Account Locked' : 'Cuenta Bloqueada',
+                     text: en
+                         ? `Maximum of ${MAX_INTENTOS} failed attempts reached. Access for this email is locked for 5 minutes.`
+                         : `Se alcanzó el límite de ${MAX_INTENTOS} intentos fallidos. Por seguridad, el acceso para este correo quedó bloqueado durante 5 minutos.`,
+                     confirmButtonColor: '#2B3B70',
+                     confirmButtonText: 'Aceptar'
+                 });
+             } else {
+                 lockMap[email] = entry;
+                 localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(lockMap));
+                 const restantes = MAX_INTENTOS - entry.count;
+                 Swal.fire({
+                     icon: 'error',
+                     title: en ? 'Access Denied' : 'Acceso Denegado',
+                     text: en
+                         ? `Invalid credentials. ${restantes} attempt(s) remaining before temporary lock.`
+                         : `Correo o contraseña incorrectos. Te quedan ${restantes} intento(s) antes del bloqueo temporal.`,
+                     confirmButtonColor: '#2B3B70',
+                     confirmButtonText: 'Aceptar'
+                 });
+             }
          } else {
+             // Limpiar contador de intentos fallidos al iniciar sesión con éxito
+             if (lockMap[email]) {
+                 delete lockMap[email];
+                 localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(lockMap));
+             }
              const usuarioLogueado = data[0];
              if ((usuarioLogueado.rol && usuarioLogueado.rol.startsWith('Inactivo')) || usuarioLogueado.estado === 'Inactivo') {
                  Swal.fire({
