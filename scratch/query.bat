@@ -20,3 +20,4 @@ echo.
 echo === TABLE: viajes ===
 curl.exe -s -H "apikey: sb_publishable_UrNM1q1Q4lIupHSoIrnKBg_tPJzBmPd" "https://agbwxxhhtoalkeinssax.supabase.co/rest/v1/viajes?limit=1"
 echo.
+

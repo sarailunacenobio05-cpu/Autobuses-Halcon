@@ -5,3 +5,4 @@ foreach ($t in $tables) {
     $res = Invoke-Expression $cmd
     Write-Output $res
 }
+

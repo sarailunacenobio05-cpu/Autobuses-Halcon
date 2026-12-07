@@ -495,3 +495,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
 with open(js_path, 'w', encoding='utf-8') as f:
     f.write(new_js)
+
