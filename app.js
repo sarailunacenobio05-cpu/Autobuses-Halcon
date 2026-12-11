@@ -1557,13 +1557,13 @@ class AppState {
             if (!regName || !regEmail || !regPhone || !regBirth || !regPass || !btnReg) return;
 
             const nameVal = regName.value.trim();
-            const nameOk = /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s]{3,}$/.test(nameVal);
-            setHint('err-reg-name', nameVal && !nameOk ? 'Usa solo letras y espacios (mínimo 3 caracteres).' : '');
+            const nameOk = /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s]{3,60}$/.test(nameVal);
+            setHint('err-reg-name', nameVal && !nameOk ? 'Usa solo letras y espacios (3 a 60 caracteres).' : '');
 
             regEmail.disabled = !nameOk;
             const emailVal = regEmail.value.trim();
-            const emailOk = nameOk && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
-            setHint('err-reg-email', !nameOk ? 'Completa primero tu nombre completo.' : (emailVal && !emailOk ? 'Ingresa un correo válido (ej. correo@ejemplo.com).' : ''));
+            const emailOk = nameOk && emailVal.length <= 100 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
+            setHint('err-reg-email', !nameOk ? 'Completa primero tu nombre completo.' : (emailVal && !emailOk ? 'Ingresa un correo válido de máximo 100 caracteres (ej. correo@ejemplo.com).' : ''));
 
             regPhone.disabled = !emailOk;
             if (regPhone.value) regPhone.value = regPhone.value.replace(/\D/g, '').slice(0, 10);
@@ -2525,7 +2525,7 @@ class AppState {
                 <p>${en ? 'This email will be applied to all passengers in this purchase. All tickets and receipts will be sent here.' : 'Este correo se aplicará a todos los pasajeros de esta compra. Aquí se enviarán las confirmaciones y los boletos con código QR.'}</p>
                 <div class="input-group-auth">
                     <label for="pass-shared-email">${en ? 'Email Address *' : 'Correo Electrónico *'}</label>
-                    <input type="email" id="pass-shared-email" placeholder="${en ? 'e.g. name@example.com' : 'Ej. correo@ejemplo.com'}" value="${sharedEmailVal}" required autocomplete="email">
+                    <input type="email" id="pass-shared-email" maxlength="100" placeholder="${en ? 'e.g. name@example.com' : 'Ej. correo@ejemplo.com'}" value="${sharedEmailVal}" required autocomplete="email">
                     <span class="field-error-msg" id="err-shared-email" style="display: none;"></span>
                 </div>
             </div>
@@ -2555,19 +2555,19 @@ class AppState {
                     
                     <div class="input-group-auth">
                         <label for="pass-name-${i}">${en ? 'First Name(s) *' : 'Nombre(s) *'}</label>
-                        <input type="text" id="pass-name-${i}" style="text-transform: capitalize;" placeholder="${en ? 'e.g. John' : 'Ej. Juan Carlos'}" value="${nameVal}" required autocomplete="given-name">
+                        <input type="text" id="pass-name-${i}" maxlength="40" style="text-transform: capitalize;" placeholder="${en ? 'e.g. John' : 'Ej. Juan Carlos'}" value="${nameVal}" required autocomplete="given-name">
                         <span class="field-error-msg" id="err-name-${i}" style="display: none;"></span>
                     </div>
 
                     <div class="input-group-auth mt-3">
                         <label for="pass-apellidoP-${i}">${en ? 'Paternal Surname *' : 'Apellido Paterno *'}</label>
-                        <input type="text" id="pass-apellidoP-${i}" style="text-transform: capitalize;" placeholder="${en ? 'e.g. Smith' : 'Ej. Pérez'}" value="${apellidoPVal}" required autocomplete="family-name">
+                        <input type="text" id="pass-apellidoP-${i}" maxlength="40" style="text-transform: capitalize;" placeholder="${en ? 'e.g. Smith' : 'Ej. Pérez'}" value="${apellidoPVal}" required autocomplete="family-name">
                         <span class="field-error-msg" id="err-apellidoP-${i}" style="display: none;"></span>
                     </div>
 
                     <div class="input-group-auth mt-3">
                         <label for="pass-apellidoM-${i}">${en ? 'Maternal Surname *' : 'Apellido Materno *'}</label>
-                        <input type="text" id="pass-apellidoM-${i}" style="text-transform: capitalize;" placeholder="${en ? 'e.g. Brown' : 'Ej. Gómez'}" value="${apellidoMVal}" required autocomplete="additional-name">
+                        <input type="text" id="pass-apellidoM-${i}" maxlength="40" style="text-transform: capitalize;" placeholder="${en ? 'e.g. Brown' : 'Ej. Gómez'}" value="${apellidoMVal}" required autocomplete="additional-name">
                         <span class="field-error-msg" id="err-apellidoM-${i}" style="display: none;"></span>
                     </div>
 
@@ -8693,6 +8693,9 @@ async handleConductorSubmit(e) {
         if (!password || password.length < 8) {
             missingEs.push('mínimo 8 caracteres');
             missingEn.push('at least 8 characters');
+        } else if (password.length > 32) {
+            missingEs.push('máximo 32 caracteres');
+            missingEn.push('maximum 32 characters');
         }
         if (!/[A-Z]/.test(password || '')) {
             missingEs.push('una letra mayúscula');
