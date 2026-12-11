@@ -558,6 +558,7 @@ class AppState {
                 if (phoneEl) phoneEl.value = '';
                 if (birthdateEl) birthdateEl.value = '';
                 if (passwordEl) passwordEl.value = '';
+                if (typeof this.syncRegisterSequence === 'function') this.syncRegisterSequence();
 
                 // Auto login
                 const usuarioRegistrado = (data && data.length > 0) ? data[0] : null;
@@ -1535,6 +1536,196 @@ class AppState {
 
         this.navigate(initialView);
         this.updatePrices();
+        this.setupSequentialRegisterAndButtonGuards();
+    }
+
+    setupSequentialRegisterAndButtonGuards() {
+        const setHint = (id, msg) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = msg || '';
+        };
+
+        // 1. Validación secuencial y de estructura en Registro (#register-form)
+        const regName = document.getElementById('reg-name');
+        const regEmail = document.getElementById('reg-email');
+        const regPhone = document.getElementById('reg-phone');
+        const regBirth = document.getElementById('reg-birthdate');
+        const regPass = document.getElementById('reg-password');
+        const btnReg = document.getElementById('btn-register');
+
+        const syncRegisterSequence = () => {
+            if (!regName || !regEmail || !regPhone || !regBirth || !regPass || !btnReg) return;
+
+            const nameVal = regName.value.trim();
+            const nameOk = /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s]{3,}$/.test(nameVal);
+            setHint('err-reg-name', nameVal && !nameOk ? 'Usa solo letras y espacios (mínimo 3 caracteres).' : '');
+
+            regEmail.disabled = !nameOk;
+            const emailVal = regEmail.value.trim();
+            const emailOk = nameOk && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
+            setHint('err-reg-email', !nameOk ? 'Completa primero tu nombre completo.' : (emailVal && !emailOk ? 'Ingresa un correo válido (ej. correo@ejemplo.com).' : ''));
+
+            regPhone.disabled = !emailOk;
+            if (regPhone.value) regPhone.value = regPhone.value.replace(/\D/g, '').slice(0, 10);
+            const phoneVal = regPhone.value.trim();
+            const phoneOk = emailOk && /^\d{10}$/.test(phoneVal);
+            setHint('err-reg-phone', !emailOk ? 'Completa primero tu correo electrónico.' : (phoneVal && !phoneOk ? 'Debe tener exactamente 10 dígitos numéricos.' : ''));
+
+            regBirth.disabled = !phoneOk;
+            const birthVal = regBirth.value;
+            let birthOk = false;
+            let birthMsg = '';
+            if (!phoneOk) {
+                birthMsg = 'Completa primero tu teléfono de 10 dígitos.';
+            } else if (birthVal) {
+                const parts = birthVal.split('-');
+                const by = parseInt(parts[0], 10);
+                const bd = new Date(birthVal + 'T00:00:00');
+                const hoy = new Date();
+                hoy.setHours(0, 0, 0, 0);
+                let edad = hoy.getFullYear() - bd.getFullYear();
+                const mDiff = hoy.getMonth() - bd.getMonth();
+                if (mDiff < 0 || (mDiff === 0 && hoy.getDate() < bd.getDate())) edad--;
+                if (isNaN(bd.getTime()) || by <= 1900 || bd >= hoy) {
+                    birthMsg = 'Ingresa una fecha de nacimiento pasada válida (después de 1900).';
+                } else if (edad < 12) {
+                    birthMsg = 'Debes tener al menos 12 años para registrarte.';
+                } else {
+                    birthOk = true;
+                }
+            }
+            setHint('err-reg-birthdate', birthMsg);
+
+            regPass.disabled = !birthOk;
+            const passVal = regPass.value;
+            const passCheck = this.validarContrasenaSegura(passVal);
+            const passOk = birthOk && passCheck.valid;
+            setHint('err-reg-password', !birthOk ? 'Selecciona primero tu fecha de nacimiento.' : (passVal && !passCheck.valid ? `Falta: ${passCheck.missingEs.join(', ')}.` : ''));
+
+            btnReg.disabled = !(nameOk && emailOk && phoneOk && birthOk && passOk);
+        };
+        this.syncRegisterSequence = syncRegisterSequence;
+
+        [regName, regEmail, regPhone, regBirth, regPass].forEach(el => {
+            if (el) {
+                el.addEventListener('input', syncRegisterSequence);
+                el.addEventListener('change', syncRegisterSequence);
+            }
+        });
+        syncRegisterSequence();
+
+        // 2. Habilitar botones únicamente cuando todos los campos obligatorios estén llenos
+        const bindGuard = (inputs, btnOrFn) => {
+            const sync = () => {
+                const btn = typeof btnOrFn === 'function' ? btnOrFn() : btnOrFn;
+                if (!btn) return;
+                const allFilled = inputs.every(el => {
+                    if (!el) return true;
+                    return (el.value || '').trim() !== '';
+                });
+                btn.disabled = !allFilled;
+            };
+            inputs.forEach(el => {
+                if (el) {
+                    el.addEventListener('input', sync);
+                    el.addEventListener('change', sync);
+                }
+            });
+            sync();
+            return sync;
+        };
+
+        // Login
+        bindGuard(
+            [document.getElementById('login-email'), document.getElementById('login-password')],
+            () => document.getElementById('btn-login')
+        );
+
+        // Recuperar contraseña paso 1 y paso 2
+        bindGuard(
+            [document.getElementById('recover-email')],
+            () => document.getElementById('btn-recover-send')
+        );
+        bindGuard(
+            [document.getElementById('recover-code'), document.getElementById('recover-new-password'), document.getElementById('recover-confirm-password')],
+            () => document.getElementById('btn-recover-confirm')
+        );
+
+        // Mi Perfil
+        bindGuard(
+            [document.getElementById('perfil-nombre'), document.getElementById('perfil-fecha-nacimiento')],
+            () => document.querySelector('#perfil-view button[type="submit"]')
+        );
+
+        // Ayuda / Quejas
+        bindGuard(
+            [document.getElementById('queja-descripcion')],
+            () => document.querySelector('#ayuda-view .btn-primary')
+        );
+
+        // Taquilla (Cajero)
+        const syncTaquillaBtn = () => {
+            const btn = document.getElementById('btn-cobrar-taquilla');
+            if (!btn) return;
+            const viaje = document.getElementById('taquilla-viaje-select')?.value || '';
+            const asiento = document.getElementById('taquilla-asiento-select')?.value || '';
+            const nom = (document.getElementById('taquilla-pasajero-nombre')?.value || '').trim();
+            const apP = (document.getElementById('taquilla-pasajero-apP')?.value || '').trim();
+            btn.disabled = !(viaje && asiento && asiento !== '-' && nom && apP);
+        };
+        this.syncTaquillaBtn = syncTaquillaBtn;
+        ['taquilla-viaje-select', 'taquilla-asiento-select', 'taquilla-pasajero-nombre', 'taquilla-pasajero-apP', 'taquilla-pasajero-apM', 'taquilla-pasajero-tel', 'taquilla-pasajero-email']
+            .forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', () => {
+                        if (id === 'taquilla-pasajero-tel') el.value = el.value.replace(/\D/g, '').slice(0, 10);
+                        syncTaquillaBtn();
+                    });
+                    el.addEventListener('change', syncTaquillaBtn);
+                }
+            });
+        syncTaquillaBtn();
+
+        // Checkout (Tarjeta vs Efectivo)
+        const syncCheckoutBtn = () => {
+            const btn = document.getElementById('btn-confirm-payment');
+            if (!btn) return;
+            const radios = document.querySelectorAll('input[name="payment"]');
+            const esEfectivo = radios.length >= 2 && radios[1].checked;
+            if (esEfectivo) {
+                btn.disabled = false;
+                return;
+            }
+            const cNum = (document.getElementById('card-number')?.value || '').replace(/\D/g, '');
+            const cExp = (document.getElementById('card-expiry')?.value || '').trim();
+            const cCvc = (document.getElementById('card-cvc')?.value || '').replace(/\D/g, '');
+            btn.disabled = !(cNum.length === 16 && cExp.length === 5 && cCvc.length >= 3);
+        };
+        this.syncCheckoutBtn = syncCheckoutBtn;
+        ['card-number', 'card-expiry', 'card-cvc'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('input', syncCheckoutBtn);
+        });
+        document.querySelectorAll('input[name="payment"]').forEach(r => r.addEventListener('change', syncCheckoutBtn));
+        document.querySelectorAll('.payment-option').forEach(opt => opt.addEventListener('click', () => setTimeout(syncCheckoutBtn, 20)));
+        syncCheckoutBtn();
+
+        // Modales Admin (habilitar submit cuando todos los [required] estén llenos)
+        ['form-socio', 'form-unidad', 'form-viaje', 'form-usuario', 'form-conductor'].forEach(formId => {
+            const form = document.getElementById(formId);
+            if (!form) return;
+            const syncForm = () => {
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (!submitBtn) return;
+                const reqs = Array.from(form.querySelectorAll('[required]'));
+                const ok = reqs.every(el => (el.value || '').trim() !== '');
+                submitBtn.disabled = !ok;
+            };
+            form.addEventListener('input', syncForm);
+            form.addEventListener('change', syncForm);
+            syncForm();
+        });
     }
     navigate(viewId, data = null) {
     console.log("Navegando a:", viewId);
@@ -2241,6 +2432,7 @@ class AppState {
                 options[index].classList.add('active-option');
                 syncCardVisibility();
                 if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
+        if (typeof this.syncCheckoutBtn === 'function') this.syncCheckoutBtn();
         this.updatePaymentButtonText();
             });
         });
@@ -2252,6 +2444,7 @@ class AppState {
                     opt.classList.add('active-option');
                     syncCardVisibility();
                     if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
+        if (typeof this.syncCheckoutBtn === 'function') this.syncCheckoutBtn();
         this.updatePaymentButtonText();
                 }
             });
@@ -2281,6 +2474,7 @@ class AppState {
 
         syncCardVisibility();
         if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
+        if (typeof this.syncCheckoutBtn === 'function') this.syncCheckoutBtn();
         this.updatePaymentButtonText();
     }
 
@@ -2766,6 +2960,7 @@ class AppState {
         }
 
         if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
+        if (typeof this.syncCheckoutBtn === 'function') this.syncCheckoutBtn();
         this.updatePaymentButtonText();
 
         if (typeof this.updateCheckoutPrice === 'function') {
@@ -2921,6 +3116,7 @@ class AppState {
             if (btn) {
                 btn.disabled = false;
                 if (typeof this.syncCardVisibility === 'function') this.syncCardVisibility();
+        if (typeof this.syncCheckoutBtn === 'function') this.syncCheckoutBtn();
         this.updatePaymentButtonText();
             }
         }
@@ -7487,6 +7683,43 @@ async handleConductorSubmit(e) {
             return;
         }
 
+        // Validar estructura de los datos del boleto en taquilla
+        const soloLetrasRegex = /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ\s]{2,}$/;
+        if (!soloLetrasRegex.test(nombre) || !soloLetrasRegex.test(apP) || (apM && !soloLetrasRegex.test(apM))) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Nombre o Apellidos Inválidos',
+                text: 'El nombre y los apellidos del pasajero solo deben contener letras (mínimo 2 caracteres, sin números ni símbolos).',
+                confirmButtonColor: '#2B3B70'
+            });
+            return;
+        }
+
+        const telVal = telInp ? telInp.value.replace(/\D/g, '').trim() : '';
+        if (telInp) telInp.value = telVal;
+        if (telVal && !/^\d{10}$/.test(telVal)) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Teléfono Inválido',
+                text: 'Si ingresas teléfono de contacto, debe tener exactamente 10 dígitos.',
+                confirmButtonColor: '#2B3B70'
+            });
+            if (telInp) telInp.focus();
+            return;
+        }
+
+        const emailVal = emailInp ? emailInp.value.trim().toLowerCase() : '';
+        if (emailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Correo Inválido',
+                text: 'Si ingresas correo electrónico, debe tener un formato válido (ej. pasajero@correo.com).',
+                confirmButtonColor: '#2B3B70'
+            });
+            if (emailInp) emailInp.focus();
+            return;
+        }
+
         const trip = (this.taquillaViajes || []).find(v => String(v.id) === String(viajeId));
         const base = trip ? parseFloat(trip.precio || 0) : 0;
         const tipo = tipoSelect ? tipoSelect.value : 'Adulto';
@@ -7782,6 +8015,7 @@ async handleConductorSubmit(e) {
                     unidad: trip.unidades?.numero_eco ? `Eco #${trip.unidades.numero_eco} (${trip.unidades.placa || ''})` : 'Autobús Halcón',
                     pasajero: op.pasajeroNombre,
                     tipo_pasajero: op.tipoPasajero,
+                    email: op.email || '',
                     asiento: op.asiento,
                     subtotal: op.subtotal,
                     descuento: op.descuento,
@@ -7894,7 +8128,88 @@ async handleConductorSubmit(e) {
         setVal('comp-cambio', `$${parseFloat(datos.cambio || 0).toFixed(2)} MXN`);
 
         this._ultimoComprobanteFolio = datos.folio;
+        this._ultimoComprobanteDatos = datos;
         modal.style.display = 'flex';
+    }
+
+    async enviarComprobanteTaquillaPorCorreo() {
+        const printArea = document.getElementById('ticket-comprobante-print-area');
+        if (!printArea) return;
+        const datos = this._ultimoComprobanteDatos || {};
+        const defaultEmail = datos.email || '';
+
+        const { value: emailTarget, isConfirmed } = await Swal.fire({
+            title: 'Enviar Comprobante por Correo',
+            text: 'Ingresa el correo electrónico al que se enviará el comprobante del boleto:',
+            input: 'email',
+            inputValue: defaultEmail,
+            inputPlaceholder: 'Ej. pasajero@correo.com',
+            showCancelButton: true,
+            confirmButtonText: 'Enviar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#2B3B70',
+            cancelButtonColor: '#64748B',
+            inputValidator: (val) => {
+                const v = (val || '').trim();
+                if (!v || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+                    return 'Ingresa un correo electrónico válido.';
+                }
+                return null;
+            }
+        });
+        if (!isConfirmed || !emailTarget) return;
+
+        const emailClean = emailTarget.trim().toLowerCase();
+        if (typeof html2pdf === 'undefined') {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Librería de PDF no disponible.', confirmButtonColor: '#2B3B70' });
+            return;
+        }
+
+        Swal.fire({
+            title: 'Enviando comprobante...',
+            allowOutsideClick: false,
+            didOpen: () => Swal.showLoading()
+        });
+
+        try {
+            const folio = datos.folio || this._ultimoComprobanteFolio || 'Comprobante';
+            const opt = {
+                margin: 0.3,
+                filename: `Comprobante_Taquilla_${folio}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
+                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+            const pdfBlob = await html2pdf().set(opt).from(printArea).output('blob');
+            await this._sendViaEmailJS(
+                EMAILJS_TICKET_TPL,
+                emailClean,
+                {
+                    nombre_pasajero: datos.pasajero || 'Pasajero',
+                    ruta: `${datos.origen || ''} → ${datos.destino || ''}`,
+                    fecha: `${datos.fecha_salida || ''} ${datos.hora_salida || ''}`.trim(),
+                    asientos: `#${datos.asiento || ''}`,
+                    precio: `$${parseFloat(datos.total || 0).toFixed(2)} MXN`,
+                    folio: folio
+                },
+                pdfBlob,
+                `Comprobante_Taquilla_${folio}.pdf`
+            );
+            Swal.fire({
+                icon: 'success',
+                title: '¡Comprobante Enviado!',
+                text: `El comprobante fue enviado exitosamente a ${emailClean}.`,
+                confirmButtonColor: '#2B3B70'
+            });
+        } catch (err) {
+            console.error('Error enviando comprobante de taquilla:', err);
+            Swal.fire({
+                icon: 'error',
+                title: 'Error al enviar',
+                text: 'No se pudo enviar el correo: ' + (err.message || err),
+                confirmButtonColor: '#2B3B70'
+            });
+        }
     }
 
     cerrarModalComprobante() {

@@ -631,7 +631,7 @@
                     <div style="text-align: right; margin-top: 8px;">
                         <a href="#" onclick="event.preventDefault(); app.mostrarRecuperarContrasena();" style="font-size: 0.85rem; color: var(--primary); text-decoration: underline; font-weight: 500;">¿Olvidaste tu contraseña?</a>
                     </div>
-                    <button class="btn-primary full-width mt-4" onclick="app.handleLogin()">Ingresar</button>
+                    <button id="btn-login" class="btn-primary full-width mt-4" onclick="app.handleLogin()" disabled>Ingresar</button>
                 </div>
 
                 <!-- Formulario Recuperación de Contraseña (HU-22) -->
@@ -643,7 +643,7 @@
                             <label>Correo Electrónico Registrado<span class="req-star" tabindex="0" title="Campo obligatorio" aria-label="Campo obligatorio">*</span></label>
                             <input type="email" id="recover-email" placeholder="Ej. correo@ejemplo.com" required>
                         </div>
-                        <button class="btn-primary full-width mt-4" onclick="app.enviarCodigoRecuperacion()">Enviar código de recuperación</button>
+                        <button id="btn-recover-send" class="btn-primary full-width mt-4" onclick="app.enviarCodigoRecuperacion()" disabled>Enviar código de recuperación</button>
                     </div>
                     <div id="recover-step-2" style="display: none;">
                         <div class="input-group-auth">
@@ -665,7 +665,7 @@
                                 <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('recover-confirm-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                             </div>
                         </div>
-                        <button class="btn-primary full-width mt-4" onclick="app.confirmarNuevaContrasena()">Restablecer Contraseña</button>
+                        <button id="btn-recover-confirm" class="btn-primary full-width mt-4" onclick="app.confirmarNuevaContrasena()" disabled>Restablecer Contraseña</button>
                     </div>
                     <div style="text-align: center; margin-top: 14px;">
                         <a href="#" onclick="event.preventDefault(); app.volverALoginDesdeRecuperar();" style="font-size: 0.85rem; color: var(--text-gray); text-decoration: underline;">← Volver a Iniciar Sesión</a>
@@ -677,28 +677,33 @@
                     <div class="input-group-auth">
                         <label>Nombre Completo<span class="req-star" tabindex="0" title="Campo obligatorio" aria-label="Campo obligatorio">*</span></label>
                         <input type="text" id="reg-name" placeholder="Ej. Juan Pérez" required>
+                        <small id="err-reg-name" class="reg-field-hint"></small>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Correo Electrónico<span class="req-star" tabindex="0" title="Campo obligatorio" aria-label="Campo obligatorio">*</span></label>
-                        <input type="email" id="reg-email" placeholder="Ej. correo@ejemplo.com" required>
+                        <input type="email" id="reg-email" placeholder="Ej. correo@ejemplo.com" required disabled>
+                        <small id="err-reg-email" class="reg-field-hint"></small>
                     </div>
                     <div class="input-group-auth mt-3">
-                        <label>Teléfono</label>
-                        <input type="tel" id="reg-phone" placeholder="Ej. 5512345678">
+                        <label>Teléfono (10 dígitos)<span class="req-star" tabindex="0" title="Campo obligatorio" aria-label="Campo obligatorio">*</span></label>
+                        <input type="tel" id="reg-phone" maxlength="10" inputmode="numeric" placeholder="Ej. 5512345678" required disabled>
+                        <small id="err-reg-phone" class="reg-field-hint"></small>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Fecha de Nacimiento<span class="req-star" tabindex="0" title="Campo obligatorio" aria-label="Campo obligatorio">*</span></label>
-                        <input type="date" id="reg-birthdate" min="1901-01-01" required>
+                        <input type="date" id="reg-birthdate" min="1901-01-01" required disabled>
+                        <small id="err-reg-birthdate" class="reg-field-hint"></small>
                     </div>
                     <div class="input-group-auth mt-3">
                         <label>Contraseña<span class="req-star" tabindex="0" title="Campo obligatorio" aria-label="Campo obligatorio">*</span></label>
                         <div class="password-wrapper">
-                            <input type="password" id="reg-password" placeholder="Crea una contraseña segura" required>
+                            <input type="password" id="reg-password" placeholder="Crea una contraseña segura" required disabled>
                             <button type="button" class="toggle-pass-btn" onclick="app.togglePasswordVisibility('reg-password', this)" title="Ver contraseña"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                         </div>
                         <small style="display:block; margin-top:4px; color:#64748b; font-size:0.78rem;">Mínimo 8 caracteres, una mayúscula, una minúscula, un número y un símbolo.</small>
+                        <small id="err-reg-password" class="reg-field-hint"></small>
                     </div>
-                    <button class="btn-primary full-width mt-4" onclick="app.handleRegister()">Crear Cuenta</button>
+                    <button id="btn-register" class="btn-primary full-width mt-4" onclick="app.handleRegister()" disabled>Crear Cuenta</button>
                 </div>
             </div>
         </div>
@@ -1116,7 +1121,7 @@
                                 </div>
                             </div>
 
-                            <button type="button" class="btn-primary" style="width: 100%; padding: 14px; font-size: 16px; font-weight: 700; background: #10B981; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="app.iniciarCobroVentaDirecta()">
+                            <button id="btn-cobrar-taquilla" type="button" class="btn-primary" style="width: 100%; padding: 14px; font-size: 16px; font-weight: 700; background: #10B981; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;" onclick="app.iniciarCobroVentaDirecta()" disabled>
                                 Cobrar en Ventanilla
                             </button>
                         </div>
@@ -1295,14 +1300,17 @@
                 </div>
 
                 <!-- Botones de Acción -->
-                <div style="display: flex; gap: 10px; margin-top: 20px;">
-                    <button type="button" class="btn-primary" style="flex: 1; padding: 12px; font-weight: 700; background: #2B3B70; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.imprimirComprobanteTaquilla()">
+                <div style="display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap;">
+                    <button type="button" class="btn-primary" style="flex: 1; min-width: 110px; padding: 12px; font-weight: 700; background: #2B3B70; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.imprimirComprobanteTaquilla()">
                         Imprimir
                     </button>
-                    <button type="button" class="btn-secondary" style="flex: 1; padding: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.descargarComprobanteTaquillaPDF()">
+                    <button type="button" class="btn-secondary" style="flex: 1; min-width: 120px; padding: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.descargarComprobanteTaquillaPDF()">
                         Descargar PDF
                     </button>
-                    <button type="button" class="btn-back" style="flex: 1; padding: 12px;" onclick="app.cerrarModalComprobante()">
+                    <button type="button" class="btn-secondary" style="flex: 1; min-width: 140px; padding: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="app.enviarComprobanteTaquillaPorCorreo()">
+                        Enviar por Correo
+                    </button>
+                    <button type="button" class="btn-back" style="flex: 1; min-width: 110px; padding: 12px;" onclick="app.cerrarModalComprobante()">
                         Nueva Venta
                     </button>
                 </div>
